@@ -158,6 +158,7 @@ One lookup, end to end. See ADR 0012 for the decisions and the limits.
 | Scheduled jobs on the same job model | not started |
 | Feed adapters (CISA KEV, NVD, RSS) writing `intel_reports` | **done** (ADR 0013) |
 | ATT&CK reference seed (`banteay attack seed`), revoked-id resolution, name search in `lookup` | **done** (ADR 0015) |
+| Graph read layer (`graph_for`, bounded neighbourhood) + saved expansion state (migration 005) | **done** (ADR 0016) |
 | Refresh re-running expanded groups; per-source cooldown | not started |
 
 Done when: one lookup fans out, persists, aggregates and serves; a second serves with no API call;

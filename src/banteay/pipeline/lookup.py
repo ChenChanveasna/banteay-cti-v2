@@ -43,6 +43,7 @@ from ..repository import (
     start_job,
     upsert_observable,
 )
+from ..repository.expansions import expansion_rows, record_expansion, stored_cursor
 from ..repository.facts import get_facts
 from ..repository.graph import lock_graph_writes, node_id_for
 from ..repository.observations import answered_observations
@@ -371,6 +372,7 @@ def expand(
     source: str,
     group: str,
     cursor: str | None = None,
+    more: bool = False,
     limit: int = 10,
     adapters: Sequence[SourceAdapter] | None = None,
     key_for: KeyFor = secret,
@@ -380,41 +382,90 @@ def expand(
 
     Costs one request against the source's budget, reserved first and refunded if the adapter
     turns out not to have sent one. The edges (and the nodes they name) are written through
-    the same path as tier 1. Not subject to the Refresh cooldown: it is a different action."""
+    the same path as tier 1. Not subject to the Refresh cooldown: it is a different action.
+
+    `more=True` is "load more": it continues from the cursor stored by the previous page
+    (`relation_expansions`), so a client never handles cursors; when nothing is left it sends
+    nothing. Every attempt's outcome is recorded there (see repository/expansions.py)."""
     now = now or dt.datetime.now(UTC)
     indicator = detect(query)
     node_id = node_id_for(session, indicator)
     adapters = list(adapters if adapters is not None else default_adapters())
     adapter = next((a for a in adapters if a.spec.slug == source), None)
-    page_for = lambda status, summary: RelationPage(source=source, group=group, status=status, summary=summary)  # noqa: E731
+    page_for = lambda status, summary: RelationPage(source=source[:64] or "?", group=group[:64] or "?",  # noqa: E731
+                                                    status=status, summary=summary)
     if node_id is None:
         return ExpandResult(page_for("unsupported", "Look the indicator up first; there is nothing to expand from."), None)
     if adapter is None or not hasattr(adapter, "fetch_relations"):
-        return ExpandResult(page_for("unsupported", f"{source} has no expandable relationship groups."), None)
+        return ExpandResult(page_for("unsupported", f"{source[:64]!r} has no expandable relationship groups."), None)
+    groups = adapter.relation_groups(indicator) if hasattr(adapter, "relation_groups") else ()
+    if group not in groups:
+        return ExpandResult(page_for("unsupported", (
+            f"{adapter.spec.name} has no {group[:64]!r} group for {indicator.type.value} indicators"
+            + (f"; it has: {', '.join(groups)}." if groups else "."))), None)
+    if not indicator.is_sendable:
+        return ExpandResult(page_for("unsupported", (
+            f"{indicator.value} is not sent to third parties ({indicator.outbound_block_reason or 'not sendable'}).")), None)
 
     sources = ensure_sources(session)
+    source_row = sources[source]
+    if more:
+        fetched_before, cursor = stored_cursor(session, node_id=node_id, source_id=source_row.id, group=group)
+        if not fetched_before:
+            return ExpandResult(page_for("unsupported", f"Nothing to continue: {group} was never fetched. Expand it first."), None)
+        if cursor is None:
+            return ExpandResult(page_for("ok", f"Everything in {group} from {adapter.spec.name} is already loaded."), None)
+
     spec = adapter.spec
     key = key_for(spec.api_key_env) if spec.api_key_env else None
     reserved = False
     if adapter.will_request(indicator, api_key=key):
-        decision = reserve(session, sources[source], now=now)
+        decision = reserve(session, source_row, now=now)
         if not decision.allowed:
+            record_expansion(session, node_id=node_id, source_id=source_row.id, group=group, status="rate_limited",
+                             total=None, fetched=0, next_cursor=None, summary=decision.reason, cursor_used=cursor, now=now)
             return ExpandResult(page_for("rate_limited", decision.reason), None)
         reserved = True
 
     page: RelationPage = adapter.fetch_relations(indicator, group, api_key=key, cursor=cursor, limit=limit)
     if reserved and not page.is_live:
-        refund(session, sources[source], now=now)   # e.g. OTX passive DNS without a key: nothing was sent
+        refund(session, source_row, now=now)   # e.g. OTX passive DNS without a key: nothing was sent
 
     job = start_job(session, kind="lookup", trigger="manual", query=indicator.lookup_key,
                     parameters={"expand": group, "source": source, "cursor": cursor}, started_at=now)
     stats = WriteStats()
     if page.status == "ok":
         lock_graph_writes(session)
-        write_relations(session, node_id, sources[source], list(page.relations), stats)
+        write_relations(session, node_id, source_row, list(page.relations), stats)
+    record_expansion(session, node_id=node_id, source_id=source_row.id, group=group, status=page.status,
+                     total=page.total, fetched=len(page.relations), next_cursor=page.next_cursor,
+                     summary=page.summary, cursor_used=cursor, now=now)
     log_event(session, job, level="error" if page.status == "error" else "info", source=source,
               message=f"{spec.name} {group}: {page.status} - {page.summary[:300]}",
               detail={"group": group, "total": page.total, "next_cursor": page.next_cursor})
     job.nodes_created, job.relationships_created = stats.nodes_created, stats.relationships_created
     finish_job(session, job)
     return ExpandResult(page, job.id, stats.nodes_created, stats.relationships_created)
+
+
+def expansions_for(session: Session, indicator: Indicator, *,
+                   adapters: Sequence[SourceAdapter] | None = None) -> list[dict[str, Any]]:
+    """Every relationship group that can be expanded for this indicator, merged with where each
+    stands: never fetched, "10 of 66" with more to load, complete, or last attempt failed.
+    Database only. A value that is never sent to third parties (ADR 0004) has no groups."""
+    node_id = node_id_for(session, indicator)
+    if node_id is None or not indicator.is_sendable:
+        return []
+    stored = {(r["source"], r["group"]): r for r in expansion_rows(session, node_id)}
+    out = []
+    for adapter in adapters if adapters is not None else default_adapters():
+        for group in adapter.relation_groups(indicator) if hasattr(adapter, "relation_groups") else ():
+            row = stored.get((adapter.spec.slug, group))
+            out.append({
+                "source": adapter.spec.slug, "source_name": adapter.spec.name, "group": group,
+                "fetched": row["fetched"] if row else 0, "total": row["total"] if row else None,
+                "has_more": bool(row and row["next_cursor"]), "ever_fetched": bool(row and row["last_success_at"]),
+                "last_status": row["last_status"] if row else None, "last_summary": row["last_summary"] if row else "",
+                "last_success_at": row["last_success_at"] if row else None,
+            })
+    return out

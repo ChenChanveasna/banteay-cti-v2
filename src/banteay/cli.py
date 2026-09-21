@@ -15,6 +15,8 @@
     banteay attack seed        load the MITRE ATT&CK reference data (groups, software, techniques)
     banteay attack status      which ATT&CK version is loaded
     banteay lookup "APT29"     free text searches names and aliases ("Cozy Bear", "LockBit", "T1059")
+    banteay graph <value>      the relationship graph around an indicator or name (database only)
+    banteay expand <value> <source> <group> [--more]   fetch one page of a relationship group
 """
 
 from __future__ import annotations
@@ -229,6 +231,90 @@ def cmd_attack(args: argparse.Namespace) -> int:
         print(f"  ! skipped malformed entries: {result.skipped}")
     print(f"\n  {ATTACK_ATTRIBUTION}")
     return 0
+
+
+def render_graph(result: object, *, colour: bool = True) -> str:
+    """A `GraphResult` as an indented tree (tree edges), then the extra edges and the expand menu.
+    Pure: testable without a terminal."""
+    from .pipeline.graph import GraphResult
+
+    assert isinstance(result, GraphResult)
+    paint = (lambda text, c: f"{c}{text}{_RESET}") if colour else (lambda text, c: text)
+    if result.subgraph is None:
+        lines = [f"{result.status.upper()}: {result.message}"]
+        lines += [f"  {m['external_id'] or m['lookup_key']:<14} {m['name'][:50]}  [{m['match']}]" for m in result.matches[:15]]
+        return "\n".join(lines)
+    g = result.subgraph
+    nodes = {n["id"]: n for n in g.nodes}
+    children: dict[int, list[tuple[dict, dict]]] = {}
+    for e in g.edges:
+        if e["tree"]:
+            parent, child = (e["source"], e["target"]) if nodes[e["target"]]["hop"] > nodes[e["source"]]["hop"] else (e["target"], e["source"])
+            children.setdefault(parent, []).append((e, nodes[child]))
+
+    def label(n: dict) -> str:
+        verdict = f" {paint(n['verdict'].upper(), _VERDICT_COLOUR.get(n['verdict'], _DIM))}" if n.get("verdict") not in (None, "unknown") else ""
+        more = paint(f"  +{n['hidden']} more", _DIM) if n["hidden"] else ""
+        name = n["label"] if not n["external_id"] or n["external_id"] == n["label"] else f"{n['label']} ({n['external_id']})"
+        return f"{name} [{n['type']}]{verdict}{more}"
+
+    out = [label(g.nodes[0])]
+    def walk(nid: int, prefix: str) -> None:
+        kids = children.get(nid, [])
+        for i, (edge, child) in enumerate(kids):
+            last = i == len(kids) - 1
+            arrow = f"--{edge['rel_type']}-->" if edge["source"] == nid else f"<--{edge['rel_type']}--"
+            src = f" ({', '.join(edge['sources'])})" if edge["sources"] else ""
+            out.append(f"{prefix}{'└─' if last else '├─'} {arrow} {label(child)}{paint(src, _DIM)}")
+            walk(child["id"], prefix + ("   " if last else "│  "))
+    walk(g.nodes[0]["id"], "")
+    extra = [e for e in g.edges if not e["tree"]]
+    cut = [k for k, v in g.truncated.items() if v]
+    out.append("")
+    out.append(f"  {len(g.nodes)} nodes, {len(g.edges)} edges ({len(extra)} besides the tree)"
+               + (paint(f"; limited by {', '.join(cut)}", _YELLOW) if cut else ""))
+    if result.expansions:
+        out.append("  expand:")
+        for m in result.expansions:
+            where = ("not fetched yet" if not m["ever_fetched"] else
+                     f"{m['fetched']} of {m['total'] if m['total'] is not None else '?'}" + (" - more available" if m["has_more"] else " - complete"))
+            failed = paint(f"  (last attempt: {m['last_status']})", _YELLOW) if m["last_status"] not in (None, "ok", "not_found") else ""
+            out.append(f"    {m['source']:<11} {m['group']:<20} {where}{failed}")
+    if result.message:
+        out.append(f"  {result.message}")
+    return "\n".join(out)
+
+
+def cmd_graph(args: argparse.Namespace) -> int:
+    import json
+
+    from .pipeline.graph import graph_for
+    from .repository.neighbourhood import GraphQueryError
+
+    limits = {k: v for k, v in {"depth": args.depth, "max_nodes": args.max_nodes, "per_node": args.per_node,
+                                "rel_types": args.rel, "node_types": args.type, "sources": args.source,
+                                "min_confidence": args.min_confidence}.items() if v is not None}
+    with session_scope() as session:
+        try:
+            result = graph_for(session, args.value, **limits)
+        except GraphQueryError as exc:
+            print(f"bad request: {exc}", file=sys.stderr)
+            return 2
+        print(json.dumps(result.as_dict(), indent=2) if args.json else render_graph(result, colour=sys.stdout.isatty()))
+    return 0 if result.status == "ok" else 2
+
+
+def cmd_expand(args: argparse.Namespace) -> int:
+    from .pipeline import expand
+
+    with session_scope() as session:
+        r = expand(session, args.value, source=args.source, group=args.group, more=args.more, limit=args.limit)
+    print(f"  {r.page.source} {r.page.group}: {r.page.status} - {r.page.summary}")
+    if r.page.status == "ok" and r.job_id:
+        print(f"  {len(r.page.relations)} relations, {r.nodes_created} new nodes, {r.relationships_created} new edges"
+              + (f"; {r.page.total} in total" if r.page.total is not None else "")
+              + ("; more available (use --more)" if r.page.next_cursor else ""))
+    return 0 if r.page.status in ("ok", "not_found") else 1
 
 
 def cmd_lookup(args: argparse.Namespace) -> int:
@@ -460,6 +546,26 @@ def main(argv: list[str] | None = None) -> int:
     batch.add_argument("--json", action="store_true", help="show: the whole report as JSON")
     batch.add_argument("--csv", action="store_true", help="show: one CSV row per line")
     batch.set_defaults(func=cmd_batch)
+
+    graph = sub.add_parser("graph", help="the relationship graph around an indicator or name (no API call)")
+    graph.add_argument("value")
+    graph.add_argument("--depth", type=int, help="hops from the root, 0-3 (default 1)")
+    graph.add_argument("--max-nodes", type=int, dest="max_nodes", help="1-500 (default 150)")
+    graph.add_argument("--per-node", type=int, dest="per_node", help="edges any one node contributes, 1-200 (default 25)")
+    graph.add_argument("--rel", action="append", help="only this relationship type (repeatable)")
+    graph.add_argument("--type", action="append", help="only nodes of this type (repeatable)")
+    graph.add_argument("--source", action="append", help="only edges this source asserted (repeatable)")
+    graph.add_argument("--min-confidence", type=int, dest="min_confidence")
+    graph.add_argument("--json", action="store_true")
+    graph.set_defaults(func=cmd_graph)
+
+    exp = sub.add_parser("expand", help="fetch one page of a relationship group (spends one request)")
+    exp.add_argument("value")
+    exp.add_argument("source", help="virustotal | otx")
+    exp.add_argument("group", help="e.g. resolutions, communicating_files, passive_dns (see: banteay graph <value>)")
+    exp.add_argument("--more", action="store_true", help="the next page after the last one fetched")
+    exp.add_argument("--limit", type=int, default=10)
+    exp.set_defaults(func=cmd_expand)
 
     attack = sub.add_parser("attack", help="load or inspect the MITRE ATT&CK reference data")
     attack.add_argument("action", choices=["seed", "status"])

@@ -439,6 +439,10 @@ class OTXAdapter:
                 raw=reply.body if isinstance(reply.body, dict) else None,
             )
 
+    def relation_groups(self, indicator: Indicator) -> tuple[str, ...]:
+        """The groups `fetch_relations` serves for this kind of indicator (for "expand" menus)."""
+        return tuple(g for g, (_section, types) in self._GROUPS.items() if indicator.type in types)
+
     def fetch_relations(self, indicator: Indicator, group: str, *, api_key: str | None = None,
                         cursor: str | None = None, limit: int = 10) -> RelationPage:
         """One page of one relationship group: `passive_dns`, `url_list` or `malware`."""

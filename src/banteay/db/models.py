@@ -241,6 +241,25 @@ class JobTarget(Base):
     job: Mapped[Job] = relationship(back_populates="targets")
 
 
+class RelationExpansion(Base):
+    """Where one on-demand relationship group stands (migration 005). Written by
+    `repository.expansions` only."""
+
+    __tablename__ = "relation_expansions"
+
+    node_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("nodes.id", ondelete="CASCADE"), primary_key=True)
+    source_id: Mapped[int] = mapped_column(SmallInteger, ForeignKey("sources.id", ondelete="CASCADE"), primary_key=True)
+    group_name: Mapped[str] = mapped_column(Text, primary_key=True)
+    total: Mapped[int | None] = mapped_column(Integer)
+    fetched: Mapped[int] = mapped_column(Integer, default=0)
+    pages: Mapped[int] = mapped_column(Integer, default=0)
+    next_cursor: Mapped[str | None] = mapped_column(Text)
+    last_status: Mapped[str] = mapped_column(Text)
+    last_summary: Mapped[str] = mapped_column(Text, default="")
+    last_attempt_at: Mapped[dt.datetime] = mapped_column(TS, server_default=func.now())
+    last_success_at: Mapped[dt.datetime | None] = mapped_column(TS)
+
+
 # ---------------------------------------------------------- observations
 class SourceObservation(Base):
     """One source's answer about one node, at one point in time.

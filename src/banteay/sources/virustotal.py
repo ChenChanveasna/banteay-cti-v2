@@ -655,6 +655,10 @@ class VirusTotalAdapter:
             return f"/files/{quote(v, safe='')}"
         return f"/urls/{_url_id(v)}"
 
+    def relation_groups(self, indicator: Indicator) -> tuple[str, ...]:
+        """The groups `fetch_relations` serves for this kind of indicator (for "expand" menus)."""
+        return tuple(g for g in ("resolutions", "communicating_files", "mitre") if self._relation_path(indicator, g))
+
     def _relation_path(self, indicator: Indicator, group: str) -> str | None:
         t, v = indicator.type, indicator.value
         if group == "mitre":

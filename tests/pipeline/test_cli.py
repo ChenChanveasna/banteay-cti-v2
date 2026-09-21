@@ -114,3 +114,23 @@ def test_attack_descriptions_are_shown_as_prose(raw, shown):
     from banteay.cli import _plain
 
     assert _plain(raw) == shown
+
+
+def test_the_graph_renders_as_a_tree_with_directions_sources_and_the_expand_menu(db: Session):
+    from banteay.cli import render_graph
+    from banteay.pipeline import expand
+    from banteay.pipeline.graph import graph_for
+
+    net = FakeNetwork()
+    go(db, "facaai3.com", net)
+    expand(db, "facaai3.com", source="virustotal", group="communicating_files", adapters=default_adapters(net.client),
+           key_for=ALL_KEYS, limit=3)
+    out = render_graph(graph_for(db, "facaai3.com", adapters=default_adapters(net.client)), colour=False)
+    lines = out.splitlines()
+    assert lines[0] == "facaai3.com [domain] MALICIOUS"
+    assert any("--resolves-to--> 154.23.182.117 [ipv4]" in line and "(virustotal)" in line for line in lines)
+    assert any("<--communicates-with-- " in line for line in lines), "an incoming edge points back at the root"
+    assert "virustotal  communicating_files  3 of 66 - more available" in out
+    assert "otx         malware              not fetched yet" in out
+    missing = render_graph(graph_for(db, "nowhere.example.org"), colour=False)
+    assert missing.startswith("NOT_FOUND:")

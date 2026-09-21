@@ -1,0 +1,31 @@
+{
+  "data": {
+    "ipAddress": "185.220.101.34",
+    "isPublic": true,
+    "ipVersion": 4,
+    "isWhitelisted": false,
+    "abuseConfidenceScore": 100,
+    "countryCode": "DE",
+    "usageType": "University/College/School",
+    "isp": "Network for Tor-Exit traffic.",
+    "domain": "for-privacy.net",
+    "hostnames": [
+      "tor-exit-34.for-privacy.net"
+    ],
+    "isTor": true,
+    "totalReports": 199,
+    "numDistinctUsers": 82,
+    "lastReportedAt": "2026-09-20T03:46:50+00:00"
+  },
+  "_meta": {
+    "kind": "recorded",
+    "source": "abuseipdb",
+    "endpoint": "https://api.abuseipdb.com/api/v2/check?ipAddress={value}&maxAgeInDays=90",
+    "ioc_type": "ip",
+    "queried": "185.220.101.34",
+    "http_status": 200,
+    "recorded_on": "2026-09-20",
+    "trimmed": null,
+    "note": "Recorded from the live API. API key scrubbed by exact match. Review before committing."
+  }
+}

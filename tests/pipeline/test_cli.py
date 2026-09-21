@@ -1,0 +1,70 @@
+"""The lookup command's rendering: pure text from a real result (no terminal, no network)."""
+
+from __future__ import annotations
+
+import datetime as dt
+
+import pytest
+from pipeline_helpers import ALL_KEYS, FakeNetwork
+from sqlalchemy.orm import Session
+
+from banteay.cli import _fmt_age, render_lookup
+from banteay.pipeline import default_adapters, lookup
+from banteay.sources import NVDAdapter
+
+pytestmark = [pytest.mark.db, pytest.mark.integrity]
+
+
+def go(db: Session, query: str, net: FakeNetwork, **kw):
+    return lookup(db, query, adapters=default_adapters(net.client), key_for=ALL_KEYS, cooldown_seconds=300,
+                  now=kw.pop("now", None) or dt.datetime.now(dt.UTC), nvd_adapter=NVDAdapter(net.client), **kw)
+
+
+def test_a_live_lookup_renders_the_verdict_the_reasons_and_the_graph(db: Session):
+    text = render_lookup(go(db, "facaai3.com", FakeNetwork()), colour=False)
+    assert "facaai3.com  [domain]" in text and "MALICIOUS" in text and "score 97/100" in text
+    assert "live from the sources" in text and "available in" in text
+    assert "VirusTotal (grade A, weight 1.5): malicious 100/100" in text
+    assert "APT-Q-27 (attributed-to)" in text and "resolves-to" in text and "uses-nameserver" in text
+    assert "registrar=NameSilo, LLC" in text
+
+
+def test_a_served_lookup_says_no_api_call_was_made(db: Session):
+    net = FakeNetwork()
+    go(db, "facaai3.com", net)
+    text = render_lookup(go(db, "facaai3.com", net), colour=False)
+    assert "from the database (no API call)" in text and "Served from the database" in text
+
+
+def test_a_conflict_is_flagged_in_the_output(db: Session):
+    net = FakeNetwork()
+    go(db, "facaai3.com", net)
+    db.execute(__import__("sqlalchemy").text(
+        "update source_observations set verdict = 'benign', score = 0 where source_id = (select id from sources where slug = 'otx')"))
+    assert "SOURCES DISAGREE" in render_lookup(go(db, "facaai3.com", net), colour=False)
+
+
+def test_a_failure_is_shown_next_to_the_answer_that_survived_it(db: Session):
+    go(db, "facaai3.com", FakeNetwork())
+    later = dt.datetime.now(dt.UTC) + dt.timedelta(seconds=400)
+    text = render_lookup(go(db, "facaai3.com", FakeNetwork(fail={"virustotal.com": 500}), refresh=True, now=later), colour=False)
+    assert "MALICIOUS" in text and "last good answer kept" in text and "HTTP 500" in text
+
+
+def test_a_cooldown_and_free_text_render_plainly(db: Session):
+    net = FakeNetwork()
+    go(db, "facaai3.com", net)
+    text = render_lookup(go(db, "facaai3.com", net, refresh=True), colour=False)
+    assert "Try again in" in text and "MALICIOUS" in text
+    assert render_lookup(go(db, "Sandworm", net), colour=False).startswith("KEYWORD:")
+    assert render_lookup(go(db, "CVE-2099-99999", net), colour=False).startswith("NOT_FOUND:")
+
+
+def test_colour_can_be_switched_off_and_on(db: Session):
+    result = go(db, "8.8.8.8", FakeNetwork())
+    assert "\033[" not in render_lookup(result, colour=False) and "\033[" in render_lookup(result, colour=True)
+
+
+@pytest.mark.parametrize("seconds, expected", [(None, "never"), (5, "5s ago"), (90, "1m ago"), (7200, "2h ago"), (90000, "1d ago")])
+def test_ages_are_human(seconds, expected):
+    assert _fmt_age(seconds) == expected

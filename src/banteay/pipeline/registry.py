@@ -1,0 +1,30 @@
+"""Which adapters the pipeline uses by default."""
+
+from __future__ import annotations
+
+import httpx
+
+from ..sources import (
+    RSS_FEEDS,
+    AbuseIPDBAdapter,
+    CisaKevAdapter,
+    FeedAdapter,
+    NVDAdapter,
+    OTXAdapter,
+    RSSAdapter,
+    SourceAdapter,
+    VirusTotalAdapter,
+)
+
+
+def default_adapters(client: httpx.Client | None = None) -> list[SourceAdapter]:
+    """VirusTotal, AbuseIPDB and OTX. Pass an `httpx.Client` to route them all through one
+    transport (tests use a fake one); otherwise each opens a short-lived client per request."""
+    return [VirusTotalAdapter(client), AbuseIPDBAdapter(client), OTXAdapter(client)]
+
+
+def default_feed_adapters(client: httpx.Client | None = None) -> dict[str, FeedAdapter]:
+    """Every feed the pipeline can run, by slug: CISA KEV, NVD, and each registered RSS feed."""
+    adapters: dict[str, FeedAdapter] = {"cisa-kev": CisaKevAdapter(client), "nvd": NVDAdapter(client)}
+    adapters.update({slug: RSSAdapter(spec, client) for slug, spec in RSS_FEEDS.items()})
+    return adapters

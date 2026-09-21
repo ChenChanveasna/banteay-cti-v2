@@ -1,0 +1,26 @@
+{
+  "data": {
+    "ipAddress": "154.23.182.117",
+    "isPublic": true,
+    "ipVersion": 4,
+    "isWhitelisted": false,
+    "abuseConfidenceScore": 0,
+    "countryCode": "HK",
+    "usageType": "Data Center/Web Hosting/Transit",
+    "isp": "STARCLOUD GLOBAL PTE. LTD.",
+    "domain": "nebulaglobal.com",
+    "hostnames": [],
+    "isTor": false,
+    "totalReports": 0,
+    "numDistinctUsers": 0,
+    "lastReportedAt": null
+  },
+  "_meta": {
+    "kind": "recorded",
+    "source": "abuseipdb",
+    "endpoint": "https://api.abuseipdb.com/api/v2/check?ipAddress={value}",
+    "ioc_type": "ip",
+    "http_status": 200,
+    "note": "Recorded from the live API. API key scrubbed. Review before committing."
+  }
+}

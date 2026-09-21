@@ -1,0 +1,240 @@
+"""Record a real source response as a golden file.
+
+    python scripts/record_golden.py virustotal ip 8.8.8.8
+    python scripts/record_golden.py virustotal url http://facaai3.com/
+    python scripts/record_golden.py cisa-kev feed catalog
+
+Why this exists: a constructed fixture encodes the assumption you already
+have, so it can only ever confirm it. A recorded one is evidence of what the
+API really returns. In the previous build a fix was verified against a
+synthetic sample built to match the hypothesis, shipped, and failed
+identically on the next live run.
+
+Key handling: the API key is removed from the saved text by exact match, and the
+script refuses to write a file that still contains it. (An earlier version also
+erased "anything that looks like a key" - any 40-64 character hex string. That
+is also what a file's sha256 looks like, so it destroyed the very data a VT file
+fixture exists to record.) Responses can still echo request headers, so review a
+fixture before committing it.
+
+Keyless sources (NVD, CISA KEV) are supported. Oversized feeds are trimmed by a
+per-source TRIMMER and the file says so in `_meta.trimmed`.
+
+VirusTotal's free tier allows 4 requests/minute: space calls at least 16 s apart.
+"""
+
+from __future__ import annotations
+
+import argparse
+import base64
+import datetime as dt
+import json
+import sys
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+from urllib.parse import quote
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+
+import httpx
+
+from banteay.config import secret
+
+GOLDEN = Path(__file__).resolve().parents[1] / "tests" / "fixtures" / "golden"
+
+VT = "https://www.virustotal.com/api/v3"
+OTX = "https://otx.alienvault.com/api/v1/indicators"
+
+#: (source, kind) -> (url template, key env var or None, auth header or None)
+ENDPOINTS: dict[tuple[str, str], tuple[str, str | None, str | None]] = {
+    # --- VirusTotal: the object itself
+    ("virustotal", "ip"): (f"{VT}/ip_addresses/{{value}}", "VIRUSTOTAL_API_KEY", "x-apikey"),
+    ("virustotal", "domain"): (f"{VT}/domains/{{value}}", "VIRUSTOTAL_API_KEY", "x-apikey"),
+    ("virustotal", "file"): (f"{VT}/files/{{value}}", "VIRUSTOTAL_API_KEY", "x-apikey"),
+    ("virustotal", "url"): (f"{VT}/urls/{{value}}", "VIRUSTOTAL_API_KEY", "x-apikey"),
+    # --- VirusTotal: relationships (tier 2 in CLAUDE.md). limit=3 on purpose: a
+    # 10-item communicating_files page is ~247 KB.
+    ("virustotal", "domain_resolutions"): (f"{VT}/domains/{{value}}/resolutions?limit=10", "VIRUSTOTAL_API_KEY", "x-apikey"),
+    ("virustotal", "ip_resolutions"): (f"{VT}/ip_addresses/{{value}}/resolutions?limit=10", "VIRUSTOTAL_API_KEY", "x-apikey"),
+    ("virustotal", "domain_communicating_files"): (f"{VT}/domains/{{value}}/communicating_files?limit=3", "VIRUSTOTAL_API_KEY", "x-apikey"),
+    ("virustotal", "file_behaviour_mitre"): (f"{VT}/files/{{value}}/behaviour_mitre_trees", "VIRUSTOTAL_API_KEY", "x-apikey"),
+    # --- AbuseIPDB
+    ("abuseipdb", "ip"): ("https://api.abuseipdb.com/api/v2/check?ipAddress={value}&maxAgeInDays=90", "ABUSEIPDB_API_KEY", "Key"),
+    # --- OTX
+    ("otx", "domain"): (f"{OTX}/domain/{{value}}/general", "OTX_API_KEY", "X-OTX-API-KEY"),
+    ("otx", "ip"): (f"{OTX}/IPv4/{{value}}/general", "OTX_API_KEY", "X-OTX-API-KEY"),
+    ("otx", "file"): (f"{OTX}/file/{{value}}/general", "OTX_API_KEY", "X-OTX-API-KEY"),
+    ("otx", "domain_passive_dns"): (f"{OTX}/domain/{{value}}/passive_dns", "OTX_API_KEY", "X-OTX-API-KEY"),
+    ("otx", "url"): (f"{OTX}/url/{{value}}/general", "OTX_API_KEY", "X-OTX-API-KEY"),
+    ("otx", "ip_passive_dns"): (f"{OTX}/IPv4/{{value}}/passive_dns", "OTX_API_KEY", "X-OTX-API-KEY"),
+    ("otx", "domain_url_list"): (f"{OTX}/domain/{{value}}/url_list?limit=10&page=1", "OTX_API_KEY", "X-OTX-API-KEY"),
+    ("otx", "domain_malware"): (f"{OTX}/domain/{{value}}/malware", "OTX_API_KEY", "X-OTX-API-KEY"),
+    ("otx", "ip_malware"): (f"{OTX}/IPv4/{{value}}/malware", "OTX_API_KEY", "X-OTX-API-KEY"),
+    # --- keyless
+    ("nvd", "cve"): ("https://services.nvd.nist.gov/rest/json/cves/2.0?cveId={value}", None, None),
+    ("nvd", "page"): ("https://services.nvd.nist.gov/rest/json/cves/2.0?resultsPerPage=3&startIndex=0", None, None),
+    # --- RSS (XML): saved as .xml, trimmed to a handful of items
+    ("cisa-advisories", "rss"): ("https://www.cisa.gov/cybersecurity-advisories/all.xml", None, None),
+    ("ransomware-live", "rss"): ("https://www.ransomware.live/rss.xml", None, None),
+    ("ransomlook", "rss"): ("https://www.ransomlook.io/rss.xml", None, None),
+    ("cisa-kev", "feed"): ("https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json", None, None),
+}
+
+
+# ----------------------------------------------------- value transforms
+def _vt_url_id(url: str) -> str:
+    """VirusTotal identifies a URL by its unpadded url-safe base64."""
+    return base64.urlsafe_b64encode(url.encode()).decode().rstrip("=")
+
+
+TRANSFORMS: dict[tuple[str, str], Callable[[str], str]] = {
+    ("virustotal", "url"): _vt_url_id,
+}
+
+
+# ------------------------------------------------------------- trimmers
+def _trim_kev(payload: dict[str, Any]) -> tuple[dict[str, Any], str]:
+    """The full catalogue is ~1.7 MB. Keep the header, the first three entries and
+    Log4Shell (a known-ransomware entry, so both flag values are covered)."""
+    vulns = payload.get("vulnerabilities", [])
+    keep = vulns[:3] + [v for v in vulns if v.get("cveID") == "CVE-2021-44228"]
+    trimmed = dict(payload, vulnerabilities=keep)
+    return trimmed, f"kept {len(keep)} of {len(vulns)} vulnerabilities"
+
+
+def _trim_passive_dns(payload: dict[str, Any]) -> tuple[dict[str, Any], str]:
+    """OTX returns up to 500 records for a busy address (169 KB for 8.8.8.8). Keep the
+    header (`count` stays the real total) and the first 40, spread across record types."""
+    records = payload.get("passive_dns", [])
+    by_type: dict[str, list[Any]] = {}
+    for r in records:
+        by_type.setdefault(r.get("record_type", "?"), []).append(r)
+    keep = [r for group in by_type.values() for r in group[:14]][:40]
+    return dict(payload, passive_dns=keep), f"kept {len(keep)} of {len(records)} records"
+
+
+TRIMMERS: dict[tuple[str, str], Callable[[dict[str, Any]], tuple[dict[str, Any], str]]] = {
+    ("cisa-kev", "feed"): _trim_kev,
+    ("otx", "ip_passive_dns"): _trim_passive_dns,
+}
+
+
+XML_KINDS = frozenset({"rss"})
+
+
+def _trim_xml(text: str, keep: int = 6) -> tuple[str, str]:
+    """Keep the feed header, the first `keep` <item>/<entry> elements and the footer. Regex, not a
+    parser: this is a recorder for fixtures, and the whole point is to keep the bytes as sent."""
+    import re
+
+    tag = "item" if re.search(r"<item[\s>]", text) else "entry"
+    items = list(re.finditer(rf"<{tag}[\s>].*?</{tag}>", text, re.S))
+    if len(items) <= keep:
+        return text, f"kept all {len(items)} <{tag}>"
+    head, tail = text[: items[0].start()], text[items[-1].end():]
+    body = "".join(text[m.start(): m.end()] + "\n" for m in items[:keep])
+    return head + body + tail, f"kept {keep} of {len(items)} <{tag}>"
+
+
+def scrub(text: str, key: str) -> str:
+    """Remove the key itself, by exact match. Nothing else: see the module docstring."""
+    return text.replace(key, "<SCRUBBED>") if key else text
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("source")
+    parser.add_argument("kind", help="e.g. ip | domain | file | url | domain_resolutions ...")
+    parser.add_argument("value")
+    parser.add_argument("--bad-key", action="store_true",
+                        help="send a deliberately wrong key to record the real 401/403 error shape "
+                             "(costs no quota; saved with a _badkey suffix)")
+    parser.add_argument("--no-key", action="store_true",
+                        help="send no key at all, to record what anonymous access returns "
+                             "(saved with a _nokey suffix)")
+    args = parser.parse_args()
+
+    spec = ENDPOINTS.get((args.source, args.kind))
+    if spec is None:
+        known = ", ".join(f"{s}/{k}" for s, k in sorted(ENDPOINTS))
+        print(f"no endpoint registered for {args.source}/{args.kind}. known: {known}", file=sys.stderr)
+        return 2
+
+    url_template, key_env, header = spec
+    key = secret(key_env) if key_env else ""
+    if args.bad_key:
+        if not key_env:
+            print("--bad-key only makes sense for a source that uses a key", file=sys.stderr)
+            return 2
+        key = "0" * 64   # never a real key, so there is nothing to scrub
+    if args.no_key:
+        key = ""
+    elif key_env and not key:
+        print(f"{key_env} is not set - cannot record a real response", file=sys.stderr)
+        return 1
+
+    lookup_value = TRANSFORMS.get((args.source, args.kind), lambda v: v)(args.value)
+    url = url_template.format(value=quote(lookup_value, safe=""))
+    headers = {"Accept": "application/json", "User-Agent": "banteay-cti-record-golden/2"}
+    if header and key:
+        headers[header] = key
+
+    response = httpx.get(url, headers=headers, timeout=60.0, follow_redirects=True)
+    print(f"HTTP {response.status_code} from {args.source} ({len(response.content)} bytes)")
+
+    text = scrub(response.text, key)
+    if key and key in text:  # cannot happen after scrub(); belt and braces
+        print("refusing to write: the key survived scrubbing", file=sys.stderr)
+        return 3
+    if args.kind in XML_KINDS:
+        trimmed_text, note = _trim_xml(text)
+        stamp = (f"<!-- recorded from {url} on {dt.date.today().isoformat()} (HTTP {response.status_code}); "
+                 f"{note}; review before committing -->\n")
+        safe = "".join(c if c.isalnum() or c in "._-" else "_" for c in args.value)[:80]
+        path = GOLDEN / f"{args.source}_{args.kind}_{safe}.xml"
+        # keep any XML declaration first: a comment before it makes the file invalid
+        decl = trimmed_text.lstrip().startswith("<?xml")
+        if decl:
+            first, _, rest = trimmed_text.lstrip().partition("?>")
+            trimmed_text = first + "?>\n" + stamp + rest.lstrip()
+        else:
+            trimmed_text = stamp + trimmed_text
+        path.write_text(trimmed_text, encoding="utf-8")
+        print(f"wrote {path.relative_to(Path.cwd())}  ({path.stat().st_size} bytes; {note})")
+        return 0
+    try:
+        payload = json.loads(text)
+    except json.JSONDecodeError:
+        print(f"response is not JSON: {text[:200]!r}", file=sys.stderr)
+        return 4
+
+    trimmed_note = None
+    trimmer = TRIMMERS.get((args.source, args.kind))
+    if trimmer and isinstance(payload, dict):
+        payload, trimmed_note = trimmer(payload)
+
+    payload["_meta"] = {
+        "kind": "recorded",
+        "source": args.source,
+        "endpoint": url_template,
+        "ioc_type": args.kind,
+        "queried": args.value,
+        "deliberately_wrong_key": args.bad_key,
+        "deliberately_no_key": args.no_key,
+        "http_status": response.status_code,
+        "recorded_on": dt.date.today().isoformat(),
+        "trimmed": trimmed_note,
+        "note": "Recorded from the live API. API key scrubbed by exact match. Review before committing.",
+    }
+
+    safe_value = "".join(c if c.isalnum() or c in "._-" else "_" for c in args.value)[:80]
+    suffix = "_badkey" if args.bad_key else "_nokey" if args.no_key else ""
+    path = GOLDEN / f"{args.source}_{args.kind}_{safe_value}{suffix}.json"
+    path.write_text(json.dumps(payload, indent=2, sort_keys=False, ensure_ascii=False) + "\n", encoding="utf-8")
+    print(f"wrote {path.relative_to(Path.cwd())}  ({path.stat().st_size} bytes)")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,0 +1,18 @@
+{
+  "error": {
+    "code": "WrongCredentialsError",
+    "message": "Wrong API key"
+  },
+  "_meta": {
+    "kind": "recorded",
+    "source": "virustotal",
+    "endpoint": "https://www.virustotal.com/api/v3/ip_addresses/{value}",
+    "ioc_type": "ip",
+    "queried": "8.8.8.8",
+    "deliberately_wrong_key": true,
+    "http_status": 401,
+    "recorded_on": "2026-09-20",
+    "trimmed": null,
+    "note": "Recorded from the live API. API key scrubbed by exact match. Review before committing."
+  }
+}

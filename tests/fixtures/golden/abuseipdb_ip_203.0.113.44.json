@@ -1,0 +1,22 @@
+{
+  "_meta": {
+    "kind": "constructed",
+    "source": "abuseipdb",
+    "endpoint": "/api/v2/check",
+    "ioc_type": "ipv4",
+    "note": "Hand-built to AbuseIPDB's documented v2 schema. Not a recorded response."
+  },
+  "data": {
+    "ipAddress": "203.0.113.44",
+    "isPublic": true,
+    "abuseConfidenceScore": 74,
+    "countryCode": "US",
+    "usageType": "Data Center/Web Hosting/Transit",
+    "isp": "Example Hosting Documentation LLC",
+    "domain": "example.net",
+    "hostnames": ["node44.example.net"],
+    "totalReports": 128,
+    "numDistinctUsers": 41,
+    "lastReportedAt": "2026-09-14T08:12:00+00:00"
+  }
+}

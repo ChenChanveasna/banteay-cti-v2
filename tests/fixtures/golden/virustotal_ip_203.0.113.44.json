@@ -1,0 +1,27 @@
+{
+  "_meta": {
+    "kind": "constructed",
+    "source": "virustotal",
+    "endpoint": "/api/v3/ip_addresses/{ip}",
+    "ioc_type": "ipv4",
+    "note": "Hand-built to VirusTotal's documented v3 schema. Not a recorded response - see README.md."
+  },
+  "data": {
+    "id": "203.0.113.44",
+    "type": "ip_address",
+    "attributes": {
+      "last_analysis_stats": {
+        "malicious": 12, "suspicious": 3, "harmless": 54, "undetected": 5, "timeout": 0
+      },
+      "reputation": -41,
+      "as_owner": "EXAMPLE-AS Documentation Network",
+      "asn": 64496,
+      "network": "203.0.113.0/24",
+      "country": "US",
+      "continent": "NA",
+      "regional_internet_registry": "ARIN",
+      "tags": ["c2", "malware"],
+      "total_votes": {"harmless": 1, "malicious": 18}
+    }
+  }
+}

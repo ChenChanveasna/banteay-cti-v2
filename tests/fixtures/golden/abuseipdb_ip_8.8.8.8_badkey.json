@@ -1,0 +1,20 @@
+{
+  "errors": [
+    {
+      "detail": "Authentication failed. Your API key is either missing, incorrect, or revoked. Note: The APIv2 key differs from the APIv1 key.",
+      "status": 401
+    }
+  ],
+  "_meta": {
+    "kind": "recorded",
+    "source": "abuseipdb",
+    "endpoint": "https://api.abuseipdb.com/api/v2/check?ipAddress={value}&maxAgeInDays=90",
+    "ioc_type": "ip",
+    "queried": "8.8.8.8",
+    "deliberately_wrong_key": true,
+    "http_status": 401,
+    "recorded_on": "2026-09-20",
+    "trimmed": null,
+    "note": "Recorded from the live API. API key scrubbed by exact match. Review before committing."
+  }
+}

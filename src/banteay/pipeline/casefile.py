@@ -1,0 +1,160 @@
+"""The case file: everything the platform knows about one indicator, from the database only.
+
+It is what the API returns and what the AI summary will be given, so it is built once,
+here, from stored rows. Building it never touches the network: "serve from the database"
+and "just fetched" produce the same structure, differing only in `served_from`.
+
+Contents: the identity, the aggregate verdict with its reasons, one line per source (what
+it said, when it was last checked, whether that is stale), the merged typed facts with
+provenance, the graph edges (with every source that asserted each), the named entities
+attributed to it, the "last analysis date" and the Refresh state.
+
+"Last analysis date" is `last_analysed_at`: when we last PULLED an answer (the newest
+`checked_at` among current answers) - not when the source analysed it, and not moved by a
+failed refresh (docs/adr/0005 addendum).
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+from dataclasses import dataclass, field
+from typing import Any
+
+from sqlalchemy.orm import Session
+
+from ..config import settings
+from ..db.jsonsafe import json_safe
+from ..indicators import EntityType, Indicator
+from ..repository import source_map
+from ..repository.facts import get_facts
+from ..repository.graph import node_id_for
+from ..repository.observations import answered_observations, last_analysed_at
+from ..repository.reads import (
+    edges_of,
+    last_live_attempt,
+    latest_lookup_job,
+    observable_row,
+    report_count,
+    reports_for_node,
+)
+from .aggregate import Aggregate, Opinion, aggregate, benign_context_from
+
+UTC = dt.UTC
+_ENTITY_TYPES = frozenset(t.value for t in EntityType)
+
+
+@dataclass(frozen=True, slots=True)
+class RefreshState:
+    """Whether the Refresh button may be pressed, decided by the SERVER."""
+
+    available: bool
+    retry_after_seconds: int
+    cooldown_seconds: int
+    last_attempt_at: dt.datetime | None
+
+    def as_dict(self) -> dict[str, Any]:
+        return {"available": self.available, "retry_after_seconds": self.retry_after_seconds,
+                "cooldown_seconds": self.cooldown_seconds,
+                "last_attempt_at": self.last_attempt_at.isoformat() if self.last_attempt_at else None}
+
+
+def refresh_state(session: Session, lookup_key: str, *, now: dt.datetime | None = None,
+                  cooldown_seconds: int | None = None) -> RefreshState:
+    now = now or dt.datetime.now(UTC)
+    cooldown = settings.refresh_cooldown_seconds if cooldown_seconds is None else cooldown_seconds
+    last = last_live_attempt(session, lookup_key)
+    if last is None or cooldown <= 0:
+        return RefreshState(True, 0, cooldown, last)
+    wait = int((last + dt.timedelta(seconds=cooldown) - now).total_seconds())
+    return RefreshState(wait <= 0, max(0, wait), cooldown, last)
+
+
+@dataclass(slots=True)
+class CaseFile:
+    indicator: dict[str, Any]
+    node_id: int
+    served_from: str                     # "database" | "live"
+    aggregate: Aggregate
+    sources: list[dict[str, Any]]
+    facts: dict[str, Any] | None
+    edges: list[dict[str, Any]]
+    entities: list[dict[str, Any]]
+    reports: list[dict[str, Any]]
+    report_count: int
+    last_analysed_at: dt.datetime | None
+    data_age_seconds: int | None
+    stale: bool
+    refresh: RefreshState
+    last_job: dict[str, Any] | None
+    generated_at: dt.datetime = field(default_factory=lambda: dt.datetime.now(UTC))
+
+    def as_dict(self) -> dict[str, Any]:
+        """A JSON-safe dict (datetimes -> ISO strings): what an API would return."""
+        return json_safe({
+            "indicator": self.indicator, "node_id": self.node_id, "served_from": self.served_from,
+            "aggregate": self.aggregate.as_dict(), "sources": self.sources, "facts": self.facts,
+            "edges": self.edges, "entities": self.entities, "reports": self.reports,
+            "report_count": self.report_count,
+            "last_analysed_at": self.last_analysed_at, "data_age_seconds": self.data_age_seconds,
+            "stale": self.stale, "refresh": self.refresh.as_dict(), "last_job": self.last_job,
+            "generated_at": self.generated_at,
+        })
+
+
+def build_casefile(
+    session: Session, indicator: Indicator, *, served_from: str = "database",
+    now: dt.datetime | None = None, cooldown_seconds: int | None = None, max_edges: int = 100,
+) -> CaseFile | None:
+    """The case file for `indicator`, or None if the platform has never seen it."""
+    now = now or dt.datetime.now(UTC)
+    node_id = node_id_for(session, indicator)
+    if node_id is None:
+        return None
+
+    by_id = {s.id: s for s in source_map(session).values()}
+    answers = sorted(answered_observations(session, node_id=node_id), key=lambda o: by_id[o.source_id].slug)
+    lines: list[dict[str, Any]] = []
+    opinions: list[Opinion] = []
+    for obs in answers:
+        src = by_id[obs.source_id]
+        opinions.append(Opinion(
+            source=src.slug, name=src.name, grade=src.reliability_grade, weight=float(src.weight),
+            status=obs.status, verdict=obs.verdict, score=obs.score, summary=obs.summary,
+            benign_context=benign_context_from(src.slug, obs.evidence)))
+        lines.append({
+            "source": src.slug, "name": src.name, "grade": src.reliability_grade, "status": obs.status,
+            "verdict": obs.verdict, "score": obs.score, "summary": obs.summary,
+            "checked_at": obs.checked_at, "fetched_at": obs.fetched_at, "expires_at": obs.expires_at,
+            "stale": obs.expires_at < now, "evidence_url": obs.evidence_url,
+        })
+
+    latest = last_analysed_at(session, node_id=node_id)
+    edges = edges_of(session, node_id, limit=max_edges)
+    entities = [
+        {"type": e["other_type"], "name": e["other_name"], "node_id": e["other_id"], "rel_type": e["rel_type"],
+         "confidence": e["confidence"], "sources": list(e["sources"]), "attributes": e["attributes"]}
+        for e in edges if e["other_type"] in _ENTITY_TYPES
+    ]
+    observable = observable_row(session, node_id)
+    job = latest_lookup_job(session, indicator.lookup_key)
+    return CaseFile(
+        indicator={"raw": indicator.raw, "type": indicator.type.value, "value": indicator.value,
+                   "display": indicator.display or indicator.value, "lookup_key": indicator.lookup_key,
+                   "sendable": indicator.is_sendable, "block_reason": indicator.outbound_block_reason,
+                   "notes": list(indicator.notes), "first_seen": (observable or {}).get("first_seen")},
+        node_id=node_id, served_from=served_from, aggregate=aggregate(opinions), sources=lines,
+        facts=get_facts(session, node_id=node_id, ioc_type=indicator.type.value), edges=edges, entities=entities,
+        reports=reports_for_node(session, node_id, limit=10), report_count=report_count(session, node_id),
+        last_analysed_at=latest,
+        # Clamped: `now` is captured when a lookup STARTS and observations are stamped a moment
+        # later, so a just-fetched answer would otherwise read as -2 seconds old.
+        data_age_seconds=max(0, int((now - latest).total_seconds())) if latest else None,
+        stale=any(line["stale"] for line in lines),
+        refresh=refresh_state(session, indicator.lookup_key, now=now, cooldown_seconds=cooldown_seconds),
+        last_job=None if job is None else {
+            "id": job["id"], "status": job["status"], "started_at": job["started_at"],
+            "duration_ms": job["duration_ms"], "errors": job["errors_count"],
+            "events": [{"level": e.get("level"), "source": e.get("source"), "message": e.get("message")}
+                       for e in (job["events"] or [])][-30:]},
+        generated_at=now,
+    )

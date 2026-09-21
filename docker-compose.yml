@@ -1,0 +1,27 @@
+# Development database only. The application itself runs as a local process
+# with autoreload - that is the edit-save-test loop this project is built
+# around. Nothing here is a production deployment.
+services:
+  db:
+    image: pgvector/pgvector:pg18-trixie
+    environment:
+      POSTGRES_USER: banteay
+      POSTGRES_PASSWORD: banteay-dev
+      POSTGRES_DB: banteay
+    ports:
+      # 5433, not 5432: a developer machine very often already has a system
+      # PostgreSQL on the default port, and "address already in use" at
+      # first-run is a bad first impression.
+      - "127.0.0.1:5433:5432"
+    volumes:
+      # PostgreSQL 18+ moved PGDATA into a version-specific subdirectory, so
+      # the mount belongs one level up from the pre-18 /var/lib/postgresql/data.
+      - banteay-v2-pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U banteay -d banteay"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  banteay-v2-pgdata:

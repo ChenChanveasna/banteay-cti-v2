@@ -1,0 +1,29 @@
+{
+  "_meta": {
+    "kind": "constructed",
+    "source": "urlhaus",
+    "endpoint": "/v1/urls/recent/",
+    "note": "Hand-built to abuse.ch's documented schema. Dates use abuse.ch's ' UTC' suffix, which fromisoformat rejects - that is deliberate, it is the real format."
+  },
+  "query_status": "ok",
+  "urls": [
+    {
+      "id": "3112233",
+      "url": "http://203.0.113.77/bins/x86.elf",
+      "url_status": "online",
+      "date_added": "2026-09-18 22:41:07 UTC",
+      "threat": "malware_download",
+      "tags": ["mozi", "elf"],
+      "urlhaus_reference": "https://urlhaus.abuse.ch/url/3112233/"
+    },
+    {
+      "id": "3112234",
+      "url": "http://malware.example/payload.bin",
+      "url_status": "offline",
+      "date_added": "2026-09-17 06:02:55 UTC",
+      "threat": "malware_download",
+      "tags": [],
+      "urlhaus_reference": "https://urlhaus.abuse.ch/url/3112234/"
+    }
+  ]
+}

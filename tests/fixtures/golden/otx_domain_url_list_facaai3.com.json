@@ -1,0 +1,73 @@
+{
+  "url_list": [
+    {
+      "url": "http://facaai3.com/",
+      "date": "2026-09-04T19:54:15",
+      "domain": "facaai3.com",
+      "hostname": "facaai3.com",
+      "result": {
+        "urlworker": {
+          "http_code": 0
+        },
+        "safebrowsing": {
+          "matches": []
+        }
+      },
+      "httpcode": 0,
+      "gsb": [],
+      "encoded": "http%3A//facaai3.com/"
+    },
+    {
+      "url": "https://facaai3.com",
+      "date": "2026-06-24T19:59:52",
+      "domain": "facaai3.com",
+      "hostname": "facaai3.com",
+      "result": {
+        "urlworker": {
+          "http_code": 0
+        },
+        "safebrowsing": {
+          "matches": []
+        }
+      },
+      "httpcode": 0,
+      "gsb": [],
+      "encoded": "https%3A//facaai3.com"
+    },
+    {
+      "url": "http://facaai3.com",
+      "date": "2026-06-24T19:59:52",
+      "domain": "facaai3.com",
+      "hostname": "facaai3.com",
+      "result": {
+        "urlworker": {
+          "http_code": 0
+        },
+        "safebrowsing": {
+          "matches": []
+        }
+      },
+      "httpcode": 0,
+      "gsb": [],
+      "encoded": "http%3A//facaai3.com"
+    }
+  ],
+  "page_num": 1,
+  "limit": 10,
+  "paged": true,
+  "has_next": false,
+  "full_size": 3,
+  "actual_size": 3,
+  "_meta": {
+    "kind": "recorded",
+    "source": "otx",
+    "endpoint": "https://otx.alienvault.com/api/v1/indicators/domain/{value}/url_list?limit=10&page=1",
+    "ioc_type": "domain_url_list",
+    "queried": "facaai3.com",
+    "deliberately_wrong_key": false,
+    "http_status": 200,
+    "recorded_on": "2026-09-20",
+    "trimmed": null,
+    "note": "Recorded from the live API. API key scrubbed by exact match. Review before committing."
+  }
+}

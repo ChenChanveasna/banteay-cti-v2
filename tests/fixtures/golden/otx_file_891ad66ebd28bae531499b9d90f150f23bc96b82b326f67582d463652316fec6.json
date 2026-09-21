@@ -1,0 +1,41 @@
+{
+  "sections": [
+    "general",
+    "analysis"
+  ],
+  "type": "sha256",
+  "type_title": "FileHash-SHA256",
+  "indicator": "891ad66ebd28bae531499b9d90f150f23bc96b82b326f67582d463652316fec6",
+  "validation": [],
+  "base_indicator": {},
+  "pulse_info": {
+    "count": 0,
+    "pulses": [],
+    "references": [],
+    "related": {
+      "alienvault": {
+        "adversary": [],
+        "malware_families": [],
+        "industries": []
+      },
+      "other": {
+        "adversary": [],
+        "malware_families": [],
+        "industries": []
+      }
+    }
+  },
+  "false_positive": [],
+  "_meta": {
+    "kind": "recorded",
+    "source": "otx",
+    "endpoint": "https://otx.alienvault.com/api/v1/indicators/file/{value}/general",
+    "ioc_type": "file",
+    "queried": "891ad66ebd28bae531499b9d90f150f23bc96b82b326f67582d463652316fec6",
+    "deliberately_wrong_key": false,
+    "http_status": 200,
+    "recorded_on": "2026-09-20",
+    "trimmed": null,
+    "note": "Recorded from the live API. API key scrubbed by exact match. Review before committing."
+  }
+}

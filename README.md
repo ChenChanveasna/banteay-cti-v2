@@ -1,0 +1,135 @@
+# Banteay CTI — rebuild
+
+On-demand threat-intelligence aggregation and analysis. A ground-up rebuild
+of the capstone platform, taken one layer at a time, with the reasoning for
+each decision written down as it is made.
+
+**Why rebuild rather than patch.** The original works and is not being
+thrown away. But three structural decisions in its schema cannot be fixed by
+patching: source answers were overwritten instead of appended (so history was
+destroyed), every structural fact lived inside one JSON blob (so nothing
+could be queried or pivoted), and raw responses were discarded (so parser
+bugs were unreproducible). Those three are fixed here at the foundation, and
+everything else is rebuilt on top in dependency order.
+
+---
+
+## Status
+
+| Layer | What | State |
+|---|---|---|
+| 0 | `indicators` — identity, normalisation, extraction | **done**, 131 tests |
+| 1 | `db` — schema, migrations, sessions | **done**, 18 tables |
+| 2 | `repository` — the only write path | **done**, 30 tests |
+| — | `validation` — contracts + integrity checks | **done**, 40 tests |
+| 3 | `sources` — one adapter per external source | **done** — VirusTotal, AbuseIPDB, OTX |
+| 4 | `pipeline` — jobs, fan-out, scoring | **started** — lookup, expand, quota, aggregate, case file, CLI |
+| 5 | `api` — HTTP surface | not started |
+
+958 tests passing (incl. property-based fuzz tests, `-m fuzz`); 12 opt-in live tests (`-m network`). See `docs/00-BUILD-ORDER.md` for the plan and what is
+next.
+
+---
+
+## Run it
+
+```bash
+make setup      # venv + editable install
+make db-up      # PostgreSQL 18 + pgvector in Docker (port 5433)
+make migrate    # apply db/migrations/*.sql
+make test       # fast tier: pure functions, no database
+make test-all   # everything, including the database integrity suite
+make check      # run the data-integrity checks against the live database
+```
+
+`make help` lists every target.
+
+---
+
+## Layout
+
+```
+src/banteay/
+├── indicators/     LAYER 0  pure functions; imports nothing else in the project
+│   ├── types.py             IocType, Indicator, IpContext
+│   ├── patterns.py          every regex and vocabulary list, in one place
+│   ├── normalise.py         canonicalisation - the deduplication guarantee
+│   ├── detect.py            classification; the RULES order IS the algorithm
+│   └── extract.py           pulling indicators out of report prose
+├── db/             LAYER 1  schema mirror, migration runner, sessions
+├── repository/     LAYER 2  the ONLY code that writes to the database
+│   ├── graph.py             nodes, observables, entities, relationships
+│   ├── observations.py      append-only source answers  (FIX 1)
+│   ├── facts.py             typed, merged fact tables   (FIX 2)
+│   ├── jobs.py              one job model for every kind of work
+│   └── sources.py           source catalogue
+├── validation/              contracts (at the boundary) + checks (at rest)
+├── sources/        LAYER 3  adapters                      [next]
+├── pipeline/       LAYER 4  orchestration                 [next]
+└── config.py                settings; `secret()` is the only key accessor
+
+db/migrations/      canonical schema. The SQL is the specification.
+tests/
+├── unit/           pure, milliseconds, no I/O            (-m unit)
+├── contracts/      source payload shapes, golden files   (-m contract)
+└── integrity/      invariants against a real database    (-m db)
+docs/               build order, schema rationale, ADRs
+```
+
+**The layering rule:** a layer may import the ones above it in that list,
+never the ones below. Layer 0 imports nothing from the project at all, which
+is why it can be tested exhaustively without a fixture in sight.
+
+---
+
+## The three fixes
+
+Detail in `docs/02-schema.md`; the short version:
+
+**1. `source_observations` is append-only.** A source's answer is a
+historical fact, so a newer answer is a new row and the old one keeps its
+findings. "VirusTotal went 4/72 → 92/72 over six weeks" is now a query.
+Identical answers do not append — they extend the cache instead — so the
+history records *changes*, not polling noise.
+
+**2. Typed fact tables.** `ip_facts`, `domain_facts`, `file_facts` hold the
+structural fields every source reports, merged across sources, each field
+carrying its provenance. This is what makes *"every malicious IP in
+AS9009"* and *"domains registered in the last 30 days"* answerable at all.
+
+**3. Raw payloads are kept.** Every observation stores the source's complete
+response; every feed fetch is archived. A parser bug found next month is
+reproducible against the real bytes instead of guessed at.
+
+---
+
+## Testing
+
+Three tiers, separated by marker so the inner loop stays fast:
+
+```bash
+pytest -m unit          # ~0.4s   pure functions
+pytest -m contract      # ~0.2s   payload shapes, no network
+pytest -m db            # ~4s     real PostgreSQL, rolled back per test
+```
+
+The database tier builds its schema from the **migrations**, not from
+`metadata.create_all()`. Testing the ORM against itself would never catch a
+migration that is wrong.
+
+`make check` runs the same integrity invariants against a live database and
+exits non-zero on any error, so it works as a cron canary as well as a
+developer command.
+
+---
+
+## Working on this
+
+* Read `docs/00-BUILD-ORDER.md` first — it says what each step is and why it
+  comes where it does.
+* Read `src/banteay/indicators/detect.py`'s module docstring before touching
+  layer 0. The order of the rules is the algorithm, and a test locks it in.
+* Never write to a graph table outside `repository/`. That rule is what makes
+  `lookup_key` a real guarantee.
+* Add an ADR to `docs/adr/` for any decision a future reader would otherwise
+  have to reverse-engineer.

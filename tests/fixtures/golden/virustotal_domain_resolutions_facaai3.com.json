@@ -1,0 +1,48 @@
+{
+  "data": [
+    {
+      "id": "154.23.182.117facaai3.com",
+      "type": "resolution",
+      "links": {
+        "self": "https://www.virustotal.com/api/v3/resolutions/154.23.182.117facaai3.com"
+      },
+      "attributes": {
+        "host_name_last_analysis_stats": {
+          "malicious": 14,
+          "suspicious": 3,
+          "undetected": 32,
+          "harmless": 40,
+          "timeout": 0
+        },
+        "ip_address_last_analysis_stats": {
+          "malicious": 12,
+          "suspicious": 2,
+          "undetected": 32,
+          "harmless": 43,
+          "timeout": 0
+        },
+        "ip_address": "154.23.182.117",
+        "resolver": "VirusTotal",
+        "date": 1779629841,
+        "host_name": "facaai3.com"
+      }
+    }
+  ],
+  "meta": {
+    "count": 1
+  },
+  "links": {
+    "self": "https://www.virustotal.com/api/v3/domains/facaai3.com/resolutions?limit=10"
+  },
+  "_meta": {
+    "kind": "recorded",
+    "source": "virustotal",
+    "endpoint": "https://www.virustotal.com/api/v3/domains/{value}/resolutions?limit=10",
+    "ioc_type": "domain_resolutions",
+    "queried": "facaai3.com",
+    "http_status": 200,
+    "recorded_on": "2026-09-20",
+    "trimmed": null,
+    "note": "Recorded from the live API. API key scrubbed by exact match. Review before committing."
+  }
+}

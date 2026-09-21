@@ -1,0 +1,76 @@
+{
+  "passive_dns": [
+    {
+      "address": "ns1.dnsowl.com",
+      "first": "2026-06-24T20:04:19",
+      "last": "2026-09-04T20:28:50",
+      "hostname": "facaai3.com",
+      "record_type": "SOA",
+      "indicator_link": "/indicator/domain/facaai3.com",
+      "flag_url": "",
+      "flag_title": "",
+      "asset_type": "domain",
+      "asn": "AS13335 cloudflare"
+    },
+    {
+      "address": "ns2.dnsowl.com",
+      "first": "2026-05-25T04:49:32",
+      "last": "2026-09-04T20:28:50",
+      "hostname": "facaai3.com",
+      "record_type": "NS",
+      "indicator_link": "/indicator/domain/facaai3.com",
+      "flag_url": "",
+      "flag_title": "",
+      "asset_type": "domain",
+      "asn": "AS13335 cloudflare"
+    },
+    {
+      "address": "ns1.dnsowl.com",
+      "first": "2026-05-25T04:49:32",
+      "last": "2026-09-04T20:28:50",
+      "hostname": "facaai3.com",
+      "record_type": "NS",
+      "indicator_link": "/indicator/domain/facaai3.com",
+      "flag_url": "",
+      "flag_title": "",
+      "asset_type": "domain",
+      "asn": "AS13335 cloudflare"
+    },
+    {
+      "address": "ns3.dnsowl.com",
+      "first": "2026-05-25T04:49:32",
+      "last": "2026-09-04T20:28:50",
+      "hostname": "facaai3.com",
+      "record_type": "NS",
+      "indicator_link": "/indicator/domain/facaai3.com",
+      "flag_url": "",
+      "flag_title": "",
+      "asset_type": "domain",
+      "asn": "AS13335 cloudflare"
+    },
+    {
+      "address": "154.23.182.117",
+      "first": "2026-05-25T04:49:32",
+      "last": "2026-09-04T20:28:50",
+      "hostname": "facaai3.com",
+      "record_type": "A",
+      "indicator_link": "/indicator/domain/facaai3.com",
+      "flag_url": "assets/images/flags/us.png",
+      "flag_title": "United States",
+      "asset_type": "domain",
+      "asn": "AS140227 hong kong communications international co.  limited"
+    }
+  ],
+  "count": 5,
+  "_meta": {
+    "kind": "recorded",
+    "source": "otx",
+    "endpoint": "https://otx.alienvault.com/api/v1/indicators/domain/{value}/passive_dns",
+    "ioc_type": "domain_passive_dns",
+    "queried": "facaai3.com",
+    "http_status": 200,
+    "recorded_on": "2026-09-20",
+    "trimmed": null,
+    "note": "Recorded from the live API. API key scrubbed by exact match. Review before committing."
+  }
+}

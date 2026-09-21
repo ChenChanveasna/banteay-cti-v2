@@ -1,0 +1,85 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "banteay"
+version = "0.1.0"
+description = "Banteay CTI - on-demand threat-intelligence aggregation and analysis"
+requires-python = ">=3.11"
+dependencies = [
+    "sqlalchemy>=2.0",
+    "psycopg2-binary>=2.9",
+    "pydantic>=2.7",
+    "httpx>=0.27",
+    # RSS is untrusted XML: defusedxml refuses entity-expansion (billion laughs) and external
+    # entities, which the stdlib parser does not.
+    "defusedxml>=0.7",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+    "pytest-cov>=5.0",
+    "hypothesis>=6.100",
+    "ruff>=0.5",
+    "mypy>=1.10",
+]
+
+[project.scripts]
+# `banteay check` runs the data-integrity suite against a live database.
+banteay = "banteay.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+# ---------------------------------------------------------------- pytest
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# Markers keep the three test tiers separable. `-m "not db"` is the fast
+# inner loop; CI runs everything.
+markers = [
+    "unit: pure functions, no I/O of any kind (milliseconds)",
+    "contract: validates recorded source payloads against their schema (no network)",
+    "db: needs a real PostgreSQL database (BANTEAY_TEST_DSN)",
+    "network: hits a live third-party API - never run in CI, opt in explicitly",
+    "integrity: asserts a data-integrity invariant against a real database",
+    "fuzz: property-based / hostile-input tests (hypothesis); deterministic, seeded per test",
+]
+addopts = "-q --strict-markers"
+filterwarnings = ["error::DeprecationWarning:banteay.*"]
+
+# ------------------------------------------------------------------ ruff
+[tool.ruff]
+line-length = 96
+src = ["src", "tests"]
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "RUF"]
+ignore = [
+    "E501",    # line length is handled by the formatter
+    "B905",    # zip(strict=) - not on 3.9 targets
+]
+
+[tool.ruff.lint.isort]
+known-first-party = ["banteay"]
+
+# ------------------------------------------------------------------ mypy
+[tool.mypy]
+python_version = "3.11"
+packages = ["banteay"]
+mypy_path = "src"
+strict_optional = true
+warn_unused_ignores = true
+# Layer 0 (indicators) is pure and must stay fully typed. Other layers are
+# opted in as they are written, rather than blanket-disabled forever.
+disallow_untyped_defs = false
+
+[[tool.mypy.overrides]]
+module = "banteay.indicators.*"
+disallow_untyped_defs = true
+
+[[tool.mypy.overrides]]
+module = ["defusedxml", "defusedxml.*"]
+ignore_missing_imports = true   # no type stubs published

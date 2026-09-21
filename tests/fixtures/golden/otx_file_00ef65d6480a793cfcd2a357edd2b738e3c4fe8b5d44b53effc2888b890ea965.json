@@ -1,0 +1,124 @@
+{
+  "sections": [
+    "general",
+    "analysis"
+  ],
+  "type": "sha256",
+  "type_title": "FileHash-SHA256",
+  "indicator": "00ef65d6480a793cfcd2a357edd2b738e3c4fe8b5d44b53effc2888b890ea965",
+  "validation": [],
+  "base_indicator": {
+    "id": 4450507116,
+    "indicator": "00ef65d6480a793cfcd2a357edd2b738e3c4fe8b5d44b53effc2888b890ea965",
+    "type": "FileHash-SHA256",
+    "title": "",
+    "description": "",
+    "content": "",
+    "access_type": "public",
+    "access_reason": ""
+  },
+  "pulse_info": {
+    "count": 1,
+    "pulses": [
+      {
+        "id": "6a4efecd184152808581efa5",
+        "name": "Gh0stRAT Targeted Cambodian (Compromised Telegram User)",
+        "description": "",
+        "modified": "2026-08-08T01:40:48.691000",
+        "created": "2026-07-09T01:52:13.927000",
+        "tags": [],
+        "references": [
+          "g2634850ceeba4d8dabdef81a831e007058e2c270448646299d31299a64324497.csv"
+        ],
+        "public": 1,
+        "adversary": "APT-Q-27",
+        "targeted_countries": [
+          "Cambodia"
+        ],
+        "malware_families": [
+          {
+            "id": "",
+            "display_name": "",
+            "target": null
+          },
+          {
+            "id": "Trojan:Win32/GhostRAT",
+            "display_name": "Trojan:Win32/GhostRAT",
+            "target": "/malware/Trojan:Win32/GhostRAT"
+          }
+        ],
+        "attack_ids": [],
+        "industries": [],
+        "TLP": "white",
+        "cloned_from": null,
+        "export_count": 1,
+        "upvotes_count": 0,
+        "downvotes_count": 0,
+        "votes_count": 0,
+        "locked": false,
+        "pulse_source": "web",
+        "validator_count": 0,
+        "comment_count": 0,
+        "follower_count": 0,
+        "vote": 0,
+        "author": {
+          "username": "mengkuong",
+          "id": "239193",
+          "avatar_url": "/otxapi/users/avatar_image/media/avatars/user_239193/resized/80/avatar_3b9c358f36.png",
+          "is_subscribed": false,
+          "is_following": false
+        },
+        "indicator_type_counts": {
+          "FileHash-MD5": 17,
+          "FileHash-SHA1": 17,
+          "FileHash-SHA256": 73,
+          "domain": 1
+        },
+        "indicator_count": 108,
+        "is_author": false,
+        "is_subscribing": null,
+        "subscriber_count": 51,
+        "modified_text": "43 days ago ",
+        "is_modified": true,
+        "groups": [],
+        "in_group": false,
+        "threat_hunter_scannable": true,
+        "threat_hunter_has_agents": 1,
+        "related_indicator_type": "FileHash-MD5",
+        "related_indicator_is_active": 1
+      }
+    ],
+    "references": [
+      "g2634850ceeba4d8dabdef81a831e007058e2c270448646299d31299a64324497.csv"
+    ],
+    "related": {
+      "alienvault": {
+        "adversary": [],
+        "malware_families": [],
+        "industries": []
+      },
+      "other": {
+        "adversary": [
+          "APT-Q-27"
+        ],
+        "malware_families": [
+          "",
+          "Trojan:win32/ghostrat"
+        ],
+        "industries": []
+      }
+    }
+  },
+  "false_positive": [],
+  "_meta": {
+    "kind": "recorded",
+    "source": "otx",
+    "endpoint": "https://otx.alienvault.com/api/v1/indicators/file/{value}/general",
+    "ioc_type": "file",
+    "queried": "00ef65d6480a793cfcd2a357edd2b738e3c4fe8b5d44b53effc2888b890ea965",
+    "http_status": 200,
+    "recorded_on": "2026-09-20",
+    "trimmed": null,
+    "note": "Recorded from the live API. API key scrubbed by exact match. Review before committing."
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "error": {
+    "code": "NotFoundError",
+    "message": "File \"891ad66ebd28bae531499b9d90f150f23bc96b82b326f67582d463652316fec6\" not found"
+  },
+  "_meta": {
+    "kind": "recorded",
+    "source": "virustotal",
+    "endpoint": "https://www.virustotal.com/api/v3/files/{value}",
+    "ioc_type": "file",
+    "queried": "891ad66ebd28bae531499b9d90f150f23bc96b82b326f67582d463652316fec6",
+    "http_status": 404,
+    "recorded_on": "2026-09-20",
+    "trimmed": null,
+    "note": "Recorded from the live API. API key scrubbed by exact match. Review before committing."
+  }
+}

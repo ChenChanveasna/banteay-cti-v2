@@ -1,0 +1,49 @@
+{
+  "sections": [
+    "general",
+    "url_list",
+    "http_scans",
+    "screenshot"
+  ],
+  "indicator": "http://facaai3.com/",
+  "type": "url",
+  "type_title": "URL",
+  "validation": [],
+  "base_indicator": {},
+  "pulse_info": {
+    "count": 0,
+    "pulses": [],
+    "references": [],
+    "related": {
+      "alienvault": {
+        "adversary": [],
+        "malware_families": [],
+        "industries": [],
+        "unique_indicators": 0
+      },
+      "other": {
+        "adversary": [],
+        "malware_families": [],
+        "industries": [],
+        "unique_indicators": 0
+      }
+    }
+  },
+  "false_positive": [],
+  "alexa": "http://www.alexa.com/siteinfo/facaai3.com",
+  "whois": "http://whois.domaintools.com/facaai3.com",
+  "domain": "facaai3.com",
+  "hostname": "Unavailable",
+  "_meta": {
+    "kind": "recorded",
+    "source": "otx",
+    "endpoint": "https://otx.alienvault.com/api/v1/indicators/url/{value}/general",
+    "ioc_type": "url",
+    "queried": "http://facaai3.com/",
+    "deliberately_wrong_key": false,
+    "http_status": 200,
+    "recorded_on": "2026-09-20",
+    "trimmed": null,
+    "note": "Recorded from the live API. API key scrubbed by exact match. Review before committing."
+  }
+}

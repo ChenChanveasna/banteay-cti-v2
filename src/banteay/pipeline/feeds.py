@@ -1,0 +1,300 @@
+"""Feed runs: collect from a bulk source, persist what it says, and keep it honest.
+
+`run_feed` is the feed counterpart of `lookup`: one job (`kind='feed'`), lazily-paged collection
+with a quota reservation BEFORE each request, and every write on the calling thread. Adapters
+return plain data (ADR 0002); this is the only place it becomes rows.
+
+Two kinds of item, two writers:
+
+* **vulnerability** (CISA KEV, NVD) -> an entity node (`cve`), its typed `cve_facts` merged across
+  sources with provenance, and a sighting. The entity's name, description and severity are then
+  DERIVED from the merged facts, so the result does not depend on whether KEV or NVD ran last.
+* **report** (RSS) -> `intel_reports`, plus a node for every indicator found in its text, linked
+  through `report_nodes`. That link is what lets a case file (and later the AI summary) retrieve
+  "reports mentioning this indicator" by an exact join. An UNCHANGED report is left untouched and
+  not re-extracted, so re-running a feed rewrites nothing.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from typing import Any
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from ..config import secret
+from ..db.models import Node, Source
+from ..indicators import EntityType, Kind, detect, extract_iocs, kind_of
+from ..repository import (
+    finish_job,
+    link_report_node,
+    log_event,
+    merge_facts,
+    record_fetch,
+    record_sighting,
+    start_job,
+    upsert_entity,
+    upsert_observable,
+    upsert_report,
+)
+from ..repository.facts import get_facts
+from ..repository.graph import node_id_for, upsert_indicator
+from ..sources import FeedAdapter, SourceSpec
+from ..sources.catalogue import register_sources
+from ..validation.contracts import FeedBatch, FeedItem
+from .quota import reserve
+
+UTC = dt.UTC
+KeyFor = Callable[[str], str]
+#: A report can mention hundreds of values; the useful ones come first, and a cap stops one bad
+#: feed item from creating thousands of nodes.
+MAX_INDICATORS_PER_REPORT = 100
+
+
+@dataclass(slots=True)
+class FeedStats:
+    requests: int = 0
+    items: int = 0
+    vulnerabilities: int = 0
+    reports_created: int = 0
+    reports_changed: int = 0
+    reports_unchanged: int = 0
+    nodes_created: int = 0
+    report_links: int = 0
+    errors: int = 0
+    warnings: int = 0
+    messages: list[str] = field(default_factory=list)
+
+
+@dataclass(frozen=True, slots=True)
+class FeedRunResult:
+    status: str                      # completed | completed_with_errors | failed | unsupported
+    job_id: int | None
+    source: str
+    stats: FeedStats
+
+    @property
+    def ok(self) -> bool:
+        return self.status == "completed"
+
+
+def ensure_source(session: Session, spec: SourceSpec) -> Source:
+    """The `sources` row for `spec`, registered in an AUTONOMOUS transaction if missing (the same
+    reason as `ensure_sources`: quota reservations open their own transaction and must see it)."""
+    from ..repository import source_by_slug
+
+    have = source_by_slug(session, spec.slug)
+    if have is not None:
+        return have
+    with Session(bind=session.get_bind(), expire_on_commit=False) as own:
+        register_sources(own, (spec,))
+        own.commit()
+    found = source_by_slug(session, spec.slug)
+    assert found is not None
+    return found
+
+
+# ------------------------------------------------------------------ severity
+def cve_severity(facts: dict[str, Any] | None) -> int:
+    """A 0-100 severity for a CVE entity, from its merged facts.
+
+    CVSS v3.1 base score x 10 (v2 if there is no v3.1); 50 when there is no score at all. A
+    vulnerability in CISA's KEV catalogue is being exploited, whatever its score says, so it
+    floors at 80, and one known to be used by ransomware campaigns at 90."""
+    f = facts or {}
+    score = f.get("cvss_v31_score") if f.get("cvss_v31_score") is not None else f.get("cvss_v2_score")
+    severity = round(float(score) * 10) if score is not None else 50
+    if f.get("in_kev"):
+        severity = max(severity, 80)
+    if f.get("kev_ransomware_use") == "Known":
+        severity = max(severity, 90)
+    return max(0, min(100, severity))
+
+
+# -------------------------------------------------------------- item writers
+def write_vulnerability(session: Session, source: Source, item: FeedItem, stats: FeedStats) -> int:
+    """One CVE, from KEV or NVD. Returns its node id."""
+    cve_id = str(item.payload["cve_id"])
+    facts = dict(item.payload.get("facts") or {})
+    title = item.title.strip()
+    named = title if title and title.upper() != cve_id.upper() else None
+    node_id, created = upsert_entity(session, ent_type=EntityType.CVE, name=named or cve_id, external_id=cve_id,
+                                     external_url=item.url, provenance="public-advisory",
+                                     first_seen=item.published_at)
+    stats.nodes_created += int(created)
+    merge_facts(session, node_id=node_id, ioc_type="cve", source=source, facts=facts)
+
+    # Derive the entity's presentation from the MERGED facts, not from this source alone: KEV's short
+    # description must not overwrite NVD's full one (or the reverse) just because it ran last.
+    merged = get_facts(session, node_id=node_id, ioc_type="cve") or {}
+    existing_name = session.scalar(select(Node.display_name).where(Node.id == node_id))
+    keep_name = named or (existing_name if existing_name and existing_name.upper() != cve_id.upper() else cve_id)
+    upsert_entity(
+        session, ent_type=EntityType.CVE, name=keep_name, external_id=cve_id, external_url=item.url,
+        description=merged.get("description") or item.summary, severity=cve_severity(merged),
+        provenance="public-advisory",
+        attributes={"kev": bool(merged.get("in_kev")), "cvss_v31": merged.get("cvss_v31_score")})
+    record_sighting(session, node_id=node_id, source_id=source.id, reference_url=item.url)
+    stats.vulnerabilities += 1
+    return node_id
+
+
+def write_report(session: Session, source: Source, job_id: int | None, item: FeedItem, stats: FeedStats,
+                 *, extract: bool = True) -> int:
+    """One report and the indicators it mentions. Returns the report id."""
+    report_id, created, changed = upsert_report(
+        session, url=item.url, title=item.title, source_id=source.id, job_id=job_id,
+        publisher=str(item.payload.get("publisher") or ""), published_at=item.published_at,
+        summary=item.summary, excerpt=item.body,
+        attributes={"guid": item.payload.get("guid"), "categories": item.payload.get("categories", [])})
+    if created:
+        stats.reports_created += 1
+    elif changed:
+        stats.reports_changed += 1
+    else:
+        stats.reports_unchanged += 1
+        return report_id                       # nothing changed: nothing to re-extract
+    if not extract:
+        return report_id
+
+    text_ = "\n".join(part for part in (item.title, item.summary, item.body) if part)
+    seen: set[int] = set()
+    for indicator in extract_iocs(text_)[:MAX_INDICATORS_PER_REPORT]:
+        if kind_of(indicator.type) is Kind.OBSERVABLE and not indicator.is_sendable:
+            continue                           # an internal name in a public report is noise, not intelligence
+        if kind_of(indicator.type) is Kind.ENTITY:
+            node_id, made = upsert_indicator(session, indicator, provenance="open-feed")
+        else:
+            node_id, made = upsert_observable(session, indicator, provenance="open-feed")
+        stats.nodes_created += int(made)
+        if node_id in seen:
+            continue
+        seen.add(node_id)
+        stats.report_links += int(link_report_node(session, report_id=report_id, node_id=node_id,
+                                                   context=f"{indicator.type.value} mentioned in the report", confidence=50))
+        record_sighting(session, node_id=node_id, source_id=source.id, reference_url=item.url)
+    return report_id
+
+
+def _write_batch(session: Session, source: Source, job_id: int, batch: FeedBatch, stats: FeedStats) -> None:
+    if batch.body is not None:
+        record_fetch(session, source_id=source.id, job_id=job_id, url=batch.url, http_status=batch.http_status,
+                     content_type=batch.content_type, body=batch.body, byte_size=batch.body_bytes,
+                     truncated=batch.body_truncated)
+    for item in batch.items:
+        stats.items += 1
+        if item.kind == "vulnerability":
+            write_vulnerability(session, source, item, stats)
+        elif item.kind == "report":
+            write_report(session, source, job_id, item, stats)
+
+
+# ------------------------------------------------------------------ run_feed
+def run_feed(
+    session: Session,
+    adapter: FeedAdapter,
+    *,
+    limit: int | None = None,
+    key_for: KeyFor = secret,
+    now: dt.datetime | None = None,
+    max_requests: int = 50,
+) -> FeedRunResult:
+    """Collect from `adapter` and persist. The caller owns the transaction (commit after).
+
+    Quota is reserved before EVERY request the adapter makes (it yields lazily, so a paged source
+    asks permission page by page). A refusal stops the run cleanly: what was collected so far is
+    kept, and the job says why it stopped."""
+    now = now or dt.datetime.now(UTC)
+    spec = adapter.spec
+    source = ensure_source(session, spec)
+    job = start_job(session, kind="feed", trigger="manual", source_id=source.id,
+                    parameters={"limit": limit, "source": spec.slug}, started_at=now)
+    stats = FeedStats()
+    key = key_for(spec.api_key_env) if spec.api_key_env else None
+
+    if not adapter.will_request(api_key=key):
+        log_event(session, job, level="info", source=spec.slug, message=f"{spec.name}: nothing to request.")
+        finish_job(session, job, status="completed")
+        return FeedRunResult("unsupported", job.id, spec.slug, stats)
+
+    batches = adapter.collect(limit=limit, api_key=key)
+    while stats.requests < max_requests:
+        decision = reserve(session, source, now=now)
+        if not decision.allowed:
+            stats.warnings += 1
+            stats.messages.append(decision.reason)
+            log_event(session, job, level="warning", source=spec.slug, message=f"{spec.name}: {decision.reason}")
+            break
+        batch = next(batches, None)            # the adapter makes its HTTP request HERE
+        if batch is None:
+            break
+        stats.requests += 1
+        level = {"ok": "info", "not_found": "info", "rate_limited": "warning"}.get(batch.status, "error")
+        log_event(session, job, level=level, source=spec.slug, message=f"{spec.name}: {batch.status} - {batch.summary[:300]}",
+                  detail={"status": batch.status, "http_status": batch.http_status, "latency_ms": batch.latency_ms,
+                          "items": len(batch.items), "total": batch.total, "url": batch.url})
+        if batch.status != "ok":
+            stats.errors += int(level == "error")
+            stats.warnings += int(level == "warning")
+            stats.messages.append(batch.summary)
+            break
+        _write_batch(session, source, job.id, batch, stats)
+        if batch.next_cursor is None:
+            break
+
+    job.items_fetched = stats.items
+    job.nodes_created = stats.nodes_created
+    job.reports_created = stats.reports_created
+    job.parameters = {**job.parameters, "requests": stats.requests, "live": stats.requests > 0}
+    status = "completed" if not (stats.errors or stats.warnings) else "completed_with_errors"
+    if stats.errors and not stats.items:
+        status = "failed"
+    finish_job(session, job, status=status)          # the job row and the result say the same thing
+    return FeedRunResult(status, job.id, spec.slug, stats)
+
+
+# ------------------------------------------------------------------ CVE on demand
+@dataclass(frozen=True, slots=True)
+class CveSync:
+    status: str                      # fetched | not_found | error | rate_limited
+    message: str
+    node_id: int | None = None
+    job_id: int | None = None
+    retry_after_seconds: int = 0
+
+
+def sync_cve(session: Session, cve_id: str, *, adapter: Any, key_for: KeyFor = secret,
+             now: dt.datetime | None = None) -> CveSync:
+    """Fetch ONE CVE from NVD (a graph miss, or a Refresh) and write it.
+
+    Recorded as a `lookup` job with `live` set, so the Refresh cooldown that protects an indicator
+    protects a CVE the same way."""
+    now = now or dt.datetime.now(UTC)
+    indicator = detect(cve_id)
+    spec = adapter.spec
+    source = ensure_source(session, spec)
+    decision = reserve(session, source, now=now)
+    if not decision.allowed:
+        return CveSync("rate_limited", decision.reason, retry_after_seconds=decision.retry_after_seconds)
+    key = key_for(spec.api_key_env) if spec.api_key_env else None
+    job = start_job(session, kind="lookup", trigger="manual", query=indicator.lookup_key,
+                    parameters={"refresh": False, "live": True, "source": spec.slug}, started_at=now)
+    batch: FeedBatch = adapter.fetch_cve(cve_id, api_key=key)
+    stats = FeedStats(requests=1)
+    level = {"ok": "info", "not_found": "info", "rate_limited": "warning"}.get(batch.status, "error")
+    log_event(session, job, level=level, source=spec.slug, message=f"{spec.name}: {batch.status} - {batch.summary[:300]}",
+              detail={"status": batch.status, "http_status": batch.http_status, "latency_ms": batch.latency_ms})
+    if batch.status == "ok":
+        if batch.body is not None:
+            record_fetch(session, source_id=source.id, job_id=job.id, url=batch.url, http_status=batch.http_status,
+                         content_type=batch.content_type, body=batch.body, byte_size=batch.body_bytes, truncated=batch.body_truncated)
+        for item in batch.items:
+            write_vulnerability(session, source, item, stats)
+    job.items_fetched, job.nodes_created = len(batch.items), stats.nodes_created
+    finish_job(session, job)
+    if batch.status == "ok":
+        return CveSync("fetched", batch.summary, node_id_for(session, indicator), job.id)
+    return CveSync("not_found" if batch.status == "not_found" else batch.status, batch.summary, None, job.id)

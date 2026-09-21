@@ -1,0 +1,22 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "pytest: current file",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "pytest",
+      "args": ["${file}", "-vv"],
+      "console": "integratedTerminal",
+      "justMyCode": false
+    },
+    {
+      "name": "banteay check (data integrity)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "banteay.cli",
+      "args": ["check"],
+      "console": "integratedTerminal"
+    }
+  ]
+}

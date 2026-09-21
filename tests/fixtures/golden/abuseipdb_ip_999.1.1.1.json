@@ -1,0 +1,23 @@
+{
+  "errors": [
+    {
+      "detail": "The ip address must be a valid IPv4 or IPv6 address (e.g. 8.8.8.8 or 2001:4860:4860::8888).",
+      "status": 422,
+      "source": {
+        "parameter": "ipAddress"
+      }
+    }
+  ],
+  "_meta": {
+    "kind": "recorded",
+    "source": "abuseipdb",
+    "endpoint": "https://api.abuseipdb.com/api/v2/check?ipAddress={value}&maxAgeInDays=90",
+    "ioc_type": "ip",
+    "queried": "999.1.1.1",
+    "deliberately_wrong_key": false,
+    "http_status": 422,
+    "recorded_on": "2026-09-20",
+    "trimmed": null,
+    "note": "Recorded from the live API. API key scrubbed by exact match. Review before committing."
+  }
+}

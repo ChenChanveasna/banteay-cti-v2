@@ -1,0 +1,31 @@
+{
+  "data": {
+    "ipAddress": "8.8.8.8",
+    "isPublic": true,
+    "ipVersion": 4,
+    "isWhitelisted": true,
+    "abuseConfidenceScore": 0,
+    "countryCode": "US",
+    "usageType": "Content Delivery Network",
+    "isp": "Google LLC",
+    "domain": "google.com",
+    "hostnames": [
+      "dns.google"
+    ],
+    "isTor": false,
+    "totalReports": 203,
+    "numDistinctUsers": 81,
+    "lastReportedAt": "2026-09-19T11:22:54+00:00"
+  },
+  "_meta": {
+    "kind": "recorded",
+    "source": "abuseipdb",
+    "endpoint": "https://api.abuseipdb.com/api/v2/check?ipAddress={value}&maxAgeInDays=90",
+    "ioc_type": "ip",
+    "queried": "8.8.8.8",
+    "http_status": 200,
+    "recorded_on": "2026-09-20",
+    "trimmed": null,
+    "note": "Recorded from the live API. API key scrubbed by exact match. Review before committing."
+  }
+}

@@ -1,0 +1,19 @@
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+*.egg-info/
+build/
+dist/
+.env
+local/
+.hypothesis/
+
+# AI assistant working notes (kept local)
+CLAUDE.md
+CLAUDE.local.md
+.claude/

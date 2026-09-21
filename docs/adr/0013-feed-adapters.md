@@ -1,0 +1,54 @@
+# ADR 0013 — Feed adapters: KEV, NVD, RSS
+
+**Status:** accepted · **Date:** 2026-09-20 (migration 004)
+
+Reputation adapters answer "what do you know about *this* indicator?". Feeds answer "what is new?".
+They differ in shape, so they get their own protocol instead of bending `SourceAdapter`.
+
+## Decisions
+
+1. **`FeedAdapter.collect()` is a lazy generator of `FeedBatch`, one per HTTP request.** The pipeline
+   reserves quota *before each `next()`*, so a limit hit mid-run stops cleanly instead of after the
+   requests were already sent. A non-answer batch (`error`, `rate_limited`, ...) cannot carry items
+   (enforced by the contract). Adapters keep the same rules as ADR 0010: never raise, never import
+   `db`/`repository`, hold no per-request state on `self` (NVD returns an immutable `_Page`).
+2. **Two item kinds.** `vulnerability` → `entities` (ent_type `cve`) + `cve_facts`. `report` →
+   `intel_reports` + `report_nodes` (indicators found in the text) + `node_sightings`.
+3. **CVE facts are typed columns merged across sources** (`cve_facts`, `field_sources` = provenance),
+   same mechanism as IP/domain facts. KEV supplies exploitation, due date, ransomware use; NVD supplies
+   CVSS, CWE, description. Entity name, description and severity are **derived from the merged row**,
+   so the result is identical whichever feed ran first (tested both orders). `in_kev` may only ever be
+   `True` (a feed cannot assert "not in KEV").
+4. **Severity** = CVSS×10 (v3.1 over v2); a KEV entry floors it at 80, known ransomware use at 90.
+5. **CVE on demand.** A CVE lookup that misses the DB asks NVD once (`fetch_cve`); an unknown CVE is
+   `200 totalResults 0` from NVD, mapped to `not_found`. Cooldown and DB-first rules are unchanged.
+6. **Feeds are untrusted XML.** `defusedxml` with `forbid_dtd=True`; bodies capped at 10 MB; hostile
+   documents (billion laughs, XXE, external DTD, parameter entities) give an `error` batch and write
+   nothing. Tested, plus 27,000 corrupted responses with zero raises.
+7. **Victim data.** Ransomware trackers put victim addresses and phone numbers in descriptions. Those
+   feeds default to `store_text: False`: title and link only. A per-feed switch, not a global rule.
+8. **Keying.** `intel_reports.url` is unique. RansomLook links every victim to its group page, so it is
+   keyed `link#guid` (`unique_by_guid`); v1 silently overwrote. Unchanged items (same content hash)
+   are not rewritten or re-extracted.
+9. **Report indicators** are extracted from title + summary + body, skipping non-sendable values
+   (ADR 0004), capped at 100 per report. CISA writes CVE ids with U+2011; folded to `-` for feed text.
+10. **`fetch_archive`** keeps the newest 3 bodies per source+url and skips an unchanged body.
+11. **`merge_facts`** no longer re-stamps provenance when the *same source* repeats the *same value*,
+    otherwise every feed re-run rewrote every row to move a timestamp (found by the re-run test).
+
+## Measured findings
+
+* CISA advisories RSS returns **403 to every Python request** (User-Agent, Accept, HTTP version make no
+  difference; `curl` gets 200): a TLS-fingerprint bot filter. The adapter parses the recorded feed
+  correctly, but it is **not registered**; impersonating a browser fingerprint to defeat a bot filter
+  is out of scope. Add `CISA_ADVISORIES` to `RSS_FEEDS` from a network CISA does not block.
+* Live (2026-09-20): KEV 1 request → 1716 CVEs; ransomware.live → 200 reports, 40 indicator links;
+  `CVE-2024-3400 --refresh` → NVD CVSS 10.0 merged with KEV facts.
+
+## Known gaps
+
+* A CVE case file shows verdict `UNKNOWN` and "last analysed never": no reputation source has an opinion
+  on a CVE, and the served-from label should say "last updated from feeds". Needs a CVE-specific header.
+* `merge_facts` read-then-insert race outside the lookup path (two feeds creating the same fact row
+  concurrently) is covered by a real-connection test that passes today; keep it.
+* Scheduling (cron/`--every`) and ATT&CK reference seed are not built.

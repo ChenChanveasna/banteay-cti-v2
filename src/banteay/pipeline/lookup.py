@@ -1,0 +1,339 @@
+"""One lookup, end to end: serve from the database, or fetch, persist, aggregate and serve.
+
+The flow decided with the user (docs/00-BUILD-ORDER.md, CLAUDE.md "Lookup flow"):
+
+  1. `detect()` the query. Free text is not an indicator (name search is a later feature);
+     a CVE / ATT&CK id is served from the graph if it is there.
+  2. **DB first.** An indicator with at least one *answered* observation is served from the
+     database, whatever its age. No API call. `expires_at` only drives a "stale" hint.
+  3. Otherwise - or on Refresh - fetch. Refresh is **cooled down server-side**, measured from
+     the last attempt that actually sent a request.
+  4. Fetch = plan on the calling thread (keys, quota, will-a-request-be-made), fan out on a
+     thread pool with plain data only (ADR 0002), then persist on the calling thread.
+  5. Aggregate, record the verdict on the observable, return the case file.
+
+Threading rule (ADR 0002), enforced structurally: `_fan_out` receives an indicator and
+`(adapter, key)` pairs - no Session, no Source row, nothing that touches the database - and
+every database write happens before or after it, in this thread.
+
+Failure rules: an adapter that raises (it must not) becomes an `error` observation; a source
+that does not finish within the wall-clock limit becomes an `error` observation; a failed
+source can never displace a good answer (record_observation); quota refusals are
+`rate_limited` non-answers that name the wait, and no request is sent.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+from collections.abc import Callable, Sequence
+from concurrent.futures import ThreadPoolExecutor, wait
+from dataclasses import dataclass, field
+from typing import Any
+
+from sqlalchemy.orm import Session
+
+from ..config import secret, settings
+from ..db.models import Source
+from ..indicators import Indicator, IocType, Kind, detect
+from ..repository import (
+    add_job_target,
+    finish_job,
+    log_event,
+    source_map,
+    start_job,
+    upsert_observable,
+)
+from ..repository.facts import get_facts
+from ..repository.graph import node_id_for
+from ..repository.observations import answered_observations
+from ..sources import SourceAdapter, non_answer
+from ..sources.catalogue import SPECS, register_sources
+from ..validation.contracts import Observation, RelationPage
+from .casefile import CaseFile, RefreshState, build_casefile, refresh_state
+from .feeds import sync_cve
+from .quota import QuotaDecision, refund, reserve
+from .registry import default_adapters
+from .writer import WriteStats, persist_answer, write_relations
+
+UTC = dt.UTC
+KeyFor = Callable[[str], str]
+
+
+@dataclass(frozen=True, slots=True)
+class LookupResult:
+    """What happened, and the case file to show.
+
+    status: `served`      - answered from the database, no API call
+            `fetched`     - sources were queried and the answer persisted
+            `cooldown`    - a Refresh was refused; `casefile` is the existing answer
+            `unsupported` - no configured source answers for this kind of value
+            `not_found`   - a CVE / ATT&CK id the graph has not loaded yet
+            `keyword`     - free text; name search does not exist yet
+    """
+
+    status: str
+    casefile: CaseFile | None
+    job_id: int | None = None
+    message: str = ""
+    retry_after_seconds: int = 0
+    plan: dict[str, str] = field(default_factory=dict)   # source slug -> what happened
+
+
+@dataclass(frozen=True, slots=True)
+class ExpandResult:
+    page: RelationPage
+    job_id: int | None
+    nodes_created: int = 0
+    relationships_created: int = 0
+
+
+def ensure_sources(session: Session) -> dict[str, Source]:
+    """The `sources` rows, creating any the code knows but the table lacks.
+
+    Registered in an AUTONOMOUS transaction, on purpose. Quota reservation also runs in its
+    own transaction (the requests are really spent whatever happens to the lookup) and its
+    rows reference `sources`; a source row that is still uncommitted in the caller's
+    transaction is invisible to it, so the very first lookup after a fresh deploy failed with
+    a foreign-key violation. The rolled-back test fixture shares one connection and hid this;
+    a test with two real connections found it.
+    """
+    have = source_map(session)
+    missing = tuple(spec for spec in SPECS if spec.slug not in have)
+    if not missing:
+        return have
+    with Session(bind=session.get_bind(), expire_on_commit=False) as own:
+        register_sources(own, missing)
+        own.commit()
+    return source_map(session)
+
+
+# ----------------------------------------------------------------------- fan-out
+def _fan_out(indicator: Indicator, tasks: list[tuple[SourceAdapter, str | None]],
+             timeout: float) -> dict[str, Observation]:
+    """Run `adapter.fetch` for each task concurrently. PLAIN DATA ONLY in and out: no
+    Session, no ORM object (ADR 0002). Never raises."""
+    if not tasks:
+        return {}
+    pool = ThreadPoolExecutor(max_workers=len(tasks), thread_name_prefix="lookup")
+    futures = {pool.submit(adapter.fetch, indicator, api_key=key): adapter for adapter, key in tasks}
+    done, pending = wait(futures, timeout=timeout)
+    out: dict[str, Observation] = {}
+    for future in done:
+        adapter = futures[future]
+        try:
+            out[adapter.spec.slug] = future.result()
+        except Exception as exc:
+            out[adapter.spec.slug] = non_answer(
+                adapter.spec, "error", f"{adapter.spec.name} raised {type(exc).__name__}: {str(exc)[:200]}",
+                is_live=True, latency_ms=0)
+    for future in pending:
+        adapter = futures[future]
+        out[adapter.spec.slug] = non_answer(
+            adapter.spec, "error", f"{adapter.spec.name} did not finish within {timeout:g}s.",
+            is_live=True, latency_ms=int(timeout * 1000))
+    pool.shutdown(wait=False, cancel_futures=True)
+    return out
+
+
+def _plan(session: Session, indicator: Indicator, adapters: Sequence[SourceAdapter],
+          sources: dict[str, Source], key_for: KeyFor, now: dt.datetime,
+          ) -> tuple[list[tuple[SourceAdapter, str | None]], dict[str, Observation], dict[str, str]]:
+    """Decide, on the calling thread, what each adapter will do.
+
+    Returns the tasks that will really send a request (quota already reserved), the
+    non-answers that need no request (unsupported value, no key, quota refused), and a
+    per-source note."""
+    tasks: list[tuple[SourceAdapter, str | None]] = []
+    immediate: dict[str, Observation] = {}
+    notes: dict[str, str] = {}
+    for adapter in adapters:
+        spec = adapter.spec
+        if not adapter.supports(indicator):
+            continue
+        key = key_for(spec.api_key_env) if spec.api_key_env else None
+        if not adapter.will_request(indicator, api_key=key):
+            immediate[spec.slug] = adapter.fetch(indicator, api_key=key)   # no I/O: precheck answers
+            notes[spec.slug] = immediate[spec.slug].status
+            continue
+        decision: QuotaDecision = reserve(session, sources[spec.slug], now=now)
+        if not decision.allowed:
+            immediate[spec.slug] = non_answer(spec, "rate_limited", decision.reason)
+            notes[spec.slug] = "quota"
+            continue
+        tasks.append((adapter, key))
+        notes[spec.slug] = "requested"
+    return tasks, immediate, notes
+
+
+# ------------------------------------------------------------------------ lookup
+def lookup(
+    session: Session,
+    query: str,
+    *,
+    refresh: bool = False,
+    adapters: Sequence[SourceAdapter] | None = None,
+    key_for: KeyFor = secret,
+    now: dt.datetime | None = None,
+    cooldown_seconds: int | None = None,
+    timeout_seconds: float | None = None,
+    max_edges: int = 100,
+    nvd_adapter: Any = None,
+) -> LookupResult:
+    """Look an indicator up. The caller owns the transaction (commit after)."""
+    now = now or dt.datetime.now(UTC)
+    indicator = detect(query)
+    common: dict[str, Any] = {"now": now, "cooldown_seconds": cooldown_seconds, "max_edges": max_edges}
+
+    if indicator.type is IocType.KEYWORD:
+        return LookupResult("keyword", None, message=(
+            f"{query!r} is free text, not an indicator. Searching by actor or malware name is not built yet."))
+
+    node_id = node_id_for(session, indicator)
+
+    if indicator.type is IocType.CVE:
+        return _lookup_cve(session, indicator, node_id, refresh=refresh, nvd_adapter=nvd_adapter,
+                           key_for=key_for, now=now, common=common)
+
+    if indicator.kind is Kind.ENTITY:  # ATT&CK id: no reputation source; served from the graph
+        case = build_casefile(session, indicator, **common) if node_id else None
+        if case is None:
+            return LookupResult("not_found", None, message=(
+                f"{indicator.value} is not in the graph yet. The ATT&CK reference data has not been loaded."))
+        return LookupResult("served", case, message="Served from the graph (no reputation source covers this type).")
+
+    adapters = list(adapters if adapters is not None else default_adapters())
+    if not any(a.supports(indicator) for a in adapters):
+        case = build_casefile(session, indicator, **common) if node_id else None
+        return LookupResult("unsupported", case, message=(
+            f"No configured source answers for {indicator.type.value} indicators."))
+
+    served = node_id is not None and bool(answered_observations(session, node_id=node_id))
+    if served and not refresh:
+        return LookupResult("served", build_casefile(session, indicator, **common),
+                            message="Served from the database; no source was queried.")
+
+    # About to spend requests. A known indicator is subject to the cooldown - whether this is a
+    # Refresh, or a retry after an attempt that stored no answer (it would hammer a failing source).
+    if node_id is not None:
+        state: RefreshState = refresh_state(session, indicator.lookup_key, now=now, cooldown_seconds=cooldown_seconds)
+        if not state.available:
+            return LookupResult(
+                "cooldown", build_casefile(session, indicator, **common) if node_id else None,
+                message=(f"Sources were queried {int((now - state.last_attempt_at).total_seconds())}s ago "  # type: ignore[operator]
+                         f"(cooldown {state.cooldown_seconds}s). Try again in {state.retry_after_seconds}s."),
+                retry_after_seconds=state.retry_after_seconds)
+
+    sources = ensure_sources(session)
+    job = start_job(session, kind="lookup", trigger="manual", query=indicator.lookup_key,
+                    parameters={"refresh": refresh, "live": False}, started_at=now)
+    target = add_job_target(session, job, raw_input=query, ioc_type=indicator.type.value)
+
+    tasks, immediate, plan = _plan(session, indicator, adapters, sources, key_for, now)
+    fetched = _fan_out(indicator, tasks, timeout_seconds if timeout_seconds is not None else settings.lookup_timeout_seconds)
+    observations = {**immediate, **fetched}
+
+    # ---- persist, on this thread
+    stats = WriteStats()
+    node_id, created = upsert_observable(session, indicator, provenance="user-submitted")
+    stats.add_node(created)
+    target.node_id, target.status = node_id, "done"
+    for slug in sorted(observations):
+        persist_answer(session, job, indicator, node_id, sources[slug], observations[slug], stats)
+
+    live = any(o.is_live for o in observations.values())
+    job.items_fetched, job.nodes_created = stats.answers, stats.nodes_created
+    job.relationships_created = stats.relationships_created
+    job.parameters = {**job.parameters, "live": live, "sources": {s: o.status for s, o in sorted(observations.items())}}
+    finish_job(session, job)
+
+    case = build_casefile(session, indicator, served_from="live", **common)
+    assert case is not None
+    agg = case.aggregate
+    if agg.score is not None:   # record the verdict on the observable; never overwrite it with "unknown"
+        upsert_observable(session, indicator, verdict=agg.verdict, threat_score=agg.score,
+                          confidence=agg.confidence, assessed_at=now)
+    return LookupResult("fetched", case, job_id=job.id,
+                        message=f"Queried {len(tasks)} source{'s' if len(tasks) != 1 else ''}.", plan=plan)
+
+
+def _lookup_cve(session: Session, indicator: Indicator, node_id: int | None, *, refresh: bool, nvd_adapter: Any,
+                key_for: KeyFor, now: dt.datetime, common: dict[str, Any]) -> LookupResult:
+    """A CVE: served from the graph if it has typed facts, otherwise fetched from NVD once.
+
+    A CVE node that exists only because a report mentioned it has no facts, so it is fetched too. The
+    same Refresh cooldown that protects an indicator protects a CVE (the NVD keyless limit is 5
+    requests per 30 s)."""
+    has_facts = node_id is not None and get_facts(session, node_id=node_id, ioc_type="cve") is not None
+    if has_facts and not refresh:
+        return LookupResult("served", build_casefile(session, indicator, **common),
+                            message="Served from the database; NVD was not queried.")
+    if node_id is not None:
+        state = refresh_state(session, indicator.lookup_key, now=now, cooldown_seconds=common["cooldown_seconds"])
+        if not state.available:
+            return LookupResult("cooldown", build_casefile(session, indicator, **common) if node_id else None,
+                                message=f"NVD was queried recently. Try again in {state.retry_after_seconds}s.",
+                                retry_after_seconds=state.retry_after_seconds)
+    from ..sources import NVDAdapter
+
+    sync = sync_cve(session, indicator.value, adapter=nvd_adapter or NVDAdapter(), key_for=key_for, now=now)
+    case = build_casefile(session, indicator, served_from="live", **common) if node_id_for(session, indicator) else None
+    if sync.status == "fetched":
+        return LookupResult("fetched", case, job_id=sync.job_id, message="Queried NVD.", plan={"nvd": "requested"})
+    status = {"not_found": "not_found", "rate_limited": "rate_limited"}.get(sync.status, "error")
+    return LookupResult(status, case, job_id=sync.job_id, message=sync.message, retry_after_seconds=sync.retry_after_seconds)
+
+
+# ------------------------------------------------------------------------ expand
+def expand(
+    session: Session,
+    query: str,
+    *,
+    source: str,
+    group: str,
+    cursor: str | None = None,
+    limit: int = 10,
+    adapters: Sequence[SourceAdapter] | None = None,
+    key_for: KeyFor = secret,
+    now: dt.datetime | None = None,
+) -> ExpandResult:
+    """Tier 2: one page of one relationship group, fetched when an analyst expands it.
+
+    Costs one request against the source's budget, reserved first and refunded if the adapter
+    turns out not to have sent one. The edges (and the nodes they name) are written through
+    the same path as tier 1. Not subject to the Refresh cooldown: it is a different action."""
+    now = now or dt.datetime.now(UTC)
+    indicator = detect(query)
+    node_id = node_id_for(session, indicator)
+    adapters = list(adapters if adapters is not None else default_adapters())
+    adapter = next((a for a in adapters if a.spec.slug == source), None)
+    page_for = lambda status, summary: RelationPage(source=source, group=group, status=status, summary=summary)  # noqa: E731
+    if node_id is None:
+        return ExpandResult(page_for("unsupported", "Look the indicator up first; there is nothing to expand from."), None)
+    if adapter is None or not hasattr(adapter, "fetch_relations"):
+        return ExpandResult(page_for("unsupported", f"{source} has no expandable relationship groups."), None)
+
+    sources = ensure_sources(session)
+    spec = adapter.spec
+    key = key_for(spec.api_key_env) if spec.api_key_env else None
+    reserved = False
+    if adapter.will_request(indicator, api_key=key):
+        decision = reserve(session, sources[source], now=now)
+        if not decision.allowed:
+            return ExpandResult(page_for("rate_limited", decision.reason), None)
+        reserved = True
+
+    page: RelationPage = adapter.fetch_relations(indicator, group, api_key=key, cursor=cursor, limit=limit)
+    if reserved and not page.is_live:
+        refund(session, sources[source], now=now)   # e.g. OTX passive DNS without a key: nothing was sent
+
+    job = start_job(session, kind="lookup", trigger="manual", query=indicator.lookup_key,
+                    parameters={"expand": group, "source": source, "cursor": cursor}, started_at=now)
+    stats = WriteStats()
+    if page.status == "ok":
+        write_relations(session, node_id, sources[source], list(page.relations), stats)
+    log_event(session, job, level="error" if page.status == "error" else "info", source=source,
+              message=f"{spec.name} {group}: {page.status} - {page.summary[:300]}",
+              detail={"group": group, "total": page.total, "next_cursor": page.next_cursor})
+    job.nodes_created, job.relationships_created = stats.nodes_created, stats.relationships_created
+    finish_job(session, job)
+    return ExpandResult(page, job.id, stats.nodes_created, stats.relationships_created)

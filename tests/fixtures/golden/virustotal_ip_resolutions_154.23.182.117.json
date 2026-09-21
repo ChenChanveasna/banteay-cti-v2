@@ -1,0 +1,293 @@
+{
+  "data": [
+    {
+      "id": "154.23.182.117faccai22.com",
+      "type": "resolution",
+      "links": {
+        "self": "https://www.virustotal.com/api/v3/resolutions/154.23.182.117faccai22.com"
+      },
+      "attributes": {
+        "date": 1779934856,
+        "host_name_last_analysis_stats": {
+          "malicious": 11,
+          "suspicious": 1,
+          "undetected": 32,
+          "harmless": 45,
+          "timeout": 0
+        },
+        "resolver": "VirusTotal",
+        "host_name": "faccai22.com",
+        "ip_address": "154.23.182.117",
+        "ip_address_last_analysis_stats": {
+          "malicious": 12,
+          "suspicious": 2,
+          "undetected": 32,
+          "harmless": 43,
+          "timeout": 0
+        }
+      }
+    },
+    {
+      "id": "154.23.182.117facaai3.com",
+      "type": "resolution",
+      "links": {
+        "self": "https://www.virustotal.com/api/v3/resolutions/154.23.182.117facaai3.com"
+      },
+      "attributes": {
+        "date": 1779629841,
+        "host_name_last_analysis_stats": {
+          "malicious": 14,
+          "suspicious": 3,
+          "undetected": 32,
+          "harmless": 40,
+          "timeout": 0
+        },
+        "resolver": "VirusTotal",
+        "host_name": "facaai3.com",
+        "ip_address": "154.23.182.117",
+        "ip_address_last_analysis_stats": {
+          "malicious": 12,
+          "suspicious": 2,
+          "undetected": 32,
+          "harmless": 43,
+          "timeout": 0
+        }
+      }
+    },
+    {
+      "id": "154.23.182.117xm377.cn",
+      "type": "resolution",
+      "links": {
+        "self": "https://www.virustotal.com/api/v3/resolutions/154.23.182.117xm377.cn"
+      },
+      "attributes": {
+        "date": 1771972540,
+        "host_name_last_analysis_stats": {
+          "malicious": 0,
+          "suspicious": 0,
+          "undetected": 37,
+          "harmless": 52,
+          "timeout": 0
+        },
+        "resolver": "VirusTotal",
+        "host_name": "xm377.cn",
+        "ip_address": "154.23.182.117",
+        "ip_address_last_analysis_stats": {
+          "malicious": 12,
+          "suspicious": 2,
+          "undetected": 32,
+          "harmless": 43,
+          "timeout": 0
+        }
+      }
+    },
+    {
+      "id": "154.23.182.117www.nlinkxai.com",
+      "type": "resolution",
+      "links": {
+        "self": "https://www.virustotal.com/api/v3/resolutions/154.23.182.117www.nlinkxai.com"
+      },
+      "attributes": {
+        "date": 1769963432,
+        "host_name_last_analysis_stats": {
+          "malicious": 0,
+          "suspicious": 0,
+          "undetected": 35,
+          "harmless": 54,
+          "timeout": 0
+        },
+        "resolver": "VirusTotal",
+        "host_name": "www.nlinkxai.com",
+        "ip_address": "154.23.182.117",
+        "ip_address_last_analysis_stats": {
+          "malicious": 12,
+          "suspicious": 2,
+          "undetected": 32,
+          "harmless": 43,
+          "timeout": 0
+        }
+      }
+    },
+    {
+      "id": "154.23.182.117nlinkxai.com",
+      "type": "resolution",
+      "links": {
+        "self": "https://www.virustotal.com/api/v3/resolutions/154.23.182.117nlinkxai.com"
+      },
+      "attributes": {
+        "date": 1769962889,
+        "host_name_last_analysis_stats": {
+          "malicious": 0,
+          "suspicious": 0,
+          "undetected": 35,
+          "harmless": 54,
+          "timeout": 0
+        },
+        "resolver": "VirusTotal",
+        "host_name": "nlinkxai.com",
+        "ip_address": "154.23.182.117",
+        "ip_address_last_analysis_stats": {
+          "malicious": 12,
+          "suspicious": 2,
+          "undetected": 32,
+          "harmless": 43,
+          "timeout": 0
+        }
+      }
+    },
+    {
+      "id": "154.23.182.117www.nlink.it.com",
+      "type": "resolution",
+      "links": {
+        "self": "https://www.virustotal.com/api/v3/resolutions/154.23.182.117www.nlink.it.com"
+      },
+      "attributes": {
+        "date": 1769706918,
+        "host_name_last_analysis_stats": {
+          "malicious": 0,
+          "suspicious": 0,
+          "undetected": 89,
+          "harmless": 0,
+          "timeout": 0
+        },
+        "resolver": "VirusTotal",
+        "host_name": "www.nlink.it.com",
+        "ip_address": "154.23.182.117",
+        "ip_address_last_analysis_stats": {
+          "malicious": 12,
+          "suspicious": 2,
+          "undetected": 32,
+          "harmless": 43,
+          "timeout": 0
+        }
+      }
+    },
+    {
+      "id": "154.23.182.117nlink.it.com",
+      "type": "resolution",
+      "links": {
+        "self": "https://www.virustotal.com/api/v3/resolutions/154.23.182.117nlink.it.com"
+      },
+      "attributes": {
+        "date": 1769706906,
+        "host_name_last_analysis_stats": {
+          "malicious": 0,
+          "suspicious": 0,
+          "undetected": 89,
+          "harmless": 0,
+          "timeout": 0
+        },
+        "resolver": "VirusTotal",
+        "host_name": "nlink.it.com",
+        "ip_address": "154.23.182.117",
+        "ip_address_last_analysis_stats": {
+          "malicious": 12,
+          "suspicious": 2,
+          "undetected": 32,
+          "harmless": 43,
+          "timeout": 0
+        }
+      }
+    },
+    {
+      "id": "154.23.182.117www.ffaifx.com",
+      "type": "resolution",
+      "links": {
+        "self": "https://www.virustotal.com/api/v3/resolutions/154.23.182.117www.ffaifx.com"
+      },
+      "attributes": {
+        "date": 1769501650,
+        "host_name_last_analysis_stats": {
+          "malicious": 0,
+          "suspicious": 0,
+          "undetected": 89,
+          "harmless": 0,
+          "timeout": 0
+        },
+        "resolver": "VirusTotal",
+        "host_name": "www.ffaifx.com",
+        "ip_address": "154.23.182.117",
+        "ip_address_last_analysis_stats": {
+          "malicious": 12,
+          "suspicious": 2,
+          "undetected": 32,
+          "harmless": 43,
+          "timeout": 0
+        }
+      }
+    },
+    {
+      "id": "154.23.182.117ffaifx.com",
+      "type": "resolution",
+      "links": {
+        "self": "https://www.virustotal.com/api/v3/resolutions/154.23.182.117ffaifx.com"
+      },
+      "attributes": {
+        "date": 1769501648,
+        "host_name_last_analysis_stats": {
+          "malicious": 0,
+          "suspicious": 0,
+          "undetected": 89,
+          "harmless": 0,
+          "timeout": 0
+        },
+        "resolver": "VirusTotal",
+        "host_name": "ffaifx.com",
+        "ip_address": "154.23.182.117",
+        "ip_address_last_analysis_stats": {
+          "malicious": 12,
+          "suspicious": 2,
+          "undetected": 32,
+          "harmless": 43,
+          "timeout": 0
+        }
+      }
+    },
+    {
+      "id": "154.23.182.117nlinkchain.com",
+      "type": "resolution",
+      "links": {
+        "self": "https://www.virustotal.com/api/v3/resolutions/154.23.182.117nlinkchain.com"
+      },
+      "attributes": {
+        "date": 1769157545,
+        "host_name_last_analysis_stats": {
+          "malicious": 9,
+          "suspicious": 1,
+          "undetected": 33,
+          "harmless": 46,
+          "timeout": 0
+        },
+        "resolver": "VirusTotal",
+        "host_name": "nlinkchain.com",
+        "ip_address": "154.23.182.117",
+        "ip_address_last_analysis_stats": {
+          "malicious": 12,
+          "suspicious": 2,
+          "undetected": 32,
+          "harmless": 43,
+          "timeout": 0
+        }
+      }
+    }
+  ],
+  "meta": {
+    "count": 39,
+    "cursor": "CloKEQoEZGF0ZRIJCOuyzbihoZIDEkFqEXN-dmlydXN0b3RhbGNsb3VkciwLEgpSZXNvbHV0aW9uIhwxNTQuMjMuMTgyLjExN25saW5rY2hhaW4uY29tDBgAIAE="
+  },
+  "links": {
+    "self": "https://www.virustotal.com/api/v3/ip_addresses/154.23.182.117/resolutions?limit=10",
+    "next": "https://www.virustotal.com/api/v3/ip_addresses/154.23.182.117/resolutions?limit=10&cursor=CloKEQoEZGF0ZRIJCOuyzbihoZIDEkFqEXN-dmlydXN0b3RhbGNsb3VkciwLEgpSZXNvbHV0aW9uIhwxNTQuMjMuMTgyLjExN25saW5rY2hhaW4uY29tDBgAIAE%3D"
+  },
+  "_meta": {
+    "kind": "recorded",
+    "source": "virustotal",
+    "endpoint": "https://www.virustotal.com/api/v3/ip_addresses/{value}/resolutions?limit=10",
+    "ioc_type": "ip_resolutions",
+    "queried": "154.23.182.117",
+    "http_status": 200,
+    "recorded_on": "2026-09-20",
+    "trimmed": null,
+    "note": "Recorded from the live API. API key scrubbed by exact match. Review before committing."
+  }
+}

@@ -1,0 +1,61 @@
+.DEFAULT_GOAL := help
+VENV := .venv
+PY   := $(VENV)/bin/python
+PIP  := $(VENV)/bin/pip
+
+# Everything runs through the venv, so no command here depends on what
+# happens to be on the developer's PATH.
+
+.PHONY: help
+help:  ## show this help
+	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) \
+	 | awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2}'
+
+$(VENV)/bin/activate: pyproject.toml
+	python3 -m venv $(VENV)
+	$(PIP) install --quiet --upgrade pip
+	$(PIP) install --quiet -e ".[dev]"
+	@touch $(VENV)/bin/activate
+
+.PHONY: setup
+setup: $(VENV)/bin/activate  ## create the venv and install the project (editable)
+
+.PHONY: test
+test: setup  ## fast tests only - pure functions, no database, no network
+	$(PY) -m pytest -m "not db and not network"
+
+.PHONY: test-all
+test-all: setup db-up migrate  ## every test including the database integrity suite
+	$(PY) -m pytest -m "not network"
+
+.PHONY: lint
+lint: setup  ## ruff + mypy
+	$(VENV)/bin/ruff check src tests
+	$(VENV)/bin/mypy || true
+
+.PHONY: fmt
+fmt: setup  ## autoformat and autofix
+	$(VENV)/bin/ruff check --fix src tests
+	$(VENV)/bin/ruff format src tests
+
+.PHONY: db-up
+db-up:  ## start the PostgreSQL container
+	docker compose up -d db
+	@$(PY) scripts/wait_for_db.py
+
+.PHONY: db-down
+db-down:  ## stop the database (keeps the volume)
+	docker compose stop db
+
+.PHONY: db-reset
+db-reset:  ## DESTROY the database volume and recreate it from migrations
+	docker compose down -v
+	$(MAKE) db-up migrate
+
+.PHONY: migrate
+migrate: setup  ## apply every pending SQL migration
+	$(PY) -m banteay.db.migrate
+
+.PHONY: check
+check: setup  ## run the data-integrity checks against the live database
+	$(PY) -m banteay.cli check

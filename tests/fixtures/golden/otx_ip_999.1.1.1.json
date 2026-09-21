@@ -1,0 +1,15 @@
+{
+  "detail": "Invalid IP (999.1.1.1)",
+  "_meta": {
+    "kind": "recorded",
+    "source": "otx",
+    "endpoint": "https://otx.alienvault.com/api/v1/indicators/IPv4/{value}/general",
+    "ioc_type": "ip",
+    "queried": "999.1.1.1",
+    "deliberately_wrong_key": false,
+    "http_status": 400,
+    "recorded_on": "2026-09-20",
+    "trimmed": null,
+    "note": "Recorded from the live API. API key scrubbed by exact match. Review before committing."
+  }
+}

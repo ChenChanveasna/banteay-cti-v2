@@ -1,0 +1,16 @@
+{
+  "detail": "Anonymous access to this endpoint is limited. Please authenticate.",
+  "_meta": {
+    "kind": "recorded",
+    "source": "otx",
+    "endpoint": "https://otx.alienvault.com/api/v1/indicators/domain/{value}/passive_dns",
+    "ioc_type": "domain_passive_dns",
+    "queried": "facaai3.com",
+    "deliberately_wrong_key": false,
+    "deliberately_no_key": true,
+    "http_status": 429,
+    "recorded_on": "2026-09-20",
+    "trimmed": null,
+    "note": "Recorded from the live API. API key scrubbed by exact match. Review before committing."
+  }
+}

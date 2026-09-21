@@ -1,0 +1,353 @@
+{
+  "sections": [
+    "general",
+    "geo",
+    "url_list",
+    "passive_dns",
+    "malware",
+    "whois",
+    "http_scans"
+  ],
+  "whois": "http://whois.domaintools.com/facaai3.com",
+  "alexa": "http://www.alexa.com/siteinfo/facaai3.com",
+  "indicator": "facaai3.com",
+  "type": "domain",
+  "type_title": "Domain",
+  "validation": [],
+  "base_indicator": {
+    "id": 4430288246,
+    "indicator": "facaai3.com",
+    "type": "domain",
+    "title": "",
+    "description": "",
+    "content": "",
+    "access_type": "public",
+    "access_reason": ""
+  },
+  "pulse_info": {
+    "count": 4,
+    "pulses": [
+      {
+        "id": "6a56eecb5c9e81a798be3939",
+        "name": "Twitter Feed - smica83 - 14-07-2026",
+        "description": "",
+        "modified": "2026-08-14T02:05:09.963000",
+        "created": "2026-07-15T02:22:03.555000",
+        "tags": [
+          "opendir"
+        ],
+        "references": [
+          "https://x.com/smica83/status/2076963291222376542",
+          "https://x.com/smica83/status/2076963736498086317",
+          "https://x.com/smica83/status/2076965829560635902",
+          "https://x.com/smica83/status/2076966204187590820",
+          "https://x.com/smica83/status/2077002424930246672",
+          "https://x.com/smica83/status/2077003207012651222",
+          "https://x.com/smica83/status/2077004015838052710",
+          "https://x.com/smica83/status/2077004851595137428",
+          "https://x.com/smica83/status/2077114376323023094"
+        ],
+        "public": 1,
+        "adversary": "",
+        "targeted_countries": [],
+        "malware_families": [],
+        "attack_ids": [],
+        "industries": [],
+        "TLP": "green",
+        "cloned_from": null,
+        "export_count": 0,
+        "upvotes_count": 0,
+        "downvotes_count": 0,
+        "votes_count": 0,
+        "locked": false,
+        "pulse_source": "api",
+        "validator_count": 0,
+        "comment_count": 0,
+        "follower_count": 0,
+        "vote": 0,
+        "author": {
+          "username": "CyberHunterAutoFeed",
+          "id": "182496",
+          "avatar_url": "/otxapi/users/avatar_image/media/avatars/user_182496/resized/80/avatar_3b9c358f36.png",
+          "is_subscribed": false,
+          "is_following": false
+        },
+        "indicator_type_counts": {
+          "FileHash-SHA256": 5,
+          "hostname": 4,
+          "URL": 8,
+          "domain": 2
+        },
+        "indicator_count": 19,
+        "is_author": false,
+        "is_subscribing": null,
+        "subscriber_count": 1664,
+        "modified_text": "37 days ago ",
+        "is_modified": true,
+        "groups": [],
+        "in_group": false,
+        "threat_hunter_scannable": true,
+        "threat_hunter_has_agents": 1,
+        "related_indicator_type": "domain",
+        "related_indicator_is_active": 1
+      },
+      {
+        "id": "6a4efecd184152808581efa5",
+        "name": "Gh0stRAT Targeted Cambodian (Compromised Telegram User)",
+        "description": "",
+        "modified": "2026-08-08T01:40:48.691000",
+        "created": "2026-07-09T01:52:13.927000",
+        "tags": [],
+        "references": [
+          "g2634850ceeba4d8dabdef81a831e007058e2c270448646299d31299a64324497.csv"
+        ],
+        "public": 1,
+        "adversary": "APT-Q-27",
+        "targeted_countries": [
+          "Cambodia"
+        ],
+        "malware_families": [
+          {
+            "id": "",
+            "display_name": "",
+            "target": null
+          },
+          {
+            "id": "Trojan:Win32/GhostRAT",
+            "display_name": "Trojan:Win32/GhostRAT",
+            "target": "/malware/Trojan:Win32/GhostRAT"
+          }
+        ],
+        "attack_ids": [],
+        "industries": [],
+        "TLP": "white",
+        "cloned_from": null,
+        "export_count": 1,
+        "upvotes_count": 0,
+        "downvotes_count": 0,
+        "votes_count": 0,
+        "locked": false,
+        "pulse_source": "web",
+        "validator_count": 0,
+        "comment_count": 0,
+        "follower_count": 0,
+        "vote": 0,
+        "author": {
+          "username": "mengkuong",
+          "id": "239193",
+          "avatar_url": "/otxapi/users/avatar_image/media/avatars/user_239193/resized/80/avatar_3b9c358f36.png",
+          "is_subscribed": false,
+          "is_following": false
+        },
+        "indicator_type_counts": {
+          "FileHash-MD5": 17,
+          "FileHash-SHA1": 17,
+          "FileHash-SHA256": 73,
+          "domain": 1
+        },
+        "indicator_count": 108,
+        "is_author": false,
+        "is_subscribing": null,
+        "subscriber_count": 51,
+        "modified_text": "43 days ago ",
+        "is_modified": true,
+        "groups": [],
+        "in_group": false,
+        "threat_hunter_scannable": true,
+        "threat_hunter_has_agents": 1,
+        "related_indicator_type": "domain",
+        "related_indicator_is_active": 1
+      },
+      {
+        "id": "6a4daf33b6c99d109613613b",
+        "name": "Twitter Feed - smica83 - 07-07-2026",
+        "description": "",
+        "modified": "2026-08-07T02:05:54.250000",
+        "created": "2026-07-08T02:00:19.803000",
+        "tags": [],
+        "references": [
+          "https://x.com/smica83/status/2074426381492985921",
+          "https://x.com/smica83/status/2074428353092714496",
+          "https://x.com/smica83/status/2074429449244729527",
+          "https://x.com/smica83/status/2074461057695858967",
+          "https://x.com/smica83/status/2074468687696822673",
+          "https://x.com/smica83/status/2074556626917642397",
+          "https://x.com/smica83/status/2074557860411797631",
+          "https://x.com/smica83/status/2074560608880689647",
+          "https://x.com/smica83/status/2074562652446048619"
+        ],
+        "public": 1,
+        "adversary": "",
+        "targeted_countries": [],
+        "malware_families": [],
+        "attack_ids": [],
+        "industries": [],
+        "TLP": "green",
+        "cloned_from": null,
+        "export_count": 0,
+        "upvotes_count": 0,
+        "downvotes_count": 0,
+        "votes_count": 0,
+        "locked": false,
+        "pulse_source": "api",
+        "validator_count": 0,
+        "comment_count": 0,
+        "follower_count": 0,
+        "vote": 0,
+        "author": {
+          "username": "CyberHunterAutoFeed",
+          "id": "182496",
+          "avatar_url": "/otxapi/users/avatar_image/media/avatars/user_182496/resized/80/avatar_3b9c358f36.png",
+          "is_subscribed": false,
+          "is_following": false
+        },
+        "indicator_type_counts": {
+          "domain": 4,
+          "URL": 9,
+          "FileHash-SHA256": 9,
+          "hostname": 2
+        },
+        "indicator_count": 24,
+        "is_author": false,
+        "is_subscribing": null,
+        "subscriber_count": 1664,
+        "modified_text": "44 days ago ",
+        "is_modified": true,
+        "groups": [],
+        "in_group": false,
+        "threat_hunter_scannable": true,
+        "threat_hunter_has_agents": 1,
+        "related_indicator_type": "domain",
+        "related_indicator_is_active": 1
+      },
+      {
+        "id": "6a3c86fa3baeecdb1a762a5b",
+        "name": "Twitter Feed - smica83 - 24-06-2026",
+        "description": "",
+        "modified": "2026-07-25T01:02:56.187000",
+        "created": "2026-06-25T01:40:10.192000",
+        "tags": [
+          "opendir"
+        ],
+        "references": [
+          "https://x.com/smica83/status/2069727987876896894",
+          "https://x.com/smica83/status/2069728836346933759",
+          "https://x.com/smica83/status/2069740719477063963",
+          "https://x.com/smica83/status/2069741080174579801",
+          "https://x.com/smica83/status/2069745228760645742",
+          "https://x.com/smica83/status/2069746256402935983",
+          "https://x.com/smica83/status/2069747466832838727",
+          "https://x.com/smica83/status/2069748482982748642",
+          "https://x.com/smica83/status/2069749380156907885",
+          "https://x.com/smica83/status/2069754619673068016",
+          "https://x.com/smica83/status/2069765620057424322",
+          "https://x.com/smica83/status/2069790947521532201",
+          "https://x.com/smica83/status/2069881630244708441"
+        ],
+        "public": 1,
+        "adversary": "",
+        "targeted_countries": [],
+        "malware_families": [],
+        "attack_ids": [],
+        "industries": [],
+        "TLP": "green",
+        "cloned_from": null,
+        "export_count": 0,
+        "upvotes_count": 0,
+        "downvotes_count": 0,
+        "votes_count": 0,
+        "locked": false,
+        "pulse_source": "api",
+        "validator_count": 0,
+        "comment_count": 0,
+        "follower_count": 0,
+        "vote": 0,
+        "author": {
+          "username": "CyberHunterAutoFeed",
+          "id": "182496",
+          "avatar_url": "/otxapi/users/avatar_image/media/avatars/user_182496/resized/80/avatar_3b9c358f36.png",
+          "is_subscribed": false,
+          "is_following": false
+        },
+        "indicator_type_counts": {
+          "domain": 3,
+          "URL": 12,
+          "FileHash-SHA256": 12,
+          "hostname": 1
+        },
+        "indicator_count": 28,
+        "is_author": false,
+        "is_subscribing": null,
+        "subscriber_count": 1666,
+        "modified_text": "57 days ago ",
+        "is_modified": true,
+        "groups": [],
+        "in_group": false,
+        "threat_hunter_scannable": true,
+        "threat_hunter_has_agents": 1,
+        "related_indicator_type": "domain",
+        "related_indicator_is_active": 1
+      }
+    ],
+    "references": [
+      "https://x.com/smica83/status/2074461057695858967",
+      "https://x.com/smica83/status/2076965829560635902",
+      "https://x.com/smica83/status/2069728836346933759",
+      "https://x.com/smica83/status/2074556626917642397",
+      "https://x.com/smica83/status/2074468687696822673",
+      "https://x.com/smica83/status/2069790947521532201",
+      "https://x.com/smica83/status/2069881630244708441",
+      "https://x.com/smica83/status/2076963736498086317",
+      "https://x.com/smica83/status/2076963291222376542",
+      "https://x.com/smica83/status/2077004015838052710",
+      "https://x.com/smica83/status/2069727987876896894",
+      "https://x.com/smica83/status/2074429449244729527",
+      "https://x.com/smica83/status/2074562652446048619",
+      "https://x.com/smica83/status/2069749380156907885",
+      "g2634850ceeba4d8dabdef81a831e007058e2c270448646299d31299a64324497.csv",
+      "https://x.com/smica83/status/2069745228760645742",
+      "https://x.com/smica83/status/2069747466832838727",
+      "https://x.com/smica83/status/2069740719477063963",
+      "https://x.com/smica83/status/2074557860411797631",
+      "https://x.com/smica83/status/2074560608880689647",
+      "https://x.com/smica83/status/2069765620057424322",
+      "https://x.com/smica83/status/2074426381492985921",
+      "https://x.com/smica83/status/2077002424930246672",
+      "https://x.com/smica83/status/2077004851595137428",
+      "https://x.com/smica83/status/2077114376323023094",
+      "https://x.com/smica83/status/2077003207012651222",
+      "https://x.com/smica83/status/2069746256402935983",
+      "https://x.com/smica83/status/2076966204187590820",
+      "https://x.com/smica83/status/2069741080174579801",
+      "https://x.com/smica83/status/2069748482982748642",
+      "https://x.com/smica83/status/2074428353092714496",
+      "https://x.com/smica83/status/2069754619673068016"
+    ],
+    "related": {
+      "alienvault": {
+        "adversary": [],
+        "malware_families": [],
+        "industries": []
+      },
+      "other": {
+        "adversary": [
+          "APT-Q-27"
+        ],
+        "malware_families": [
+          "",
+          "Trojan:win32/ghostrat"
+        ],
+        "industries": []
+      }
+    }
+  },
+  "false_positive": [],
+  "_meta": {
+    "kind": "recorded",
+    "source": "otx",
+    "endpoint": "https://otx.alienvault.com/api/v1/indicators/domain/{value}/general",
+    "ioc_type": "domain",
+    "http_status": 200,
+    "note": "Recorded from the live API. API key scrubbed. Review before committing."
+  }
+}

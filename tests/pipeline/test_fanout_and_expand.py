@@ -245,3 +245,39 @@ def test_two_users_looking_up_the_same_new_indicator_at_once_do_not_crash_or_dup
             s.commit()
     assert not errors, errors
     assert counts == {"nodes": 1, "current_obs": 3, "facts_rows": 1}, counts
+
+
+# ================================================ two users, two RELATED indicators, real commits
+def test_two_users_looking_up_related_indicators_at_once_do_not_deadlock(engine):
+    """`facaai3.com` names `154.23.182.117` (its A record) and the IP's lookup names nodes the
+    domain's does too; the two write the same unique keys in opposite orders. Without
+    `lock_graph_writes` this raised DeadlockDetected in 2 of 4 runs (and 5 of 5 batch-worker runs)."""
+    maker = sessionmaker(bind=engine, expire_on_commit=False)
+    net = FakeNetwork(delay={"virustotal.com": 0.05, "abuseipdb.com": 0.05, "alienvault.com": 0.05})
+    errors, barrier = [], threading.Barrier(4)
+
+    def user(query):
+        with maker() as s:
+            barrier.wait()
+            try:
+                lookup(s, query, adapters=default_adapters(net.client), key_for=ALL_KEYS, now=at(), cooldown_seconds=COOLDOWN)
+                s.commit()
+            except Exception as exc:
+                s.rollback()
+                errors.append(f"{type(exc).__name__}: {str(exc).splitlines()[0][:140]}")
+
+    threads = [threading.Thread(target=user, args=(q,)) for q in ("facaai3.com", "154.23.182.117", "google.com", "8.8.8.8")]
+    [t.start() for t in threads]
+    [t.join() for t in threads]
+    try:
+        with maker() as s:
+            nodes = s.execute(text("select count(*) from nodes where lookup_key in "
+                                   "('domain:facaai3.com', 'ipv4:154.23.182.117', 'domain:google.com', 'ipv4:8.8.8.8')")).scalar()
+    finally:
+        with maker() as s:
+            s.execute(text("delete from jobs"))
+            s.execute(text("delete from nodes"))
+            s.execute(text("delete from sources"))
+            s.commit()
+    assert not errors, errors
+    assert nodes == 4

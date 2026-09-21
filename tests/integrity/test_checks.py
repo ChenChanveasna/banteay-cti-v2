@@ -217,3 +217,36 @@ def test_check_names_are_unique() -> None:
 
     names = [c.name for c in CHECKS]
     assert len(names) == len(set(names))
+
+
+# ------------------------------------------------------------- batch targets
+def _batch_with_targets(db: Session, job_status: str, *statuses: str) -> int:
+    job_id = db.execute(text("INSERT INTO jobs (kind, status) VALUES ('batch', :s) RETURNING id"),
+                        {"s": job_status}).scalar()
+    for position, status in enumerate(statuses):
+        db.execute(text("INSERT INTO job_targets (job_id, position, raw_input, status) VALUES (:j, :p, 'x', :s)"),
+                   {"j": job_id, "p": position, "s": status})
+    db.flush()
+    return job_id
+
+
+def test_known_target_statuses_pass(db: Session) -> None:
+    _batch_with_targets(db, "running", "pending", "fetched", "served", "duplicate", "invalid", "error")
+    assert _result(db, "job_target_statuses_are_known").passed
+
+
+def test_detects_an_unknown_target_status(db: Session) -> None:
+    _batch_with_targets(db, "running", "fetched", "Fetched")
+    assert not _result(db, "job_target_statuses_are_known").passed
+
+
+def test_a_finished_batch_with_nothing_pending_passes(db: Session) -> None:
+    _batch_with_targets(db, "completed", "fetched", "served")
+    _batch_with_targets(db, "queued", "fetched", "pending")          # paused: pending is expected
+    assert _result(db, "finished_batches_have_no_pending_targets").passed
+
+
+@pytest.mark.parametrize("status", ["completed", "completed_with_errors", "cancelled", "failed"])
+def test_detects_a_finished_batch_that_skipped_lines(db: Session, status: str) -> None:
+    _batch_with_targets(db, status, "fetched", "pending")
+    assert not _result(db, "finished_batches_have_no_pending_targets").passed

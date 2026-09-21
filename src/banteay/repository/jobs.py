@@ -73,6 +73,21 @@ def add_job_target(session: Session, job: Job, *, raw_input: str, position: int 
     return target
 
 
+def add_job_targets(session: Session, job: Job, rows: list[dict[str, Any]]) -> list[JobTarget]:
+    """Many targets in one flush, positions 0..n-1 in the order given (a batch of 1000 would
+    otherwise be 1000 round trips). Each row: `raw_input`, and optionally `ioc_type`,
+    `status`, `note`, `node_id`. Only for a job that has no targets yet."""
+    targets = [
+        JobTarget(job_id=job.id, position=i, raw_input=clean_text(row["raw_input"]),
+                  node_id=row.get("node_id"), ioc_type=row.get("ioc_type"),
+                  status=row.get("status", "pending"), note=clean_text(row.get("note", "")))
+        for i, row in enumerate(rows)
+    ]
+    session.add_all(targets)
+    session.flush()
+    return targets
+
+
 def log_event(session: Session, job: Job, *, level: str, message: str,
               source: str | None = None, detail: dict[str, Any] | None = None) -> None:
     """Append one structured event.

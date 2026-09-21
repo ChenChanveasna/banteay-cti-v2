@@ -56,6 +56,10 @@ class CheckResult:
         return self.violations == 0
 
 
+#: Every status a `job_targets` row may have; pipeline.batch uses this set (meanings are there).
+JOB_TARGET_STATUSES = frozenset({"pending", "served", "fetched", "cooldown", "unsupported", "not_found",
+                                 "invalid", "duplicate", "error", "cancelled", "done"})
+
 CHECKS: tuple[Check, ...] = (
     # ------------------------------------------------- structural integrity
     Check(
@@ -378,6 +382,32 @@ CHECKS: tuple[Check, ...] = (
         sql="""
             SELECT id, kind, status FROM jobs
             WHERE finished_at IS NOT NULL AND duration_ms IS NULL LIMIT 20
+        """,
+    ),
+    Check(
+        name="job_target_statuses_are_known",
+        severity="error",
+        description=(
+            "A job target whose status is outside the vocabulary will never be picked up by a "
+            "batch run (it only claims 'pending') and is counted as nothing in a batch report."
+        ),
+        sql=f"""
+            SELECT id, job_id, position, status FROM job_targets
+            WHERE status NOT IN ({", ".join(f"'{s}'" for s in sorted(JOB_TARGET_STATUSES))}) LIMIT 20
+        """,
+    ),
+    Check(
+        name="finished_batches_have_no_pending_targets",
+        severity="error",
+        description=(
+            "A batch reported as completed still has lines that were never looked up. The "
+            "analyst was told the list was checked when part of it was not."
+        ),
+        sql="""
+            SELECT j.id, j.status, count(*) AS pending FROM jobs j
+            JOIN job_targets t ON t.job_id = j.id AND t.status = 'pending'
+            WHERE j.kind = 'batch' AND j.status IN ('completed', 'completed_with_errors', 'failed', 'cancelled')
+            GROUP BY j.id, j.status LIMIT 20
         """,
     ),
 )

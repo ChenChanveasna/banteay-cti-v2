@@ -152,8 +152,11 @@ One lookup, end to end. See ADR 0012 for the decisions and the limits.
 | `lookup.py` - DB-first, cooldown, plan -> parallel fan-out -> persist -> aggregate | **done** |
 | `expand()` - tier-2 pages (resolutions, files, passive DNS, ATT&CK) | **done** |
 | CLI: `banteay lookup [--refresh] [--json]`, `banteay quota` | **done** (verified live) |
-| Batch / feed / scheduled jobs on the same job model | not started |
-| Feed adapters (CISA KEV, NVD, RSS) writing `intel_reports` | not started |
+| Batch jobs on the same job model (`create_batch`/`run_batch`, resumable, quota pause, `banteay batch …`) | **done** (ADR 0014) |
+| Graph write lock (deadlock between lookups of related indicators) | **done** (ADR 0014) |
+| Feed runs (`banteay feed run`) | **done** (ADR 0013) |
+| Scheduled jobs on the same job model | not started |
+| Feed adapters (CISA KEV, NVD, RSS) writing `intel_reports` | **done** (ADR 0013) |
 | ATT&CK reference seed; keyword / name search | not started |
 | Refresh re-running expanded groups; per-source cooldown | not started |
 

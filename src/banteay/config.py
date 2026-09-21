@@ -81,6 +81,10 @@ class Settings:
         default_factory=lambda: float(os.environ.get("BANTEAY_LOOKUP_TIMEOUT", "45"))
     )
 
+    #: Most indicators one batch may hold. A batch over the cap is refused whole (never
+    #: silently truncated): VirusTotal's free tier is 500 requests a day.
+    batch_max_targets: int = field(default_factory=lambda: _int("BANTEAY_BATCH_MAX_TARGETS", 1000))
+
     #: Cap on a stored raw body. Enough to re-run a parser against; not a
     #: web archive.
     max_raw_bytes: int = field(default_factory=lambda: _int("BANTEAY_MAX_RAW_BYTES", 262_144))

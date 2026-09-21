@@ -113,6 +113,26 @@ def reserve(session: Session, source: Source, *, now: dt.datetime | None = None)
     return QuotaDecision(True)
 
 
+def peek(session: Session, source: Source, *, now: dt.datetime | None = None) -> QuotaDecision:
+    """Would `reserve` refuse right now? Reads only; takes nothing.
+
+    A batch asks this before it starts a target, so it can wait for (or pause at) an exhausted
+    window instead of running a lookup that would come back with half its sources missing. It
+    is advisory: `reserve` stays the atomic authority, and a race between the two only means one
+    lookup gets the ordinary `rate_limited` answer from that source."""
+    now = now or _now()
+    for kind, start, limit, end in _windows(source, now):
+        used = session.execute(
+            text("SELECT request_count FROM source_quota_usage "
+                 "WHERE source_id = :s AND window_kind = :k AND window_start = :w"),
+            {"s": source.id, "k": kind, "w": start},
+        ).scalar()
+        if int(used or 0) >= limit:
+            wait = max(1, int((end - now).total_seconds()))
+            return QuotaDecision(False, f"{source.name} {kind} quota used up ({limit} per {kind}); resets in {wait}s.", wait)
+    return QuotaDecision(True)
+
+
 def usage(session: Session, source: Source, *, now: dt.datetime | None = None) -> dict[str, dict[str, int]]:
     """`{"minute": {"used": 2, "limit": 4}, "day": {...}}` for the windows that have a limit."""
     now = now or _now()

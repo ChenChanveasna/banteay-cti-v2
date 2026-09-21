@@ -44,7 +44,7 @@ from ..repository import (
     upsert_observable,
 )
 from ..repository.facts import get_facts
-from ..repository.graph import node_id_for
+from ..repository.graph import lock_graph_writes, node_id_for
 from ..repository.observations import answered_observations
 from ..sources import SourceAdapter, non_answer
 from ..sources.catalogue import SPECS, register_sources
@@ -165,6 +165,48 @@ def _plan(session: Session, indicator: Indicator, adapters: Sequence[SourceAdapt
     return tasks, immediate, notes
 
 
+def planned_requests(
+    session: Session,
+    indicator: Indicator,
+    *,
+    refresh: bool = False,
+    adapters: Sequence[SourceAdapter] | None = None,
+    key_for: KeyFor = secret,
+    now: dt.datetime | None = None,
+    cooldown_seconds: int | None = None,
+) -> list[str]:
+    """The sources `lookup()` WOULD send a request to for `indicator` right now, by slug.
+    Sends nothing and reserves nothing.
+
+    A batch asks this first, so a target whose sources are out of quota is held back instead of
+    being looked up with half its sources refused (and then locked behind the Refresh cooldown).
+    It walks the same decisions as `lookup()` in the same order: free text, CVE, ATT&CK id, no
+    supporting source, served from the database, cooled down, then `will_request`. The two must
+    agree; `test_planned_requests_agrees_with_what_lookup_then_does` holds them together."""
+    now = now or dt.datetime.now(UTC)
+    if indicator.type is IocType.KEYWORD:
+        return []
+    node_id = node_id_for(session, indicator)
+
+    def cooled_down() -> bool:
+        return node_id is not None and not refresh_state(
+            session, indicator.lookup_key, now=now, cooldown_seconds=cooldown_seconds).available
+
+    if indicator.type is IocType.CVE:
+        has_facts = node_id is not None and get_facts(session, node_id=node_id, ioc_type="cve") is not None
+        return [] if (has_facts and not refresh) or cooled_down() else ["nvd"]
+    if indicator.kind is Kind.ENTITY:
+        return []
+    supporting = [a for a in (adapters if adapters is not None else default_adapters()) if a.supports(indicator)]
+    if not supporting:
+        return []
+    served = node_id is not None and bool(answered_observations(session, node_id=node_id))
+    if (served and not refresh) or cooled_down():
+        return []
+    return [a.spec.slug for a in supporting
+            if a.will_request(indicator, api_key=key_for(a.spec.api_key_env) if a.spec.api_key_env else None)]
+
+
 # ------------------------------------------------------------------------ lookup
 def lookup(
     session: Session,
@@ -232,7 +274,8 @@ def lookup(
     fetched = _fan_out(indicator, tasks, timeout_seconds if timeout_seconds is not None else settings.lookup_timeout_seconds)
     observations = {**immediate, **fetched}
 
-    # ---- persist, on this thread
+    # ---- persist, on this thread (one writer at a time: see lock_graph_writes)
+    lock_graph_writes(session)
     stats = WriteStats()
     node_id, created = upsert_observable(session, indicator, provenance="user-submitted")
     stats.add_node(created)
@@ -330,6 +373,7 @@ def expand(
                     parameters={"expand": group, "source": source, "cursor": cursor}, started_at=now)
     stats = WriteStats()
     if page.status == "ok":
+        lock_graph_writes(session)
         write_relations(session, node_id, sources[source], list(page.relations), stats)
     log_event(session, job, level="error" if page.status == "error" else "info", source=source,
               message=f"{spec.name} {group}: {page.status} - {page.summary[:300]}",

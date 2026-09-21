@@ -68,3 +68,19 @@ def test_colour_can_be_switched_off_and_on(db: Session):
 @pytest.mark.parametrize("seconds, expected", [(None, "never"), (5, "5s ago"), (90, "1m ago"), (7200, "2h ago"), (90000, "1d ago")])
 def test_ages_are_human(seconds, expected):
     assert _fmt_age(seconds) == expected
+
+
+def test_a_batch_report_renders_every_line_with_its_status_and_verdict(db: Session):
+    from banteay.cli import render_batch_report
+    from banteay.pipeline import batch_report, create_batch, run_batch
+
+    net = FakeNetwork()
+    created = create_batch(db, ["facaai3.com", "hello world", "FACAAI3.COM"], label="incident 42")
+    run_batch(db, created.job_id, adapters=default_adapters(net.client), key_for=ALL_KEYS, cooldown_seconds=300,
+              nvd_adapter=NVDAdapter(net.client))
+    lines = render_batch_report(batch_report(db, created.job_id), colour=False).splitlines()
+    assert lines[0] == f"batch {created.job_id}  'incident 42'   completed"
+    assert "1 duplicate" in lines[1] and "1 fetched" in lines[1] and "1 invalid" in lines[1]
+    assert "2 malicious" not in lines[2] and "1 malicious" in lines[2], "a duplicate is not counted twice"
+    body = "\n".join(lines)
+    assert "facaai3.com" in body and "MALICIOUS 97" in body and "not an indicator" in body

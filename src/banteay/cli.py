@@ -7,15 +7,24 @@
     banteay quota              how much of each source's request budget is spent
     banteay feed list          the feeds that can be run
     banteay feed run <slug>    collect a feed (cisa-kev, nvd, ransomware-live, ransomlook) into the graph
+    banteay batch run <file|-> look up one indicator per line as one job (resumable)
+    banteay batch resume <id>  continue a paused or interrupted batch
+    banteay batch show <id>    every line of a batch with its verdict (--json, --csv)
+    banteay batch list         recent batches and their progress
+    banteay batch cancel <id>  stop a batch; its pending lines are not looked up
 """
 
 from __future__ import annotations
 
 import argparse
 import sys
+from typing import TYPE_CHECKING
 
 from .db.session import session_scope
 from .validation import run_checks, verify_canonical_drift
+
+if TYPE_CHECKING:
+    from sqlalchemy.orm import Session
 
 _GREEN, _RED, _YELLOW, _DIM, _RESET = "\033[32m", "\033[31m", "\033[33m", "\033[2m", "\033[0m"
 
@@ -193,6 +202,136 @@ def cmd_feed(args: argparse.Namespace) -> int:
     return 0 if result.status in ("completed", "unsupported") else 1
 
 
+# ---------------------------------------------------------------- batch
+def render_batch_report(report: object, *, colour: bool = True) -> str:
+    """A `BatchReport` as text. Pure, like `render_lookup`."""
+    from .pipeline.batch import BatchReport
+
+    assert isinstance(report, BatchReport)
+    paint = (lambda text, c: f"{c}{text}{_RESET}") if colour else (lambda text, c: text)
+    job = report.job
+    out = [f"batch {job['id']}{'  ' + repr(job['label']) if job['label'] else ''}   {job['status']}"
+           + ("   refresh" if job["refresh"] else "")]
+    out.append("  lines     " + ", ".join(f"{n} {s}" for s, n in sorted(report.counts.items())))
+    if report.verdicts:
+        out.append("  verdicts  " + ", ".join(f"{n} {v}" for v, n in sorted(report.verdicts.items())))
+    if job["paused"]:
+        out.append("  " + paint(f"paused: {job['paused']['reason']}", _YELLOW))
+    out.append("")
+    for r in report.rows:
+        verdict = r["verdict"] or ""
+        shown = paint(verdict.upper(), _VERDICT_COLOUR.get(verdict, _DIM)) if verdict else ""
+        score = f" {r['score']}" if r["score"] is not None else ""
+        note = f"  {paint(r['note'][:90], _DIM)}" if r["status"] not in ("served", "fetched") and r["note"] else ""
+        out.append(f"  {r['line']:>4}  {r['raw_input'][:60]:<60}  {r['status']:<11} {shown}{score}{note}")
+    return "\n".join(out)
+
+
+def _run_and_print(session: Session, job_id: int, args: argparse.Namespace) -> int:
+    import time
+
+    from sqlalchemy import func, select
+
+    from .db.models import JobTarget
+    from .pipeline import run_batch
+    from .pipeline.batch import TargetOutcome
+
+    total = session.scalar(select(func.count()).select_from(JobTarget).where(JobTarget.job_id == job_id))
+
+    def progress(o: TargetOutcome) -> None:
+        verdict = (f"  {o.verdict}" + (f" {o.score}" if o.score is not None else "")) if o.verdict else ""
+        print(f"  [{o.position + 1:>4}/{total}] {o.raw_input[:60]:<60} {o.status}{verdict}", flush=True)
+
+    def waiting(seconds: float) -> None:
+        print(f"  ... source quota used up; waiting {int(seconds)}s", flush=True)
+        time.sleep(seconds)
+
+    try:
+        result = run_batch(session, job_id, wait_for_quota=not args.no_wait, max_wait_seconds=args.max_wait,
+                           sleep=waiting, on_progress=progress)
+    except KeyboardInterrupt:
+        print(f"\n  interrupted; finished lines are saved. Continue with: banteay batch resume {job_id}", file=sys.stderr)
+        return 130
+    print(f"\n  batch {job_id}: {result.status}. {result.message}  ({result.remaining} left)")
+    if result.status in ("paused", "stopped", "yielded"):
+        print(f"  continue with: banteay batch resume {job_id}")
+        return 3
+    return 0 if result.status == "completed" else 1
+
+
+def cmd_batch(args: argparse.Namespace) -> int:
+    import csv
+    import json
+
+    from .db.session import get_session
+    from .pipeline import (
+        BatchInputError,
+        batch_report,
+        cancel_batch,
+        create_batch,
+        list_batches,
+        parse_batch_input,
+    )
+
+    if args.action == "list":
+        with session_scope() as session:
+            for b in list_batches(session):
+                print(f"  {b['id']:>6}  {b['status']:<22} {b['total']:>5} lines  {b['pending']:>5} pending  "
+                      f"{b['errors']:>3} errors  {str(b['started_at'])[:19]}  {b['label'] or ''}")
+        return 0
+    if args.action == "run":
+        if not args.target:
+            print("give a file with one indicator per line, or - for standard input", file=sys.stderr)
+            return 2
+        try:
+            if args.target == "-":
+                text_in = sys.stdin.read()
+            else:
+                with open(args.target, encoding="utf-8", errors="replace") as handle:
+                    text_in = handle.read()
+            with session_scope() as session:
+                created = create_batch(session, parse_batch_input(text_in), refresh=args.refresh, label=args.label)
+        except (BatchInputError, OSError) as exc:
+            print(f"cannot create the batch: {exc}", file=sys.stderr)
+            return 2
+        print(f"  batch {created.job_id}: {created.total} lines, {created.pending} to look up, "
+              f"{created.duplicates} duplicate, {created.invalid} not an indicator")
+        job_id = created.job_id
+    else:
+        try:
+            job_id = int(args.target or "")
+        except ValueError:
+            print(f"give a batch id (see: banteay batch list), not {args.target!r}", file=sys.stderr)
+            return 2
+
+    session = get_session()   # run_batch commits after every line itself
+    try:
+        if args.action in ("run", "resume"):
+            return _run_and_print(session, job_id, args)
+        if args.action == "cancel":
+            n = cancel_batch(session, job_id)
+            session.commit()
+            print(f"  batch {job_id} cancelled; {n} lines not looked up")
+            return 0
+        report = batch_report(session, job_id)
+        if args.json:
+            print(json.dumps(report.as_dict(), indent=2, default=str))
+        elif args.csv:
+            writer = csv.writer(sys.stdout)
+            columns = ["line", "raw_input", "status", "ioc_type", "lookup_key", "verdict", "score", "confidence", "note"]
+            writer.writerow(columns)
+            for r in report.rows:
+                writer.writerow([r[c] if r[c] is not None else "" for c in columns])
+        else:
+            print(render_batch_report(report, colour=sys.stdout.isatty()))
+        return 0
+    except ValueError as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
+    finally:
+        session.close()
+
+
 def cmd_migrate(args: argparse.Namespace) -> int:
     from .db.migrate import main as migrate_main
 
@@ -224,6 +363,17 @@ def main(argv: list[str] | None = None) -> int:
     feed.add_argument("slug", nargs="?", help="which feed to run")
     feed.add_argument("--limit", type=int, help="collect at most this many items")
     feed.set_defaults(func=cmd_feed)
+
+    batch = sub.add_parser("batch", help="look up many indicators as one resumable job")
+    batch.add_argument("action", choices=["run", "resume", "show", "list", "cancel"])
+    batch.add_argument("target", nargs="?", help="run: a file with one indicator per line, or -; otherwise a batch id")
+    batch.add_argument("--refresh", action="store_true", help="run: query the sources again for known indicators")
+    batch.add_argument("--label", help="run: a name for the batch")
+    batch.add_argument("--no-wait", action="store_true", help="pause when a source's quota is used up instead of waiting")
+    batch.add_argument("--max-wait", type=int, default=90, help="longest quota wait in seconds before pausing (default 90)")
+    batch.add_argument("--json", action="store_true", help="show: the whole report as JSON")
+    batch.add_argument("--csv", action="store_true", help="show: one CSV row per line")
+    batch.set_defaults(func=cmd_batch)
 
     args = parser.parse_args(argv)
     return int(args.func(args))

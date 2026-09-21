@@ -331,6 +331,25 @@ def upsert_relationship(
     return bool(row[1])
 
 
+#: One key for "writing a source's answer into the graph". Any 64-bit constant works; this one
+#: is `hashtextextended('banteay:graph-write', 0)` spelled out, so it cannot collide with the
+#: per-(node, source) keys `record_observation` derives from text.
+GRAPH_WRITE_LOCK = 0x42414E5445415901
+
+
+def lock_graph_writes(session: Session) -> None:
+    """Serialise the WRITE phase of lookups and expansions across sessions, until this
+    transaction ends.
+
+    One answer writes many nodes and edges: `facaai3.com` creates `ipv4:154.23.182.117` (the
+    A record) while a lookup of `154.23.182.117` creates its own node and the domains it names.
+    Two such lookups inserting the same unique keys in opposite orders deadlocked (found by two
+    batch workers, real connections). Taking one transaction-level advisory lock before the
+    first graph write makes the order total. It is taken AFTER the network fan-out, so what is
+    serialised is milliseconds of inserts, never a slow source."""
+    session.execute(text("SELECT pg_advisory_xact_lock(:k)"), {"k": GRAPH_WRITE_LOCK})
+
+
 def find_node(session: Session, indicator: Indicator) -> Node | None:
     """The node for an indicator, or None. (It used to select the *table* and return the
     first column, so it returned an integer id while annotated `Node | None`.)"""

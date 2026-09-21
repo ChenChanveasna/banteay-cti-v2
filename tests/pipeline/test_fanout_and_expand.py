@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import datetime as dt
+import sys
 import threading
 import time
 
@@ -50,11 +51,30 @@ def test_sources_are_queried_in_parallel_not_one_after_another(db: Session):
     assert elapsed < 0.95, f"three 0.4 s sources took {elapsed:.2f}s - sequential would be 1.2 s"
 
 
-def test_a_source_that_hangs_is_cut_off_and_the_others_still_answer(db: Session):
+def test_a_source_that_hangs_is_cut_off_and_the_others_still_answer(db: Session, monkeypatch):
+    """The claim is about the FAN-OUT: it returns at the timeout, not when the hung source does.
+    This test once timed the whole lookup (< 1.0 s) and failed once under load, which could not be
+    reproduced (2026-09-21: 20 runs idle, 20 with every CPU busy, one full suite - fan-out 0.302-0.308 s,
+    the rest 0.05-0.13 s, worst GC pause of the suite 0.125 s). Timing the whole call tied a threading
+    guarantee to database speed. Now the fan-out is timed against the timeout, the total only against
+    the hang (a lookup that waited for OTX would take 1.5 s), and a failure names the phase."""
+    lookup_module = sys.modules["banteay.pipeline.lookup"]
+    real_fan_out, phases = lookup_module._fan_out, {}
+
+    def timed_fan_out(*args, **kwargs):
+        t0 = time.perf_counter()
+        try:
+            return real_fan_out(*args, **kwargs)
+        finally:
+            phases["fan_out"] = time.perf_counter() - t0
+
+    monkeypatch.setattr(lookup_module, "_fan_out", timed_fan_out)
     net = FakeNetwork(delay={"alienvault.com": 1.5})
     started = time.perf_counter()
     r = run(db, "facaai3.com", net, timeout_seconds=0.3)
-    assert time.perf_counter() - started < 1.0
+    phases["total"] = time.perf_counter() - started
+    assert 0.3 <= phases["fan_out"] < 0.6, f"fan-out not cut at the 0.3 s timeout: {phases}"
+    assert phases["total"] < 1.5, f"the lookup waited for the hung source: {phases}"
     assert r.plan == {"virustotal": "requested", "otx": "requested"}
     statuses = {s: e["level"] for s in ("otx",) for e in db.get(Job, r.job_id).events if e["source"] == s}
     assert statuses == {"otx": "error"}

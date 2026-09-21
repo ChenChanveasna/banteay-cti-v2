@@ -41,7 +41,7 @@ from ..repository import (
     upsert_report,
 )
 from ..repository.facts import get_facts
-from ..repository.graph import node_id_for, upsert_indicator
+from ..repository.graph import lock_graph_writes, node_id_for, upsert_indicator
 from ..sources import FeedAdapter, SourceSpec
 from ..sources.catalogue import register_sources
 from ..validation.contracts import FeedBatch, FeedItem
@@ -220,7 +220,12 @@ def run_feed(
         finish_job(session, job, status="completed")
         return FeedRunResult("unsupported", job.id, spec.slug, stats)
 
+    # Fetch every page FIRST, then write. The writes take the graph write lock (a feed report naming
+    # 154.23.182.117 then facaai3.com deadlocked against a lookup of facaai3.com, which writes them
+    # in the other order - 15 of 15 attempts), and that lock lasts until the caller commits. Taking it
+    # at the first write would hold every analyst's lookup behind the rest of the feed's network time.
     batches = adapter.collect(limit=limit, api_key=key)
+    collected: list[FeedBatch] = []
     while stats.requests < max_requests:
         decision = reserve(session, source, now=now)
         if not decision.allowed:
@@ -241,9 +246,14 @@ def run_feed(
             stats.warnings += int(level == "warning")
             stats.messages.append(batch.summary)
             break
-        _write_batch(session, source, job.id, batch, stats)
+        collected.append(batch)
         if batch.next_cursor is None:
             break
+
+    if collected:
+        lock_graph_writes(session)
+    for batch in collected:
+        _write_batch(session, source, job.id, batch, stats)
 
     job.items_fetched = stats.items
     job.nodes_created = stats.nodes_created
@@ -288,6 +298,7 @@ def sync_cve(session: Session, cve_id: str, *, adapter: Any, key_for: KeyFor = s
     log_event(session, job, level=level, source=spec.slug, message=f"{spec.name}: {batch.status} - {batch.summary[:300]}",
               detail={"status": batch.status, "http_status": batch.http_status, "latency_ms": batch.latency_ms})
     if batch.status == "ok":
+        lock_graph_writes(session)             # after the request, never across it
         if batch.body is not None:
             record_fetch(session, source_id=source.id, job_id=job.id, url=batch.url, http_status=batch.http_status,
                          content_type=batch.content_type, body=batch.body, byte_size=batch.body_bytes, truncated=batch.body_truncated)

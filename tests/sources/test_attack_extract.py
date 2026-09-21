@@ -186,3 +186,16 @@ def test_parsing_any_input_never_raises_and_every_record_is_consistent(data):
     for o in catalogue.objects:
         parent = o.attributes.get("parent")
         assert parent is None or (parent in ids and o.external_id.startswith(parent + "."))
+
+
+@pytest.mark.parametrize("name, key", [
+    ("APT28", "apt28"), ("apt-28", "apt28"), ("APT 28", "apt28"), ("Lazarus Group", "lazarusgroup"),
+    ("Trojan:Win32/Gh0stRAT!MTB", "gh0strat"), ("Backdoor:MSIL/Remcos.A", "remcos"), ("HackTool:Win32/Mimikatz", "mimikatz"),
+    ("Trojan:Win32/GhostRAT", "ghostrat"), ("gh0st RAT", "gh0strat"),     # deliberately different
+    ("Emotet.A", "emoteta"),               # no vendor prefix: nothing is stripped
+    ("BR", ""), ("Rex", ""), ("", ""), ("  ", ""), ("ÄPT", ""),          # too short / nothing left
+])
+def test_the_name_match_key_is_strict(name, key):
+    from banteay.indicators import name_match_key
+
+    assert name_match_key(name) == key

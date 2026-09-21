@@ -222,6 +222,7 @@ def cmd_attack(args: argparse.Namespace) -> int:
         result = seed_attack(session, catalogue)
     print("  written: " + ", ".join(f"{n} {k} ({result.created.get(k, 0)} new)" for k, n in sorted(result.counts.items())))
     print(f"  edges: {result.edges_created} new of {result.edges_total}")
+    print(f"  source-named actors/malware linked to ATT&CK by exact name: {result.named_links}")
     if result.not_in_this_version:
         print(f"  {result.not_in_this_version} objects from an earlier version are not in {result.version} (kept)")
     if result.skipped:

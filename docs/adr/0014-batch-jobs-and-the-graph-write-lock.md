@@ -56,7 +56,18 @@ each transaction commits; for a batch that is one line's writes.
 
 * A batch runs in the process that calls `run_batch` (the CLI today). There is no background worker
   yet; Step 5's API will need one (it can simply call `run_batch`, several at once if wanted).
-* Feed runs (`run_feed`) do not take the graph write lock; KEV and NVD writing the same CVEs at once
-  is covered by its own test, but a feed racing a lookup on shared nodes is not.
+* ~~Feed runs (`run_feed`) do not take the graph write lock.~~ **Fixed (addendum below).**
 * `paused` does not reschedule itself; something must call `run_batch` again after the wait.
 * One value per line: a CSV row or a sentence is an `invalid` line, not parsed for indicators.
+
+## Addendum (2026-09-21) — feeds take the lock too
+
+Reproduced before fixing: a feed report naming `154.23.182.117` and later `facaai3.com`, run against two
+lookups of `facaai3.com` (which writes the domain first, then its A record), raised `DeadlockDetected`
+in the lookup in **15 of 15** attempts. (A first attempt showed 0 of 15 only because the domain sat past
+the 100-indicator extraction cap and was never written.)
+
+`run_feed` now fetches every page first — quota still reserved before each request — and then writes
+all of them under `lock_graph_writes`; `sync_cve` takes the lock after its single request. The lock is
+transaction-level, so taking it at the first write would have held every analyst's lookup behind the
+rest of the feed's network time. After the fix: 0 of 15; the regression test fails with the lock removed.

@@ -32,7 +32,7 @@ from ..repository import (
 )
 from ..repository.graph import upsert_indicator
 from ..validation.contracts import EntityMention, Observation, Relation
-from .attack import resolve_attack_id
+from .attack import link_to_attack, resolve_attack_id
 from .quota import note_reported_remaining
 
 #: How each status is logged. Only `error` counts towards `jobs.errors_count`.
@@ -90,6 +90,7 @@ def write_entities(session: Session, subject_node: int, source: Source, mentions
             confidence=mention.confidence, provenance="vendor-report")
         stats.entities_created += int(created)
         stats.add_node(created)
+        link_to_attack(session, entity_node, mention.kind.value, mention.name)
         made = upsert_relationship(
             session, source_node_id=subject_node, target_node_id=entity_node, rel_type=mention.rel_type,
             confidence=mention.confidence, source_id=source.id, attributes=mention.attributes)

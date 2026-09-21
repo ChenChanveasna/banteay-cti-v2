@@ -126,6 +126,7 @@ class RelType(StrEnum):
     INDICATES = "indicates"                # indicator -> malware | actor
     VARIANT_OF = "variant-of"              # malware -> malware
     SUBTECHNIQUE_OF = "subtechnique-of"    # attack technique T1059.001 -> T1059
+    ALIAS_OF = "alias-of"                  # a source's actor / malware name -> the ATT&CK group / software it names
 
 
 def normalise_rel_type(value: str | RelType) -> RelType:

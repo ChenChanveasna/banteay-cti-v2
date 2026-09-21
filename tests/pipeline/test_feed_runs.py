@@ -6,10 +6,11 @@ from __future__ import annotations
 import dataclasses
 import datetime as dt
 import threading
+import time
 
 import httpx
 import pytest
-from pipeline_helpers import GOLDEN, FakeNetwork, keys
+from pipeline_helpers import ALL_KEYS, GOLDEN, FakeNetwork, keys
 from sqlalchemy import text
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -18,6 +19,7 @@ from banteay.indicators import detect
 from banteay.pipeline import (
     build_casefile,
     cve_severity,
+    default_adapters,
     default_feed_adapters,
     ensure_source,
     lookup,
@@ -33,6 +35,7 @@ from banteay.repository import (
 from banteay.repository.graph import node_id_for
 from banteay.sources import NVDAdapter, RSSAdapter
 from banteay.sources.rss import CISA_ADVISORIES, RANSOMLOOK, RANSOMWARE_LIVE
+from banteay.validation.contracts import FeedBatch, FeedItem
 
 pytestmark = [pytest.mark.db, pytest.mark.integrity]
 COOLDOWN = 300
@@ -367,3 +370,66 @@ def test_kev_and_nvd_writing_the_same_cves_at_once_do_not_collide(engine):
             s.commit()
     assert not errors, errors
     assert rows[0] == 1 and rows[1] is True and float(rows[2]) == 10.0, "one merged row with BOTH sources' facts"
+
+
+# ============================================= real connections: a feed and a lookup, related indicators
+class _RelatedReportFeed:
+    """One report naming 154.23.182.117 first and facaai3.com later (within the extraction cap) -
+    the reverse of the order a lookup of facaai3.com writes them in."""
+
+    spec = RANSOMWARE_LIVE
+
+    def will_request(self, *, api_key=None):
+        return True
+
+    def collect(self, *, limit=None, api_key=None):
+        noise = " ".join(f"host{i}.example-feed{i}.com" for i in range(60))
+        body = f"C2 at 154.23.182.117 and ns1.dnsowl.com ns2.dnsowl.com ns3.dnsowl.com, {noise}, domain facaai3.com"
+        yield FeedBatch(source=self.spec.slug, status="ok", items=[FeedItem(
+            source=self.spec.slug, kind="report", title="related", url=f"https://example.org/r/{time.time_ns()}", body=body)])
+
+
+def test_a_feed_and_a_lookup_writing_related_indicators_do_not_deadlock(engine):
+    """Before the feed took the graph write lock (after fetching, before writing), this raised
+    DeadlockDetected in the lookup in 15 of 15 attempts (2026-09-21)."""
+    maker = sessionmaker(bind=engine, expire_on_commit=False)
+    errors: list[str] = []
+
+    def clean():
+        with maker() as s:
+            for table in ("jobs", "nodes", "intel_reports", "sources"):
+                s.execute(text(f"delete from {table}"))
+            s.commit()
+
+    try:
+        for _ in range(3):
+            clean()
+            barrier = threading.Barrier(3)
+
+            def feed(barrier=barrier):
+                with maker() as s:
+                    barrier.wait()
+                    try:
+                        run_feed(s, _RelatedReportFeed(), key_for=lambda env: "")
+                        s.commit()
+                    except Exception as exc:
+                        s.rollback()
+                        errors.append(f"feed {type(exc).__name__}: {str(exc).splitlines()[0][:120]}")
+
+            def look(barrier=barrier):
+                net = FakeNetwork(delay={"virustotal.com": 0.01})
+                with maker() as s:
+                    barrier.wait()
+                    try:
+                        lookup(s, "facaai3.com", adapters=default_adapters(net.client), key_for=ALL_KEYS, cooldown_seconds=0)
+                        s.commit()
+                    except Exception as exc:
+                        s.rollback()
+                        errors.append(f"lookup {type(exc).__name__}: {str(exc).splitlines()[0][:120]}")
+
+            threads = [threading.Thread(target=f) for f in (feed, look, look)]
+            [t.start() for t in threads]
+            [t.join() for t in threads]
+    finally:
+        clean()
+    assert errors == []

@@ -34,8 +34,15 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from ..config import settings
-from ..indicators import EntityType, Indicator, IocType, RelType, detect
-from ..repository import finish_job, log_event, start_job, upsert_entity, upsert_relationships
+from ..indicators import EntityType, Indicator, IocType, RelType, detect, name_match_key
+from ..repository import (
+    finish_job,
+    log_event,
+    start_job,
+    upsert_entity,
+    upsert_relationship,
+    upsert_relationships,
+)
 from ..repository.graph import lock_graph_writes
 from ..sources.attack import SPEC, AttackCatalogue, parse_catalogue
 from .feeds import ensure_source
@@ -61,6 +68,7 @@ class AttackSeedResult:
     edges_created: int = 0
     edges_total: int = 0
     not_in_this_version: int = 0
+    named_links: int = 0                                        # source-named actors/malware linked to ATT&CK
     skipped: dict[str, int] = field(default_factory=dict)
 
 
@@ -120,6 +128,7 @@ def seed_attack(session: Session, catalogue: AttackCatalogue, *, now: dt.datetim
         source_id=source.id, description="Documented in MITRE ATT&CK.")
     result.edges_total = len(edges)
 
+    result.named_links = link_named_entities(session)
     result.not_in_this_version = int(session.execute(text(
         "SELECT count(*) FROM entities WHERE ent_type LIKE 'attack\\_%' AND attributes ? 'attack_version' "
         "AND attributes ->> 'attack_version' IS DISTINCT FROM :v"), {"v": catalogue.version}).scalar() or 0)
@@ -136,6 +145,49 @@ def seed_attack(session: Session, catalogue: AttackCatalogue, *, now: dt.datetim
                   message=f"skipped malformed entries: {catalogue.skipped}")
     finish_job(session, job)
     return result
+
+
+#: Which ATT&CK kind a source's named entity may be linked to.
+_LINKABLE = {"threat_actor": "attack_group", "malware_family": "attack_software"}
+_MATCH = text(
+    """
+    SELECT e.node_id FROM entities e
+    WHERE e.ent_type = :target AND e.attributes ? 'attack_version'
+      AND (regexp_replace(lower(e.name), '[^a-z0-9]', '', 'g') = :key
+           OR EXISTS (SELECT 1 FROM unnest(e.aliases) a WHERE regexp_replace(lower(a), '[^a-z0-9]', '', 'g') = :key))
+    LIMIT 2
+    """
+)
+
+
+def link_to_attack(session: Session, node_id: int, ent_type: str, name: str) -> int | None:
+    """Link a source's actor / malware name (OTX's `APT28`, `Gh0stRAT`) to the ATT&CK group /
+    software it names: `named --alias-of--> G0007`. Returns the ATT&CK node, or None.
+
+    Two nodes, one edge - never a merge: they have different identities, and the link is an
+    inference (`is_inferred`, confidence 80), so it must stay visible and removable. Linked only
+    on an exact `name_match_key` match with EXACTLY ONE ATT&CK object; an ambiguous name is left
+    unlinked rather than guessed."""
+    target = _LINKABLE.get(ent_type)
+    key = name_match_key(name)
+    if target is None or not key:
+        return None
+    rows = session.execute(_MATCH, {"target": target, "key": key}).scalars().all()
+    if len(rows) != 1 or rows[0] == node_id:
+        return None
+    upsert_relationship(session, source_node_id=node_id, target_node_id=rows[0], rel_type=RelType.ALIAS_OF,
+                        confidence=80, is_inferred=True,
+                        description="Same name as the ATT&CK object (exact match, case and punctuation ignored).")
+    return int(rows[0])
+
+
+def link_named_entities(session: Session) -> int:
+    """Link every stored actor / malware name to ATT&CK (run after a seed: names that arrived before
+    the reference data). Returns how many links exist afterwards."""
+    for node_id, ent_type, name in session.execute(text(
+            "SELECT node_id, ent_type, name FROM entities WHERE ent_type IN ('threat_actor', 'malware_family')")).all():
+        link_to_attack(session, node_id, ent_type, name)
+    return int(session.execute(text("SELECT count(*) FROM relationships WHERE rel_type = 'alias-of'")).scalar() or 0)
 
 
 def resolve_attack_id(session: Session, indicator: Indicator) -> tuple[Indicator, str | None]:

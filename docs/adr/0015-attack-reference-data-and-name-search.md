@@ -46,7 +46,23 @@
 
 * An object MITRE drops is not deleted (edges and reports may point at it); it keeps its old
   `attack_version`, and the seed result counts such objects.
-* Named entities from OTX (`APT-Q-27`, malware families) are not linked to ATT&CK groups or software
-  by alias yet; search finds both, separately.
+* ~~Named entities from OTX are not linked to ATT&CK.~~ **Linked (addendum below).**
 * Aliases are shown as MITRE lists them (including revoked ids such as `G0118` for APT29).
 * No ATT&CK Mobile / ICS matrices; Enterprise only.
+
+## Addendum (2026-09-21) — source-named actors and malware link to ATT&CK
+
+A name a source gives (OTX's adversary / malware family) is linked to the ATT&CK group or software it
+names: `named --alias-of--> G0007`, `is_inferred`, confidence 80. Two nodes and an edge, never a merge:
+the identities differ and the link is a judgement that must stay visible and removable.
+
+* **Strict key** (`indicators.name_match_key`): vendor detection wrapper removed
+  (`HackTool:Win32/Mimikatz!MTB` → `mimikatz`), lowercase, ASCII letters and digits only, at least
+  4 characters. No spelling tolerance: OTX's `Trojan:Win32/GhostRAT` is **not** linked to ATT&CK's
+  `gh0st RAT` (S0032) — a wrong link would pin one group's activity on another.
+* Actor → group only; malware → software only. A key shared by two ATT&CK objects is left unlinked
+  (measured on 19.2: 5 of 1,679 keys, e.g. `thrip` = G0076 and an alias of G0030).
+* Linked when the writer stores a mention, and retroactively by every `seed_attack` for names that
+  arrived first.
+* Measured on the recorded OTX data: neither `APT-Q-27` nor `Trojan:Win32/GhostRAT` links. That is the
+  intended outcome; common OTX names such as `APT28` or `Lazarus Group` do.

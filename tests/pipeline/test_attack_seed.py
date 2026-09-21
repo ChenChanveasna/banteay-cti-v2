@@ -317,3 +317,60 @@ def test_seeding_does_not_disturb_existing_lookups(db: Session, small: AttackCat
     assert before.status == "fetched" and after.status == "served"
     assert after.casefile.aggregate.score == before.casefile.aggregate.score
     assert dt.datetime.now(dt.UTC) >= after.casefile.generated_at - dt.timedelta(seconds=5)
+
+
+# ================================================================ source-named actors / malware -> ATT&CK
+def _mention(db: Session, kind: str, name: str) -> int:
+    from banteay.db.models import Source
+    from banteay.pipeline.writer import write_entities
+    from banteay.validation.contracts import EntityMention
+
+    subject, _ = upsert_indicator(db, detect("198.51.100.77"))
+    otx_source = db.execute(text("select id from sources where slug = 'otx'")).scalar()
+    if otx_source is None:
+        from banteay.pipeline import ensure_sources
+        otx_source = ensure_sources(db)["otx"].id
+    rel = "attributed-to" if kind == "threat_actor" else "indicates"
+    write_entities(db, subject, db.get(Source, otx_source), [EntityMention(kind=kind, name=name, rel_type=rel)], WriteStats())
+    return db.execute(text("select node_id from entities where ent_type = :t and name = :n"), {"t": kind, "n": name}).scalar()
+
+
+def _alias_target(db: Session, node_id: int) -> list[str]:
+    return [r[0] for r in db.execute(text(
+        "select b.external_id from relationships r join entities b on b.node_id = r.target_node_id "
+        "where r.source_node_id = :n and r.rel_type = 'alias-of'"), {"n": node_id}).all()]
+
+
+@pytest.mark.parametrize("kind, name, expected", [
+    ("threat_actor", "Fancy Bear", ["G0007"]),            # an alias
+    ("threat_actor", "apt-28", ["G0007"]),                # the name, punctuation and case ignored
+    ("malware_family", "HackTool:Win32/Mimikatz!MTB", ["S0002"]),   # a vendor detection name
+    ("malware_family", "Cobalt Strike", ["S0154"]),
+    ("threat_actor", "APT-Q-27", []),                     # not in ATT&CK (the real OTX fixture's actor)
+    ("malware_family", "Trojan:Win32/GhostRAT", []),      # ATT&CK spells it gh0st RAT: no spelling tolerance
+    ("threat_actor", "Mimikatz", []),                     # an actor is only linked to a GROUP
+])
+def test_a_source_named_actor_or_malware_is_linked_to_its_attack_object(db: Session, small: AttackCatalogue,
+                                                                        kind, name, expected):
+    seed_attack(db, small)
+    node_id = _mention(db, kind, name)
+    assert _alias_target(db, node_id) == expected
+    if expected:
+        edge = db.execute(text("select is_inferred, confidence from relationships where source_node_id = :n "
+                               "and rel_type = 'alias-of'"), {"n": node_id}).one()
+        assert edge == (True, 80), "a name match is an inference, visible as one"
+
+
+def test_names_that_arrived_before_the_seed_are_linked_by_it(db: Session, small: AttackCatalogue):
+    node_id = _mention(db, "threat_actor", "Cozy Bear")
+    assert _alias_target(db, node_id) == []
+    result = seed_attack(db, small)
+    assert _alias_target(db, node_id) == ["G0016"] and result.named_links == 1
+    assert seed_attack(db, small).named_links == 1, "re-seeding does not duplicate the link"
+
+
+def test_an_ambiguous_name_is_left_unlinked(db: Session, full: AttackCatalogue):
+    """`Thrip` is both G0076's name and an alias of G0030 (measured: 5 of 1,679 keys are shared)."""
+    keep = {"G0076", "G0030"}
+    seed_attack(db, AttackCatalogue(full.version, [o for o in full.objects if o.external_id in keep], [], {}))
+    assert _alias_target(db, _mention(db, "threat_actor", "Thrip")) == []

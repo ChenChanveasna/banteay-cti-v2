@@ -58,3 +58,23 @@ def entity_lookup_key(ent_type: str | EntityType, *, name: str, external_id: str
     if not normalised:
         raise ValueError(f"a {etype.value} entity needs a non-empty name")
     return make_lookup_key(etype.value, normalised)
+
+
+#: A vendor detection name wraps the family: `Trojan:Win32/GhostRAT!MTB`, `Backdoor:MSIL/Remcos.A`.
+_DETECTION_PREFIX = re.compile(r"^[A-Za-z-]+:[A-Za-z0-9]+/")
+_DETECTION_SUFFIX = re.compile(r"(![A-Za-z0-9]+|\.[A-Za-z]{1,3})$")
+MIN_MATCH_KEY = 4
+
+
+def name_match_key(name: str) -> str:
+    """A deliberately strict key for "do these two names mean the same actor / malware":
+    detection-name wrapper removed, lowercased, only ASCII letters and digits kept. `APT 28`,
+    `apt-28` and `APT28` agree; `Trojan:Win32/Gh0stRAT!MTB` gives `gh0strat`. No spelling tolerance
+    (`GhostRAT` is NOT `gh0st RAT`): a wrong link would pin one group's activity on another.
+    Keys shorter than MIN_MATCH_KEY are empty: `BR` or `Rex` would match unrelated names.
+    `repository`'s SQL applies the same lowercase-and-strip to the stored names."""
+    core = (name or "").strip()
+    if _DETECTION_PREFIX.match(core):   # only a detection name carries a variant suffix (`.A`, `!MTB`)
+        core = _DETECTION_SUFFIX.sub("", _DETECTION_PREFIX.sub("", core))
+    key = re.sub(r"[^a-z0-9]", "", core.lower())
+    return key if len(key) >= MIN_MATCH_KEY else ""

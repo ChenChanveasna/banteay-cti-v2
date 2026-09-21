@@ -16,7 +16,12 @@ refactor.
 """
 
 from .detect import DETECTION_ORDER, RULES, Rule, detect
-from .entities import entity_lookup_key, normalise_entity_name, normalise_entity_type
+from .entities import (
+    entity_lookup_key,
+    name_match_key,
+    normalise_entity_name,
+    normalise_entity_type,
+)
 from .extract import extract_iocs
 from .normalise import (
     defang,
@@ -77,6 +82,7 @@ __all__ = [
     "is_internal_hostname",
     "kind_of",
     "make_lookup_key",
+    "name_match_key",
     "normalise_cidr",
     "normalise_domain",
     "normalise_entity_name",

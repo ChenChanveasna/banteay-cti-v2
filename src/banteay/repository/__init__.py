@@ -12,7 +12,13 @@ Function naming says what the write does:
 """
 
 from .facts import merge_facts
-from .graph import upsert_entity, upsert_node, upsert_observable, upsert_relationship
+from .graph import (
+    upsert_entity,
+    upsert_node,
+    upsert_observable,
+    upsert_relationship,
+    upsert_relationships,
+)
 from .jobs import add_job_target, add_job_targets, finish_job, log_event, start_job
 from .observations import current_observation, observation_history, record_observation
 from .reports import link_report_node, record_fetch, record_sighting, upsert_report
@@ -38,6 +44,7 @@ __all__ = [
     "upsert_node",
     "upsert_observable",
     "upsert_relationship",
+    "upsert_relationships",
     "upsert_report",
     "upsert_source",
 ]

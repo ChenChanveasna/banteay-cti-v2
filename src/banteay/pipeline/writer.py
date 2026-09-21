@@ -32,6 +32,7 @@ from ..repository import (
 )
 from ..repository.graph import upsert_indicator
 from ..validation.contracts import EntityMention, Observation, Relation
+from .attack import resolve_attack_id
 from .quota import note_reported_remaining
 
 #: How each status is logged. Only `error` counts towards `jobs.errors_count`.
@@ -56,6 +57,9 @@ def upsert_target(session: Session, target: Indicator, stats: WriteStats) -> int
     VirusTotal lists as communicating with a domain has not been *analysed* by us, and must
     never render as cleared."""
     if kind_of(target.type) is Kind.ENTITY:
+        # A sandbox or pulse may still use a revoked ATT&CK id (T1562): land on the current object
+        # (T1685) instead of creating an empty stub beside it.
+        target, _ = resolve_attack_id(session, target)
         node_id, created = upsert_indicator(session, target, provenance="vendor-report")
     else:
         node_id, created = upsert_observable(session, target, provenance="vendor-report")

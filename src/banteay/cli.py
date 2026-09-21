@@ -12,6 +12,9 @@
     banteay batch show <id>    every line of a batch with its verdict (--json, --csv)
     banteay batch list         recent batches and their progress
     banteay batch cancel <id>  stop a batch; its pending lines are not looked up
+    banteay attack seed        load the MITRE ATT&CK reference data (groups, software, techniques)
+    banteay attack status      which ATT&CK version is loaded
+    banteay lookup "APT29"     free text searches names and aliases ("Cozy Bear", "LockBit", "T1059")
 """
 
 from __future__ import annotations
@@ -21,6 +24,7 @@ import sys
 from typing import TYPE_CHECKING
 
 from .db.session import session_scope
+from .sources.attack import ATTRIBUTION as ATTACK_ATTRIBUTION
 from .validation import run_checks, verify_canonical_drift
 
 if TYPE_CHECKING:
@@ -79,6 +83,16 @@ def _fmt_age(seconds: int | None) -> str:
     return f"{seconds // 86400}d ago"
 
 
+def _plain(description: str) -> str:
+    """ATT&CK descriptions are markdown with citation markers; stored verbatim, shown as prose:
+    `[APT29](https://...) is ...(Citation: X)` -> `APT29 is ...`."""
+    import re
+
+    text_out = re.sub(r"\[([^\]]+)\]\((?:https?://[^)]*)\)", r"\1", description)
+    text_out = re.sub(r"\s*\(Citation:[^)]*\)", "", text_out)
+    return " ".join(text_out.split())
+
+
 def render_lookup(result: object, *, colour: bool = True) -> str:
     """A `LookupResult` as text. Pure: no database, no clock, so it is testable and reusable."""
     from .pipeline.lookup import LookupResult
@@ -87,10 +101,47 @@ def render_lookup(result: object, *, colour: bool = True) -> str:
     paint = (lambda text, c: f"{c}{text}{_RESET}") if colour else (lambda text, c: text)
     out: list[str] = []
     case = result.casefile
+    shows_attack = bool(case and str(case.indicator.get("type", "")).startswith("attack_")) or any(
+        str(m.get("ent_type", "")).startswith("attack_") for m in result.matches)
+    footer = ["", f"  {_DIM if colour else ''}{ATTACK_ATTRIBUTION}{_RESET if colour else ''}"] if shows_attack else []
+    if result.matches and (case is None or len(result.matches) > 1):
+        out.append(f"{len(result.matches)} match{'es' if len(result.matches) != 1 else ''}:")
+        for m in result.matches[:20]:
+            ident = m["external_id"] or m["lookup_key"]
+            aliases = [a for a in m["aliases"] if a != m["name"]][:4]
+            out.append(f"  {ident:<12} {m['name'][:40]:<40} {m['ent_type']:<16} [{m['match']}]"
+                       + (f"  aka {', '.join(aliases)}" if aliases else ""))
+        out.append("")
     if case is None:
-        return f"{result.status.upper()}: {result.message}"
+        return "\n".join([*out, f"{result.status.upper()}: {result.message}", *footer])
 
     ind, agg = case.indicator, case.aggregate
+    ent = case.entity
+    if ent and not agg.opinions:   # reference data (ATT&CK object, CVE without a source verdict): a profile
+        title = ent["name"] if ent["name"] == ind["value"] else f"{ent['name']} ({ind['value']})"
+        out.append(f"{title}  [{ind['type']}]")
+        if ent["aliases"]:
+            out.append("  aka         " + ", ".join(ent["aliases"][:12]))
+        attrs = ent["attributes"] or {}
+        for label, key in (("tactics", "tactics"), ("platforms", "platforms"), ("kind", "software_kind"),
+                           ("parent", "parent"), ("version", "attack_version")):
+            if attrs.get(key):
+                value = attrs[key]
+                out.append(f"  {label:<11} " + (", ".join(value) if isinstance(value, list) else str(value)))
+        if ent["external_url"]:
+            out.append(f"  reference   {ent['external_url']}")
+        if ent["description"]:
+            desc = _plain(str(ent["description"]))
+            out.append(f"  about       {desc[:300]}{'...' if len(desc) > 300 else ''}")
+        if case.edges:
+            edge_kinds: dict[str, int] = {}
+            for e in case.edges:
+                edge_kinds[e["rel_type"]] = edge_kinds.get(e["rel_type"], 0) + 1
+            out.append("  graph       " + ", ".join(f"{n} {k}" for k, n in sorted(edge_kinds.items()))
+                       + (" (first 100)" if len(case.edges) >= 100 else ""))
+        out.append("")
+        out.append(f"  {result.message}")
+        return "\n".join([*out, *footer])
     out.append(f"{ind['display']}  [{ind['type']}]")
     out.append(f"  verdict     {paint(agg.verdict.upper(), _VERDICT_COLOUR[agg.verdict])}"
                + (f"   score {agg.score}/100" if agg.score is not None else "")
@@ -142,7 +193,41 @@ def render_lookup(result: object, *, colour: bool = True) -> str:
             out.append(f"  {paint('!', _YELLOW)} {e['message']}")
     out.append("")
     out.append(f"  {result.message}")
-    return "\n".join(out)
+    return "\n".join([*out, *footer])
+
+
+def cmd_attack(args: argparse.Namespace) -> int:
+    from .pipeline.attack import AttackFileError, attack_status, load_attack_file, seed_attack
+
+    if args.action == "status":
+        with session_scope() as session:
+            st = attack_status(session)
+        if not st["versions"]:
+            print("  ATT&CK reference data is not loaded. Run: banteay attack seed")
+        for version, n in st["versions"].items():
+            print(f"  ATT&CK {version}: {n} objects")
+        for ent_type, n in st["counts"].items():
+            print(f"    {ent_type:<18} {n}")
+        if st["not_in_reference_data"]:
+            print(f"  {st['not_in_reference_data']} ATT&CK ids were seen by a source but are not in the reference data")
+        print(f"\n  {ATTACK_ATTRIBUTION}")
+        return 0
+    try:
+        catalogue = load_attack_file(args.file)
+    except AttackFileError as exc:
+        print(f"cannot load ATT&CK: {exc}", file=sys.stderr)
+        return 2
+    print(f"  loading ATT&CK {catalogue.version}: {len(catalogue.objects)} objects, {len(catalogue.uses)} uses ...", flush=True)
+    with session_scope() as session:
+        result = seed_attack(session, catalogue)
+    print("  written: " + ", ".join(f"{n} {k} ({result.created.get(k, 0)} new)" for k, n in sorted(result.counts.items())))
+    print(f"  edges: {result.edges_created} new of {result.edges_total}")
+    if result.not_in_this_version:
+        print(f"  {result.not_in_this_version} objects from an earlier version are not in {result.version} (kept)")
+    if result.skipped:
+        print(f"  ! skipped malformed entries: {result.skipped}")
+    print(f"\n  {ATTACK_ATTRIBUTION}")
+    return 0
 
 
 def cmd_lookup(args: argparse.Namespace) -> int:
@@ -374,6 +459,11 @@ def main(argv: list[str] | None = None) -> int:
     batch.add_argument("--json", action="store_true", help="show: the whole report as JSON")
     batch.add_argument("--csv", action="store_true", help="show: one CSV row per line")
     batch.set_defaults(func=cmd_batch)
+
+    attack = sub.add_parser("attack", help="load or inspect the MITRE ATT&CK reference data")
+    attack.add_argument("action", choices=["seed", "status"])
+    attack.add_argument("--file", help="seed: an extract built by scripts/build_attack.py (default: the shipped one)")
+    attack.set_defaults(func=cmd_attack)
 
     args = parser.parse_args(argv)
     return int(args.func(args))

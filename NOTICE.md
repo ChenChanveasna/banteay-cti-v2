@@ -1,0 +1,83 @@
+# Notices and attributions
+
+Banteay CTI is released under the MIT Licence (see `LICENSE`). This file records the third-party
+data and software it redistributes or depends on, and the attributions those sources require.
+
+---
+
+## 1. Redistributed data
+
+### MITRE ATT&CK®
+
+This project ships an extract of the MITRE ATT&CK Enterprise v19.2 STIX 2.1 bundle
+(`data/attack/enterprise-attack-19.2.min.json.gz`, built by `scripts/build_attack.py` from
+`enterprise-attack-19.2.json`, SHA-256 `dc1639caa5501d720e280cf1cbd8fbe009884a0c9b3e6e9ed9d0c25166c3d8f4`,
+from <https://github.com/mitre-attack/attack-stix-data>). It contains tactic, technique, group and
+software identifiers, names, aliases, descriptions, platform lists, `uses` relationships and the
+revocation map. Descriptions are reproduced verbatim.
+
+> **© 2026 The MITRE Corporation. This work is reproduced and distributed with the permission of
+> The MITRE Corporation.**
+
+ATT&CK® is a registered trademark of The MITRE Corporation. Use here is nominative — to identify the
+framework whose data is displayed — and does not imply endorsement or affiliation. MITRE's terms grant
+a non-exclusive, royalty-free licence for research, development and commercial use, conditional on
+reproducing this designation. Terms of use:
+<https://attack.mitre.org/resources/legal-and-branding/terms-of-use/>
+
+The attribution is printed wherever ATT&CK data is shown (`banteay attack …`, and any lookup or
+search result that contains an ATT&CK object).
+
+### Test fixtures
+
+`tests/fixtures/golden/` holds responses recorded from VirusTotal, AbuseIPDB, AlienVault OTX, NIST
+NVD, CISA (KEV catalogue, advisories feed), ransomware.live and RansomLook, used only to test the
+parsers offline. API keys are scrubbed. NVD and CISA content is a U.S. government work in the public
+domain; the other providers' content is used for testing under their terms and is not redistributed
+as a data product.
+
+---
+
+## 2. Data retrieved at runtime (not redistributed)
+
+VirusTotal, AbuseIPDB, AlienVault OTX, NIST NVD, CISA KEV and advisories, ransomware.live and
+RansomLook are queried at runtime with the operator's own keys where required. CVE® is a registered
+trademark of The MITRE Corporation, used nominatively.
+
+---
+
+## 3. Third-party software
+
+| Package | Licence |
+|---|---|
+| SQLAlchemy | MIT |
+| pydantic | MIT |
+| httpx | BSD-3-Clause |
+| defusedxml | PSF-2.0 |
+| pytest, pytest-cov | MIT |
+| hypothesis | MPL-2.0 (development only, not shipped) |
+| ruff | MIT (development only) |
+| mypy | MIT (development only) |
+| **psycopg2-binary** | **LGPL-3.0-or-later** (see note) |
+| PostgreSQL, pgvector (`pgvector/pgvector` Docker image) | PostgreSQL Licence |
+
+> **psycopg2 note.** psycopg2 is used unmodified, as a library, through its public API. The LGPL
+> permits this without imposing its terms on the calling application, so Banteay CTI's own MIT
+> licence is unaffected.
+
+---
+
+## 4. Name and trademarks
+
+"Banteay" (បន្ទាយ) is a Khmer noun meaning *fortress*. Product and company names referenced in this
+project — including VirusTotal, AbuseIPDB, AlienVault OTX, GreyNoise, OpenCTI and MISP — are the
+trademarks of their respective owners and are used nominatively. No affiliation or endorsement is
+implied.
+
+---
+
+## 5. Academic use
+
+Coursework produced for the Department of Information Technology, American University of Phnom Penh.
+Redistribution of the code is governed by the MIT Licence. Redistribution of the bundled ATT&CK extract
+remains subject to MITRE's terms of use, reproduced in section 1.

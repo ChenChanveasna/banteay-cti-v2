@@ -20,6 +20,7 @@ import datetime as dt
 from dataclasses import dataclass, field
 from typing import Any
 
+from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from ..config import settings
@@ -87,6 +88,8 @@ class CaseFile:
     refresh: RefreshState
     last_job: dict[str, Any] | None
     generated_at: dt.datetime = field(default_factory=lambda: dt.datetime.now(UTC))
+    #: For an entity node (ATT&CK object, CVE, actor): its name, aliases, description, attributes.
+    entity: dict[str, Any] | None = None
 
     def as_dict(self) -> dict[str, Any]:
         """A JSON-safe dict (datetimes -> ISO strings): what an API would return."""
@@ -97,7 +100,7 @@ class CaseFile:
             "report_count": self.report_count,
             "last_analysed_at": self.last_analysed_at, "data_age_seconds": self.data_age_seconds,
             "stale": self.stale, "refresh": self.refresh.as_dict(), "last_job": self.last_job,
-            "generated_at": self.generated_at,
+            "generated_at": self.generated_at, "entity": self.entity,
         })
 
 
@@ -136,6 +139,9 @@ def build_casefile(
         for e in edges if e["other_type"] in _ENTITY_TYPES
     ]
     observable = observable_row(session, node_id)
+    entity_row = session.execute(text(
+        "SELECT ent_type, name, aliases, description, external_id, external_url, attributes "
+        "FROM entities WHERE node_id = :n"), {"n": node_id}).mappings().first()
     job = latest_lookup_job(session, indicator.lookup_key)
     return CaseFile(
         indicator={"raw": indicator.raw, "type": indicator.type.value, "value": indicator.value,
@@ -146,6 +152,7 @@ def build_casefile(
         facts=get_facts(session, node_id=node_id, ioc_type=indicator.type.value), edges=edges, entities=entities,
         reports=reports_for_node(session, node_id, limit=10), report_count=report_count(session, node_id),
         last_analysed_at=latest,
+        entity=None if entity_row is None else {**dict(entity_row), "aliases": list(entity_row["aliases"] or [])},
         # Clamped: `now` is captured when a lookup STARTS and observations are stamped a moment
         # later, so a just-fetched answer would otherwise read as -2 seconds old.
         data_age_seconds=max(0, int((now - latest).total_seconds())) if latest else None,

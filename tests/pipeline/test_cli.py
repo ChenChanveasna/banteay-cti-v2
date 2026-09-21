@@ -84,3 +84,33 @@ def test_a_batch_report_renders_every_line_with_its_status_and_verdict(db: Sessi
     assert "2 malicious" not in lines[2] and "1 malicious" in lines[2], "a duplicate is not counted twice"
     body = "\n".join(lines)
     assert "facaai3.com" in body and "MALICIOUS 97" in body and "not an indicator" in body
+
+
+def test_a_name_search_lists_the_matches_and_carries_the_mitre_attribution(db: Session):
+    from banteay.cli import render_lookup
+    from banteay.pipeline.attack import load_attack_file, seed_attack
+    from banteay.sources.attack import ATTRIBUTION, AttackCatalogue
+
+    full = load_attack_file()
+    keep = {"G0016", "G0007", "T1059", "T1059.001", "S0002"}
+    seed_attack(db, AttackCatalogue(full.version, [o for o in full.objects if o.external_id in keep],
+                                    [u for u in full.uses if u[0] in keep and u[1] in keep], {}))
+    many = render_lookup(go(db, "bear", FakeNetwork()), colour=False)   # Cozy Bear and Fancy Bear, by text
+    assert "G0016" in many and "G0007" in many and "[text]" in many and ATTRIBUTION in many
+    one = render_lookup(go(db, "Cozy Bear", FakeNetwork()), colour=False)
+    assert one.startswith("APT29 (G0016)  [attack_group]") and "aka         Blue Kitsune, Cozy Bear" in one
+    assert "Showing the only exact match" in one and ATTRIBUTION in one and "verdict" not in one
+    plain = render_lookup(go(db, "facaai3.com", FakeNetwork()), colour=False)
+    assert ATTRIBUTION not in plain, "the notice goes with ATT&CK data, not on every screen"
+
+
+@pytest.mark.parametrize("raw, shown", [
+    ("[APT29](https://attack.mitre.org/groups/G0016) is a group.(Citation: A B)(Citation: C) It is.",
+     "APT29 is a group. It is."),
+    ("no markup\n\n here", "no markup here"),
+    ("[not a link] and (Citation: open", "[not a link] and (Citation: open"),
+])
+def test_attack_descriptions_are_shown_as_prose(raw, shown):
+    from banteay.cli import _plain
+
+    assert _plain(raw) == shown

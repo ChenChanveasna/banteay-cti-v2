@@ -51,7 +51,7 @@ class SourceSpec:
 
     slug: str
     name: str
-    category: str  # reputation | feed | rss | darkweb
+    category: str  # reputation | feed | rss | darkweb | reference (loaded from a shipped extract)
     homepage: str
     description: str
     requires_api_key: bool

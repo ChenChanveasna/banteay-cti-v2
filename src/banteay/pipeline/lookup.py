@@ -46,9 +46,11 @@ from ..repository import (
 from ..repository.facts import get_facts
 from ..repository.graph import lock_graph_writes, node_id_for
 from ..repository.observations import answered_observations
+from ..repository.search import search_entities
 from ..sources import SourceAdapter, non_answer
 from ..sources.catalogue import SPECS, register_sources
 from ..validation.contracts import Observation, RelationPage
+from .attack import attack_status, resolve_attack_id
 from .casefile import CaseFile, RefreshState, build_casefile, refresh_state
 from .feeds import sync_cve
 from .quota import QuotaDecision, refund, reserve
@@ -68,7 +70,8 @@ class LookupResult:
             `cooldown`    - a Refresh was refused; `casefile` is the existing answer
             `unsupported` - no configured source answers for this kind of value
             `not_found`   - a CVE / ATT&CK id the graph has not loaded yet
-            `keyword`     - free text; name search does not exist yet
+            `keyword`     - free text: `matches` holds the entities whose name, alias or text matched;
+                            when exactly one entity matches by id, name or alias, `casefile` is its
     """
 
     status: str
@@ -77,6 +80,7 @@ class LookupResult:
     message: str = ""
     retry_after_seconds: int = 0
     plan: dict[str, str] = field(default_factory=dict)   # source slug -> what happened
+    matches: list[dict[str, Any]] = field(default_factory=list)   # name search results (status `keyword`)
 
 
 @dataclass(frozen=True, slots=True)
@@ -227,10 +231,14 @@ def lookup(
     common: dict[str, Any] = {"now": now, "cooldown_seconds": cooldown_seconds, "max_edges": max_edges}
 
     if indicator.type is IocType.KEYWORD:
-        return LookupResult("keyword", None, message=(
-            f"{query!r} is free text, not an indicator. Searching by actor or malware name is not built yet."))
+        return _search(session, query, common)
 
     node_id = node_id_for(session, indicator)
+    if node_id is None and indicator.kind is Kind.ENTITY:
+        replacement, note = resolve_attack_id(session, indicator)
+        if note:   # a revoked ATT&CK id (T1562): serve the current object, and say so
+            case = build_casefile(session, replacement, **common)
+            return LookupResult("served", case, message=f"{note} Served from the graph.")
 
     if indicator.type is IocType.CVE:
         return _lookup_cve(session, indicator, node_id, refresh=refresh, nvd_adapter=nvd_adapter,
@@ -239,8 +247,10 @@ def lookup(
     if indicator.kind is Kind.ENTITY:  # ATT&CK id: no reputation source; served from the graph
         case = build_casefile(session, indicator, **common) if node_id else None
         if case is None:
+            loaded = bool(attack_status(session)["versions"])
             return LookupResult("not_found", None, message=(
-                f"{indicator.value} is not in the graph yet. The ATT&CK reference data has not been loaded."))
+                f"{indicator.value} is not in the loaded ATT&CK reference data." if loaded else
+                f"{indicator.value} is not in the graph yet. Load the ATT&CK reference data: banteay attack seed"))
         return LookupResult("served", case, message="Served from the graph (no reputation source covers this type).")
 
     adapters = list(adapters if adapters is not None else default_adapters())
@@ -297,6 +307,33 @@ def lookup(
                           confidence=agg.confidence, assessed_at=now)
     return LookupResult("fetched", case, job_id=job.id,
                         message=f"Queried {len(tasks)} source{'s' if len(tasks) != 1 else ''}.", plan=plan)
+
+
+def _search(session: Session, query: str, common: dict[str, Any]) -> LookupResult:
+    """Free text: search entity names, aliases and descriptions (repository/search.py)."""
+    matches = search_entities(session, query)
+    if not matches:
+        loaded = bool(attack_status(session)["versions"])
+        return LookupResult("keyword", None, message=(
+            f"Nothing named {query.strip()[:80]!r} is in the graph." if loaded else
+            f"{query.strip()[:80]!r} is free text and nothing matches it. The ATT&CK reference data "
+            f"(groups, software, techniques) is not loaded: banteay attack seed"))
+    exact = {m["node_id"]: m for m in matches if m["match"] in ("id", "name", "alias")}
+    case = None
+    if len(exact) == 1:
+        only = _catalogue_indicator(next(iter(exact.values())))
+        case = build_casefile(session, only, **common) if only is not None else None
+    kinds = "exact" if exact else ("similar" if matches[0]["match"] == "similar" else "text")
+    return LookupResult("keyword", case, matches=matches, message=(
+        f"{len(matches)} {kinds} match{'es' if len(matches) != 1 else ''} for {query.strip()[:80]!r}."
+        + (" Showing the only exact match." if case is not None else "")))
+
+
+def _catalogue_indicator(match: dict[str, Any]) -> Indicator | None:
+    """The layer-0 indicator of a matched ATT&CK / CVE entity, whose case file can be built by
+    identity. A named entity (threat actor, malware family from OTX) has no layer-0 form: None."""
+    ind = detect(match["external_id"]) if match.get("external_id") else None
+    return ind if ind is not None and ind.lookup_key == match["lookup_key"] else None
 
 
 def _lookup_cve(session: Session, indicator: Indicator, node_id: int | None, *, refresh: bool, nvd_adapter: Any,

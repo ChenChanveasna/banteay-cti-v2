@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import datetime as dt
+import json
 from typing import Any
 
 from sqlalchemy import func, select, text
@@ -12,6 +13,7 @@ from sqlalchemy.orm import Session
 from ..db.jsonsafe import clean_text, json_safe
 from ..db.models import Entity, Node, Observable, Relationship, RelationshipSource
 from ..indicators import (
+    CATALOGUE_ENTITY_TYPES,
     EntityType,
     Indicator,
     IocType,
@@ -247,10 +249,27 @@ def upsert_entity(
         update["confidence"] = confidence
     if attributes:
         update["attributes"] = table.c.attributes.op("||")(json_safe(attributes))
+    if entity_type in CATALOGUE_ENTITY_TYPES and name != lookup_key.split(":", 1)[1]:
+        # A catalogue entity first seen only by its id (a sandbox saying "T1059") is named "T1059".
+        # When the reference data supplies the real name it replaces the stub; a later touch that
+        # again knows only the id leaves the real name alone (it is not supplied, so not updated).
+        update["name"] = name
 
-    session.execute(
-        insert_stmt.values(**values).on_conflict_do_update(index_elements=[table.c.node_id], set_=update)
-    )
+    merged = session.execute(
+        insert_stmt.values(**values)
+        .on_conflict_do_update(index_elements=[table.c.node_id], set_=update)
+        .returning(table.c.name, table.c.external_id, table.c.aliases, table.c.description)
+    ).one()
+    # upsert_node above wrote what THIS caller knew. Re-derive the node's display name and search
+    # text from the merged entity row, so a touch that knows less (only the id) cannot erase the
+    # name and aliases a richer writer stored - keyword search reads these two columns.
+    merged_search = " ".join(filter(None, [merged.name, merged.external_id or "", " ".join(merged.aliases or []),
+                                           (merged.description or "")[:600]]))
+    if merged.name != name or merged_search != search_text:
+        session.execute(
+            text("UPDATE nodes SET display_name = :d, search_text = :s WHERE id = :id"),
+            {"d": clean_text(merged.name), "s": clean_text(merged_search), "id": node_id},
+        )
     return node_id, created
 
 
@@ -329,6 +348,95 @@ def upsert_relationship(
             )
         )
     return bool(row[1])
+
+
+_BULK_EDGES = text(
+    """
+    WITH incoming AS (
+        SELECT * FROM unnest(CAST(:s AS bigint[]), CAST(:t AS bigint[]), CAST(:r AS text[]),
+                             CAST(:c AS smallint[]), CAST(:d AS text[]), CAST(:i AS boolean[]),
+                             CAST(:a AS jsonb[]))
+            AS x(source_node_id, target_node_id, rel_type, confidence, description, is_inferred, attributes)
+    )
+    INSERT INTO relationships AS rel (source_node_id, target_node_id, rel_type, confidence, description,
+                                      source_id, is_inferred, first_seen, last_seen, attributes)
+    SELECT source_node_id, target_node_id, rel_type, confidence, description, :source_id, is_inferred,
+           :now, :now, attributes FROM incoming
+    ON CONFLICT (source_node_id, target_node_id, rel_type) DO UPDATE SET
+        last_seen   = EXCLUDED.last_seen,
+        confidence  = GREATEST(rel.confidence, EXCLUDED.confidence),
+        is_inferred = rel.is_inferred AND EXCLUDED.is_inferred,
+        source_id   = COALESCE(rel.source_id, EXCLUDED.source_id),
+        description = CASE WHEN EXCLUDED.description <> ''
+                           THEN COALESCE(NULLIF(rel.description, ''), EXCLUDED.description)
+                           ELSE rel.description END,
+        attributes  = CASE WHEN EXCLUDED.attributes <> '{}'::jsonb
+                           THEN rel.attributes || EXCLUDED.attributes ELSE rel.attributes END
+    RETURNING rel.id, (rel.xmax = 0) AS was_created
+    """
+)
+_BULK_EDGE_SOURCES = text(
+    """
+    INSERT INTO relationship_sources (relationship_id, source_id, first_seen, last_seen)
+    SELECT unnest(CAST(:ids AS bigint[])), :source_id, :now, :now
+    ON CONFLICT (relationship_id, source_id) DO UPDATE SET last_seen = EXCLUDED.last_seen
+    """
+)
+
+
+def upsert_relationships(
+    session: Session,
+    edges: list[tuple[int, int, RelType | str]] | list[dict[str, Any]],
+    *,
+    source_id: int | None = None,
+    confidence: int = 60,
+    description: str = "",
+    is_inferred: bool = False,
+    chunk: int = 5000,
+) -> int:
+    """`upsert_relationship` for many edges from ONE source, in a few set-based statements.
+    Returns how many were newly created.
+
+    The same rules, row for row: self-edges ignored, `rel_type` from the vocabulary (unknown
+    raises), confidence never lowered, an edge stays inferred only while every assertion was
+    inferred, the first asserting source kept in `source_id` and every source recorded in
+    `relationship_sources`, a description only fills an empty one, attributes merge. A test holds
+    it equal to the single-row function. Needed because loading ATT&CK (17,614 edges) one statement
+    at a time took 62 s.
+
+    Each edge is `(source_node_id, target_node_id, rel_type)` or a dict with those keys plus any of
+    `confidence`, `description`, `is_inferred`, `attributes` overriding the keyword defaults."""
+    merged: dict[tuple[int, int, str], dict[str, Any]] = {}
+    for edge in edges:
+        e = edge if isinstance(edge, dict) else dict(zip(("source_node_id", "target_node_id", "rel_type"), edge, strict=True))
+        s, t = int(e["source_node_id"]), int(e["target_node_id"])
+        if s == t:
+            continue
+        key = (s, t, normalise_rel_type(e["rel_type"]).value)
+        row = {"confidence": int(e.get("confidence", confidence)), "description": clean_text(e.get("description", description)),
+               "is_inferred": bool(e.get("is_inferred", is_inferred)), "attributes": json_safe(e.get("attributes") or {})}
+        if key in merged:   # two assertions of one edge in one batch: combine as two calls would
+            old = merged[key]
+            row = {"confidence": max(old["confidence"], row["confidence"]),
+                   "description": old["description"] or row["description"],
+                   "is_inferred": old["is_inferred"] and row["is_inferred"],
+                   "attributes": {**old["attributes"], **row["attributes"]}}
+        merged[key] = row
+    created = 0
+    now = _now()
+    items = list(merged.items())
+    for start in range(0, len(items), chunk):
+        part = items[start:start + chunk]
+        rows = session.execute(_BULK_EDGES, {
+            "s": [k[0] for k, _ in part], "t": [k[1] for k, _ in part], "r": [k[2] for k, _ in part],
+            "c": [v["confidence"] for _, v in part], "d": [v["description"] for _, v in part],
+            "i": [v["is_inferred"] for _, v in part],
+            "a": [json.dumps(v["attributes"]) for _, v in part],
+            "source_id": source_id, "now": now}).all()
+        created += sum(bool(r.was_created) for r in rows)
+        if source_id is not None:
+            session.execute(_BULK_EDGE_SOURCES, {"ids": [r.id for r in rows], "source_id": source_id, "now": now})
+    return created
 
 
 #: One key for "writing a source's answer into the graph". Any 64-bit constant works; this one

@@ -1,6 +1,7 @@
 """Layer 4: orchestration. One lookup end to end, and the pieces it is made of.
 
     lookup()          serve from the database, or fetch -> persist -> aggregate -> serve
+    seed_attack()     load the MITRE ATT&CK reference data; resolve_attack_id() maps revoked ids
     expand()          one on-demand page of a relationship group (tier 2)
     create_batch()    many indicators as one queued job; run_batch() looks them up, resumably
     build_casefile()  everything known about an indicator, from the database only
@@ -12,6 +13,14 @@ on worker threads and see only plain data; every database write happens on the c
 """
 
 from .aggregate import Aggregate, Opinion, aggregate
+from .attack import (
+    AttackFileError,
+    AttackSeedResult,
+    attack_status,
+    load_attack_file,
+    resolve_attack_id,
+    seed_attack,
+)
 from .batch import (
     BatchCreated,
     BatchInputError,
@@ -32,6 +41,8 @@ from .registry import default_adapters, default_feed_adapters
 
 __all__ = [
     "Aggregate",
+    "AttackFileError",
+    "AttackSeedResult",
     "BatchCreated",
     "BatchInputError",
     "BatchReport",
@@ -45,6 +56,7 @@ __all__ = [
     "QuotaDecision",
     "RefreshState",
     "aggregate",
+    "attack_status",
     "batch_report",
     "build_casefile",
     "cancel_batch",
@@ -56,6 +68,7 @@ __all__ = [
     "ensure_sources",
     "expand",
     "list_batches",
+    "load_attack_file",
     "lookup",
     "parse_batch_input",
     "peek",
@@ -63,8 +76,10 @@ __all__ = [
     "refresh_state",
     "refund",
     "reserve",
+    "resolve_attack_id",
     "run_batch",
     "run_feed",
+    "seed_attack",
     "sync_cve",
     "usage",
 ]

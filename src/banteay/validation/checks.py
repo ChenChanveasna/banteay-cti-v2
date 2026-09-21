@@ -384,6 +384,38 @@ CHECKS: tuple[Check, ...] = (
             WHERE finished_at IS NOT NULL AND duration_ms IS NULL LIMIT 20
         """,
     ),
+    # --------------------------------------------------------- ATT&CK reference
+    Check(
+        name="revoked_attack_ids_are_not_nodes",
+        severity="warning",
+        description=(
+            "An ATT&CK id that the reference data lists as revoked (an alias of the object that "
+            "replaced it) also exists as its own node. It was created before the reference data was "
+            "loaded; its edges belong on the current object. Re-point them and delete the stub."
+        ),
+        sql="""
+            SELECT stub.node_id, stub.external_id, cur.external_id AS now_is
+            FROM entities stub JOIN entities cur
+              ON cur.ent_type = stub.ent_type AND cur.node_id <> stub.node_id
+             AND stub.external_id = ANY(cur.aliases) AND cur.attributes ? 'attack_version'
+            WHERE stub.ent_type LIKE 'attack\\_%' LIMIT 20
+        """,
+    ),
+    Check(
+        name="attack_ids_are_in_the_reference_data",
+        severity="warning",
+        description=(
+            "A source named an ATT&CK id that the loaded reference data does not contain (a newer "
+            "ATT&CK version, or a typo in the source). It has no name, tactic or description, so it "
+            "cannot be validated. Only checked once reference data is loaded."
+        ),
+        sql="""
+            SELECT node_id, ent_type, external_id FROM entities
+            WHERE ent_type LIKE 'attack\\_%' AND NOT attributes ? 'attack_version'
+              AND EXISTS (SELECT 1 FROM entities WHERE ent_type LIKE 'attack\\_%' AND attributes ? 'attack_version')
+            LIMIT 20
+        """,
+    ),
     Check(
         name="job_target_statuses_are_known",
         severity="error",

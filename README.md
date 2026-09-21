@@ -133,3 +133,13 @@ developer command.
   `lookup_key` a real guarantee.
 * Add an ADR to `docs/adr/` for any decision a future reader would otherwise
   have to reverse-engineer.
+
+---
+
+## Licence and attribution
+
+MIT (`LICENSE`). Third-party data and software are listed in `NOTICE.md`.
+
+This project includes MITRE ATT&CK® data (`data/attack/`, loaded with `banteay attack seed`):
+**© 2026 The MITRE Corporation. This work is reproduced and distributed with the permission of The
+MITRE Corporation.**

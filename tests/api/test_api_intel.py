@@ -1,0 +1,173 @@
+"""Lookup, graph, expand and batches over HTTP, against recorded responses.
+
+The decisions under test: an analyst's lookup of something new queries the sources and the second
+is served from the database with no request; a viewer only ever sees what is stored and never spends
+quota; a Refresh inside the cooldown is 429 with Retry-After *and* the existing case file; what a
+query found is a `status` in a 200 body, not an HTTP error; nothing an API key is ever returned; and
+batches are accepted at once (202), looked up in the background and exported safely as CSV.
+"""
+
+from __future__ import annotations
+
+import csv
+import io
+
+import pytest
+from api_helpers import Api
+from sqlalchemy import select
+
+from banteay.config import settings
+from banteay.db.models import AuditLog
+
+pytestmark = [pytest.mark.db]
+
+
+def actions(api: Api) -> list[str]:
+    return [a for (a,) in api.db.execute(select(AuditLog.action).order_by(AuditLog.id))]
+
+
+def test_an_analyst_lookup_queries_the_sources_once_then_serves_from_the_database(api: Api):
+    api.user("ana", "analyst")
+    first = api.as_("ana").get("/api/v1/lookup", params={"q": "facaai3.com"})
+    assert first.status_code == 200
+    body = first.json()
+    assert body["status"] == "fetched" and body["casefile"]["aggregate"]["verdict"] == "malicious"
+    sent = len(api.net.requests)
+    assert sent > 0 and "lookup.fetch" in actions(api)
+
+    again = api.as_("ana").get("/api/v1/lookup", params={"q": "  FACAAI3.com "})
+    assert again.json()["status"] == "served"
+    assert len(api.net.requests) == sent          # no request the second time
+    assert actions(api).count("lookup.fetch") == 1  # serving from the database spends nothing: not audited
+
+
+def test_a_viewer_sees_what_is_stored_and_never_spends_quota(api: Api):
+    api.user("ana", "analyst")
+    api.user("vic", "viewer")
+    refused = api.as_("vic").get("/api/v1/lookup", params={"q": "facaai3.com"})
+    assert refused.status_code == 403 and refused.json()["error"]["code"] == "fetch_not_allowed"
+    assert not api.net.requests
+
+    api.as_("ana").get("/api/v1/lookup", params={"q": "facaai3.com"})
+    sent = len(api.net.requests)
+    served = api.as_("vic").get("/api/v1/lookup", params={"q": "facaai3.com"})
+    assert served.status_code == 200 and served.json()["status"] == "served"
+    assert len(api.net.requests) == sent
+    assert api.as_("vic").get("/api/v1/lookup", params={"q": "facaai3.com", "refresh": "true"}).status_code == 403
+
+
+def test_a_viewer_can_search_names_and_read_private_addresses_without_a_source(api: Api):
+    api.user("vic", "viewer")
+    assert api.as_("vic").get("/api/v1/lookup", params={"q": "some actor name"}).json()["status"] == "keyword"
+    private = api.as_("vic").get("/api/v1/lookup", params={"q": "10.0.0.5"})
+    assert private.status_code == 200    # nothing would be sent (ADR 0004), so a viewer may ask
+    assert not api.net.requests
+
+
+def test_a_refresh_inside_the_cooldown_is_429_with_the_existing_answer(api: Api):
+    api.user("ana", "analyst")
+    api.as_("ana").get("/api/v1/lookup", params={"q": "facaai3.com", "refresh": "true"})
+    sent = len(api.net.requests)
+    api.clock.advance(10)
+    r = api.as_("ana").get("/api/v1/lookup", params={"q": "facaai3.com", "refresh": "true"})
+    assert r.status_code == 429
+    assert 1 <= int(r.headers["Retry-After"]) <= settings.refresh_cooldown_seconds
+    assert r.json()["status"] == "cooldown" and r.json()["casefile"]["aggregate"]["verdict"] == "malicious"
+    assert len(api.net.requests) == sent
+
+    api.clock.advance(settings.refresh_cooldown_seconds)
+    assert api.as_("ana").get("/api/v1/lookup", params={"q": "facaai3.com", "refresh": "true"}).json()["status"] == "fetched"
+    assert actions(api).count("lookup.refresh") == 2
+
+
+@pytest.mark.parametrize(("q", "code"), [("", "empty_query"), ("   ", "empty_query"), ("a\x00b", "invalid_request"),
+                                         ("x" * 5000, "invalid_request")])
+def test_an_empty_or_hostile_query_is_refused_before_anything_runs(api: Api, q, code):
+    api.user("ana", "analyst")
+    r = api.as_("ana").get("/api/v1/lookup", params={"q": q})
+    assert r.status_code == 422 and r.json()["error"]["code"] == code
+    assert not api.net.requests
+
+
+def test_what_a_query_found_is_a_status_not_an_http_error(api: Api):
+    api.user("ana", "analyst")
+    r = api.as_("ana").get("/api/v1/lookup", params={"q": "T1059.999"})
+    assert r.status_code == 200 and r.json()["status"] == "not_found"
+    g = api.as_("ana").get("/api/v1/graph", params={"q": "never-looked-up.example"})
+    assert g.status_code == 200 and g.json()["status"] == "not_found"
+
+
+def test_the_graph_is_drawn_from_the_database_and_offers_the_expand_menu(api: Api):
+    api.user("ana", "analyst")
+    api.as_("ana").get("/api/v1/lookup", params={"q": "facaai3.com"})
+    sent = len(api.net.requests)
+    g = api.as_("ana").get("/api/v1/graph", params={"q": "facaai3.com", "depth": 1}).json()
+    assert g["status"] == "ok"
+    labels = {n["label"] for n in g["graph"]["nodes"]}
+    assert {"facaai3.com", "154.23.182.117"} <= labels
+    assert any(m["group"] == "resolutions" for m in g["expansions"])
+    assert len(api.net.requests) == sent        # drawing the graph never calls a source
+    bad = api.as_("ana").get("/api/v1/graph", params={"q": "facaai3.com", "depth": 9})
+    assert bad.status_code == 422
+
+
+def test_expanding_a_group_spends_one_request_and_is_audited(api: Api):
+    api.user("ana", "analyst")
+    api.as_("ana").get("/api/v1/lookup", params={"q": "facaai3.com"})
+    sent = len(api.net.requests)
+    r = api.as_("ana").post("/api/v1/expand", json={"q": "facaai3.com", "source": "virustotal",
+                                                     "group": "communicating_files"})
+    assert r.status_code == 200
+    body = r.json()
+    assert body["status"] == "ok" and body["returned"] > 0 and body["total"] >= body["returned"]
+    assert len(api.net.requests) == sent + 1
+    assert "graph.expand" in actions(api)
+
+
+def test_the_sources_list_says_whether_a_key_is_set_but_never_shows_it(api: Api):
+    api.user("vic", "viewer")
+    r = api.as_("vic").get("/api/v1/sources")
+    by_slug = {s["slug"]: s for s in r.json()["sources"]}
+    assert by_slug["virustotal"]["key_configured"] is True and by_slug["virustotal"]["grade"] == "A"
+    assert "k-vt" not in r.text and "k-abuse" not in r.text and "k-otx" not in r.text
+
+
+def test_a_batch_is_accepted_at_once_looked_up_and_reported(api: Api):
+    api.user("ana", "analyst")
+    r = api.as_("ana").post("/api/v1/batches", json={"text": "facaai3.com\n8.8.8.8\nfacaai3.com\n# note\n",
+                                                     "label": "triage"})
+    assert r.status_code == 202
+    created = r.json()
+    assert created["total"] == 3 and created["duplicates"] == 1
+    report = api.as_("ana").get(f"/api/v1/batches/{created['id']}").json()
+    assert report["job"]["status"] in ("completed", "completed_with_errors")
+    assert [row["status"] for row in report["rows"]] == ["fetched", "fetched", "duplicate"]
+    assert any(b["id"] == created["id"] for b in api.as_("ana").get("/api/v1/batches").json()["batches"])
+    again = api.as_("ana").post(f"/api/v1/batches/{created['id']}/resume")
+    assert again.status_code == 409 and again.json()["error"]["code"] == "batch_finished"
+
+
+def test_the_batch_csv_neutralises_spreadsheet_formulas(api: Api):
+    api.user("ana", "analyst")
+    job = api.as_("ana").post("/api/v1/batches", json={"text": "=HYPERLINK(\"http://evil\")\n@SUM(1)\n8.8.8.8"}).json()
+    r = api.as_("ana").get(f"/api/v1/batches/{job['id']}", params={"format": "csv"})
+    assert r.headers["content-type"].startswith("text/csv")
+    rows = list(csv.DictReader(io.StringIO(r.text)))
+    raw = [row["raw_input"] for row in rows]
+    assert raw[0].startswith("'=") and raw[1].startswith("'@") and raw[2] == "8.8.8.8"
+
+
+def test_an_unknown_or_non_batch_job_is_404(api: Api):
+    api.user("ana", "analyst")
+    lookup_job = api.as_("ana").get("/api/v1/lookup", params={"q": "facaai3.com"}).json()["job_id"]
+    assert lookup_job is not None
+    for job_id in (lookup_job, 999_999):
+        r = api.as_("ana").get(f"/api/v1/batches/{job_id}")
+        assert r.status_code == 404 and r.json()["error"]["code"] == "not_found"
+
+
+def test_a_lookup_that_sends_nothing_is_not_audited_as_a_source_query(api: Api):
+    api.user("vic", "viewer")
+    api.as_("vic").get("/api/v1/lookup", params={"q": "10.0.0.5"})
+    assert not api.net.requests
+    assert "lookup.fetch" not in actions(api)

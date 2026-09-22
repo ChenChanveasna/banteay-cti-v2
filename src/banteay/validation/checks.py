@@ -442,6 +442,20 @@ CHECKS: tuple[Check, ...] = (
             GROUP BY j.id, j.status LIMIT 20
         """,
     ),
+    # ----------------------------------------------------------- accounts (ADR 0017)
+    Check(
+        name="accounts_have_an_active_admin",
+        severity="error",
+        description=(
+            "Accounts exist but none of them is an active admin, so nobody can create, re-enable "
+            "or reset an account through the API. repository.users refuses the change that would "
+            "cause this; if it happened anyway, make one with: banteay user create <name> --role admin"
+        ),
+        sql="""
+            SELECT count(*) AS accounts FROM users
+            HAVING count(*) > 0 AND count(*) FILTER (WHERE role = 'admin' AND is_active) = 0 LIMIT 1
+        """,
+    ),
 )
 
 

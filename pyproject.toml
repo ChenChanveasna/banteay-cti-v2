@@ -15,6 +15,11 @@ dependencies = [
     # RSS is untrusted XML: defusedxml refuses entity-expansion (billion laughs) and external
     # entities, which the stdlib parser does not.
     "defusedxml>=0.7",
+    # Step 5: the HTTP API (ADR 0017)
+    "fastapi>=0.115",
+    "uvicorn>=0.30",
+    "PyJWT>=2.8",
+    "bcrypt>=4.1",
 ]
 
 [project.optional-dependencies]
@@ -61,6 +66,10 @@ ignore = [
     "E501",    # line length is handled by the formatter
     "B905",    # zip(strict=) - not on 3.9 targets
 ]
+
+[tool.ruff.lint.flake8-bugbear]
+# FastAPI declares dependencies and parameters as default values; that is the framework's idiom.
+extend-immutable-calls = ["fastapi.Depends", "fastapi.Query", "banteay.api.deps.require"]
 
 [tool.ruff.lint.isort]
 known-first-party = ["banteay"]

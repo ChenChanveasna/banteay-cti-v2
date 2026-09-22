@@ -94,6 +94,23 @@ class Settings:
     #: web archive.
     max_raw_bytes: int = field(default_factory=lambda: _int("BANTEAY_MAX_RAW_BYTES", 262_144))
 
+    # ------------------------------------------------------------ API (Step 5, ADR 0017)
+    #: Signs access tokens. Unset: a random key per process (every restart logs everyone out),
+    #: with a warning. Set it in .env for anything that lives longer than a demo.
+    secret_key: str = field(default_factory=lambda: os.environ.get("BANTEAY_SECRET_KEY", "").strip())
+
+    #: How long an access token is valid. There is no refresh token: log in again.
+    access_token_minutes: int = field(default_factory=lambda: _int("BANTEAY_ACCESS_TOKEN_MINUTES", 480))
+
+    #: Browser origins allowed to call the API (the UI's dev server). Comma-separated.
+    cors_origins: tuple[str, ...] = field(default_factory=lambda: tuple(
+        o.strip() for o in os.environ.get(
+            "BANTEAY_CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173").split(",") if o.strip()))
+
+    #: Wrong passwords in a row before an account is locked, and for how long.
+    login_max_failures: int = field(default_factory=lambda: _int("BANTEAY_LOGIN_MAX_FAILURES", 5))
+    login_lock_seconds: int = field(default_factory=lambda: _int("BANTEAY_LOGIN_LOCK_SECONDS", 900))
+
 
 settings = Settings()
 

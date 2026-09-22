@@ -337,11 +337,6 @@ def run_batch(
             plan = lookup_result.plan
             partial = sorted(s for s, what in plan.items() if what == "quota")
             target.note = clean_text(lookup_result.message + (f" Not queried (quota): {', '.join(partial)}." if partial else ""))[:1000]
-            if target.status == "fetched" and plan and all(what == "unsupported" for what in plan.values()):
-                # e.g. 10.0.0.1: recorded, but every source declined before sending anything.
-                # "fetched" would tell the analyst it was checked when nothing was asked.
-                target.status = "unsupported"
-                target.note = clean_text(f"not sent to any source: {indicator.outbound_block_reason or 'no source covers it'}")
             case = lookup_result.casefile
             if case is not None:
                 target.node_id = case.node_id

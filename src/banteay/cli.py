@@ -510,6 +510,78 @@ def cmd_migrate(args: argparse.Namespace) -> int:
     return migrate_main([])
 
 
+def cmd_user(args: argparse.Namespace) -> int:
+    """Accounts from the terminal. This is how the FIRST admin is made: the API can only create
+    accounts for an admin who is already logged in (there is no sign-up, ADR 0017)."""
+    import getpass
+
+    from .api.security import hash_password, password_problems
+    from .repository.users import (
+        UserError,
+        create_user,
+        list_users,
+        set_password,
+        user_by_username,
+    )
+
+    if args.action == "list":
+        with session_scope() as session:
+            for u in list_users(session):
+                state = "active" if u.is_active else "disabled"
+                print(f"  {u.id:>4}  {u.username:<24} {u.role:<8} {state:<8}"
+                      f"{'  must change password' if u.must_change_password else ''}")
+        return 0
+    if not args.username:
+        print("give a username", file=sys.stderr)
+        return 2
+    if args.password_stdin:   # for scripts: the first line of standard input (never an argument: `ps` shows those)
+        password = sys.stdin.readline().rstrip("\r\n")
+    elif not sys.stdin.isatty():
+        print("no terminal to type the password in: run this in your own terminal, "
+              "or pipe it in with --password-stdin", file=sys.stderr)
+        return 2
+    else:
+        password = getpass.getpass("password: ")
+    problems = password_problems(password, username=args.username)
+    if problems:
+        print("choose another password: " + "; ".join(problems), file=sys.stderr)
+        return 2
+    if not args.password_stdin and getpass.getpass("again: ") != password:
+        print("the passwords differ", file=sys.stderr)
+        return 2
+    with session_scope() as session:
+        try:
+            if args.action == "create":
+                user = create_user(session, username=args.username, role=args.role, password_hash=hash_password(password),
+                                   must_change_password=False)   # typed by its owner, at the terminal
+            else:
+                found = user_by_username(session, args.username)
+                if found is None:
+                    print(f"no account {args.username!r}", file=sys.stderr)
+                    return 2
+                user = found
+                set_password(session, user, hash_password(password), must_change=False)
+        except UserError as exc:
+            print(str(exc), file=sys.stderr)
+            return 2
+        print(f"  {args.action}d: {user.username} ({user.role})" if args.action == "create" else
+              f"  new password set for {user.username}; their sessions have ended")
+    return 0
+
+
+def cmd_serve(args: argparse.Namespace) -> int:
+    import uvicorn
+
+    from .config import settings
+
+    if not settings.secret_key:
+        print("  ! BANTEAY_SECRET_KEY is not set: sessions end whenever the server restarts", file=sys.stderr)
+    # No --forwarded-allow-ips / proxy headers: the audit log records the address that connected.
+    uvicorn.run("banteay.api:create_app", factory=True, host=args.host, port=args.port, reload=args.reload,
+                proxy_headers=False)
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="banteay")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -571,6 +643,20 @@ def main(argv: list[str] | None = None) -> int:
     attack.add_argument("action", choices=["seed", "status"])
     attack.add_argument("--file", help="seed: an extract built by scripts/build_attack.py (default: the shipped one)")
     attack.set_defaults(func=cmd_attack)
+
+    user = sub.add_parser("user", help="create an account (the first admin), reset a password, list accounts")
+    user.add_argument("action", choices=["create", "password", "list"])
+    user.add_argument("username", nargs="?")
+    user.add_argument("--role", choices=["admin", "analyst", "viewer"], default="analyst")
+    user.add_argument("--password-stdin", action="store_true", dest="password_stdin",
+                      help="read the password from the first line of standard input (for scripts)")
+    user.set_defaults(func=cmd_user)
+
+    serve = sub.add_parser("serve", help="run the HTTP API (docs at /api/docs)")
+    serve.add_argument("--host", default="127.0.0.1", help="default 127.0.0.1 (this machine only)")
+    serve.add_argument("--port", type=int, default=8000)
+    serve.add_argument("--reload", action="store_true", help="restart on code changes (development)")
+    serve.set_defaults(func=cmd_serve)
 
     args = parser.parse_args(argv)
     return int(args.func(args))

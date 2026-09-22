@@ -166,10 +166,27 @@ Refresh is cooled down; a failed source never destroys a good answer. **Met** - 
 tests over recorded responses, including two real connections racing) and live (`facaai3.com` and
 `154.23.182.117` through the real APIs into the real database).
 
-## Step 5 — API, then UI
+## ▶ Step 5 — API, then UI — API DONE, UI NOT STARTED
 
 FastAPI over the repository. Nothing new conceptually — if the layers below
-are right this is mostly serialisation.
+are right this is mostly serialisation. ADR 0017.
+
+| Piece | State |
+|---|---|
+| Accounts + audit log (migration 006, `repository/users.py`); no sign-up, admin-created accounts, first admin via `banteay user create` | **done** |
+| Auth: bcrypt, JWT with `token_version` revocation, login lockout, forced first password change, 3 roles in code | **done** |
+| Routes: health, auth, lookup, graph, expand, sources, ATT&CK status, batches (background, CSV), admin users/audit, feeds | **done** |
+| Browse lists: reports (+ detail), CVEs/KEV, observables, entities (`repository/browse.py`) | **done** (24 paths in total) |
+| History (migration 007), dashboard, ATT&CK matrix | **done** |
+| AI analysis endpoint (offline engine first, then an LLM such as DeepSeek) | not started |
+| Export (STIX 2.1 / Markdown), scheduled searches | not started |
+| `banteay serve`, `make serve` | **done** |
+| Supabase for login | **rejected** (ADR 0017: second DB, needs internet, offline demo) |
+| UI (React + TS + Vite, v1 is the reference) | not started |
+
+Done when: every route but health/login refuses an anonymous caller; each role is refused what it
+may not do, on the server; a viewer never spends quota; the API tests run the real routes against
+the test database and recorded responses. **Met** (58 API tests).
 
 ---
 

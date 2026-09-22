@@ -130,7 +130,7 @@ def test_a_batch_looks_up_each_distinct_indicator_once_and_reports_every_line(db
     assert lookup_jobs(db, "domain:facaai3.com") == 1, "a repeated line must not be looked up twice"
     assert not any("10.0.0.1" in str(req.url) for req in net.requests), "a private address left the building"
     private_note = db.query(JobTarget).filter_by(job_id=created.job_id, position=4).one().note
-    assert private_note.startswith("not sent to any source:") and "private" in private_note.lower(), private_note
+    assert private_note.lower().startswith("not sent to any source:") and "private" in private_note.lower(), private_note
 
     report = batch_report(db, created.job_id)
     rows = {r["line"]: r for r in report.rows}

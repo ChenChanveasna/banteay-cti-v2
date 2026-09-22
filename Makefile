@@ -56,6 +56,10 @@ db-reset:  ## DESTROY the database volume and recreate it from migrations
 migrate: setup  ## apply every pending SQL migration
 	$(PY) -m banteay.db.migrate
 
+.PHONY: serve
+serve: setup  ## run the HTTP API on 127.0.0.1:8000 (docs at /api/docs)
+	$(PY) -m banteay.cli serve --reload
+
 .PHONY: check
 check: setup  ## run the data-integrity checks against the live database
 	$(PY) -m banteay.cli check

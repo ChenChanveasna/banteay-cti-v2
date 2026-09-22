@@ -306,6 +306,11 @@ def lookup(
     if agg.score is not None:   # record the verdict on the observable; never overwrite it with "unknown"
         upsert_observable(session, indicator, verdict=agg.verdict, threat_score=agg.score,
                           confidence=agg.confidence, assessed_at=now)
+    if plan and all(what == "unsupported" for what in plan.values()):
+        # e.g. 10.0.0.1: recorded, but every source declined before sending anything (ADR 0004).
+        # "fetched" would tell the analyst it was checked when nothing was asked.
+        return LookupResult("unsupported", case, job_id=job.id, plan=plan, message=(
+            f"Not sent to any source: {indicator.outbound_block_reason or 'no source covers it'}"))
     return LookupResult("fetched", case, job_id=job.id,
                         message=f"Queried {len(tasks)} source{'s' if len(tasks) != 1 else ''}.", plan=plan)
 

@@ -250,3 +250,21 @@ def test_a_finished_batch_with_nothing_pending_passes(db: Session) -> None:
 def test_detects_a_finished_batch_that_skipped_lines(db: Session, status: str) -> None:
     _batch_with_targets(db, status, "fetched", "pending")
     assert not _result(db, "finished_batches_have_no_pending_targets").passed
+
+
+# ------------------------------------------------------------------ accounts (ADR 0017)
+def _account(db: Session, name: str, role: str, active: bool = True) -> None:
+    db.execute(text("INSERT INTO users (username, role, password_hash, is_active) VALUES (:n, :r, :h, :a)"),
+               {"n": name, "r": role, "h": "$2b$04$" + "a" * 53, "a": active})
+
+
+def test_accounts_with_an_active_admin_pass(db: Session) -> None:
+    _account(db, "root", "admin")
+    _account(db, "ana", "analyst")
+    assert _result(db, "accounts_have_an_active_admin").passed
+
+
+def test_detects_accounts_with_no_active_admin(db: Session) -> None:
+    _account(db, "root", "admin", active=False)
+    _account(db, "ana", "analyst")
+    assert not _result(db, "accounts_have_an_active_admin").passed

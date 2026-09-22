@@ -277,7 +277,7 @@ def test_internal_values_are_recorded_but_never_sent_anywhere(db: Session, value
     net = FakeNetwork()
     r = run(db, value, net)
     assert net.requests == [], "not one byte may leave"
-    assert r.status == "fetched" and r.casefile.aggregate.verdict == "unknown"
+    assert r.status == "unsupported" and r.casefile.aggregate.verdict == "unknown"
     assert r.casefile.indicator["sendable"] is False and r.casefile.indicator["block_reason"]
     assert set(r.plan.values()) == {"unsupported"} and db.get(Job, r.job_id).parameters["live"] is False
 

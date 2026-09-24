@@ -223,6 +223,87 @@ def test_canonical_drift_still_catches_an_ambiguous_domain_stored_non_canonicall
     assert [d["stored"] for d in verify_canonical_drift(db)] == ["domain:PASTE.SH"]
 
 
+# ------------------------------------------------ feed links (R7, R8, R12; 2026-09-24)
+def _feed_report(db: Session, slug: str) -> tuple[int, int]:
+    from banteay.repository import upsert_report, upsert_source
+
+    src = upsert_source(db, slug=slug, name=slug, category="rss")
+    report_id, _, _ = upsert_report(db, url=f"https://{slug}.example/1", title="t", source_id=src.id)
+    return src.id, report_id
+
+
+def test_victim_links_record_no_sightings_passes_for_a_clean_victim_link(db: Session) -> None:
+    from banteay.repository import link_report_node
+
+    _, report_id = _feed_report(db, "ransomlook")
+    node_id, _ = upsert_observable(db, detect("victim-corp.com"), provenance="open-feed")
+    link_report_node(db, report_id=report_id, node_id=node_id, role="victim")
+    db.flush()
+    assert _result(db, "victim_links_record_no_sightings").passed
+
+
+def test_victim_links_record_no_sightings_fires_on_a_sighting_of_a_victim(db: Session) -> None:
+    from banteay.repository import link_report_node, record_sighting
+
+    source_id, report_id = _feed_report(db, "ransomlook")
+    node_id, _ = upsert_observable(db, detect("victim-corp.com"), provenance="open-feed")
+    link_report_node(db, report_id=report_id, node_id=node_id, role="victim")
+    record_sighting(db, node_id=node_id, source_id=source_id)
+    db.flush()
+    assert not _result(db, "victim_links_record_no_sightings").passed
+    # ...unless the same source also names it as an indicator somewhere
+    other, _, _ = upsert_report_for(db, source_id, "https://ransomlook.example/2")
+    link_report_node(db, report_id=other, node_id=node_id, role="mention")
+    db.flush()
+    assert _result(db, "victim_links_record_no_sightings").passed
+
+
+def upsert_report_for(db: Session, source_id: int, url: str):
+    from banteay.repository import upsert_report
+
+    return upsert_report(db, url=url, title="t2", source_id=source_id)
+
+
+def test_feed_nodes_are_still_linked_passes_while_a_report_names_them(db: Session) -> None:
+    from banteay.repository import link_report_node
+
+    _, report_id = _feed_report(db, "cisco-talos")
+    node_id, _ = upsert_observable(db, detect("bad-host.net"), provenance="open-feed")
+    link_report_node(db, report_id=report_id, node_id=node_id)
+    db.flush()
+    assert _result(db, "feed_nodes_are_still_linked").passed
+
+
+def test_feed_nodes_are_still_linked_fires_on_an_unlinked_feed_node_and_prune_removes_it(db: Session) -> None:
+    from banteay.repository import prune_unlinked_feed_nodes, record_sighting
+
+    source_id, _ = _feed_report(db, "cisco-talos")
+    orphan, _ = upsert_observable(db, detect("w32.228c316455-95.sbx.tg"), provenance="open-feed")
+    record_sighting(db, node_id=orphan, source_id=source_id)
+    db.flush()
+    assert not _result(db, "feed_nodes_are_still_linked").passed
+    assert prune_unlinked_feed_nodes(db, dry_run=True) == ["domain:w32.228c316455-95.sbx.tg"]
+    assert db.execute(text("SELECT count(*) FROM nodes WHERE id = :n"), {"n": orphan}).scalar() == 1, "dry run"
+    assert prune_unlinked_feed_nodes(db) == ["domain:w32.228c316455-95.sbx.tg"]
+    assert db.execute(text("SELECT count(*) FROM node_sightings WHERE node_id = :n"), {"n": orphan}).scalar() == 0
+    assert _result(db, "feed_nodes_are_still_linked").passed
+
+
+def test_prune_keeps_anything_else_refers_to(db: Session, source: Source) -> None:
+    """Not open-feed, a source answered for it, or it is in a lookup job: kept."""
+    from banteay.repository import add_job_target, prune_unlinked_feed_nodes, start_job
+
+    user_node, _ = upsert_observable(db, detect("user-typed.net"))                       # user-submitted
+    answered, _ = upsert_observable(db, detect("answered.net"), provenance="open-feed")
+    record_observation(db, node_id=answered, source=source, status="ok", verdict="benign", score=0)
+    looked_up, _ = upsert_observable(db, detect("looked-up.net"), provenance="open-feed")
+    job = start_job(db, kind="lookup")
+    add_job_target(db, job, raw_input="looked-up.net", node_id=looked_up)
+    db.flush()
+    assert prune_unlinked_feed_nodes(db) == []
+    assert {user_node, answered, looked_up} <= set(db.execute(text("SELECT id FROM nodes")).scalars())
+
+
 # ------------------------------------------------------------- meta checks
 def test_every_check_explains_itself() -> None:
     """A check whose description does not say what a violation *means* is

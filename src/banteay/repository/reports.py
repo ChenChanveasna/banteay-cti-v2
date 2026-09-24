@@ -129,3 +129,33 @@ def record_fetch(
              "(SELECT id FROM fetch_archive WHERE source_id = :s AND url = :u ORDER BY fetched_at DESC, id DESC LIMIT :k)"),
         {"s": source_id, "u": url, "k": keep})
     return True
+
+
+#: Feed-created indicators that nothing refers to any more. They appear when re-extraction drops a
+#: link the old code made (`w32.228c316455-95.sbx.tg`), and would otherwise sit in the indicator list
+#: looking like intelligence. Only `open-feed` observables qualify - never an entity (a CVE), and never
+#: a node anything else touched: a source answered for it, a lookup job named it, it has an edge,
+#: facts or saved expansions. Its feed sightings go with it (ON DELETE CASCADE).
+#: Shared with the `feed_nodes_are_still_linked` integrity check, so the two cannot drift apart.
+UNLINKED_FEED_NODES_SQL = """
+    SELECT n.id AS node_id, n.lookup_key
+    FROM nodes n JOIN observables o ON o.node_id = n.id
+    WHERE o.provenance = 'open-feed'
+      AND NOT EXISTS (SELECT 1 FROM report_nodes x WHERE x.node_id = n.id)
+      AND NOT EXISTS (SELECT 1 FROM source_observations x WHERE x.node_id = n.id)
+      AND NOT EXISTS (SELECT 1 FROM relationships x WHERE x.source_node_id = n.id OR x.target_node_id = n.id)
+      AND NOT EXISTS (SELECT 1 FROM job_targets x WHERE x.node_id = n.id)
+      AND NOT EXISTS (SELECT 1 FROM relation_expansions x WHERE x.node_id = n.id)
+      AND NOT EXISTS (SELECT 1 FROM ip_facts x WHERE x.node_id = n.id)
+      AND NOT EXISTS (SELECT 1 FROM domain_facts x WHERE x.node_id = n.id)
+      AND NOT EXISTS (SELECT 1 FROM file_facts x WHERE x.node_id = n.id)
+"""
+
+
+def prune_unlinked_feed_nodes(session: Session, *, dry_run: bool = False) -> list[str]:
+    """Delete the nodes `UNLINKED_FEED_NODES_SQL` finds; returns their lookup keys (sorted). With
+    `dry_run`, deletes nothing and returns what would go."""
+    rows = session.execute(text(UNLINKED_FEED_NODES_SQL + " ORDER BY n.lookup_key")).all()
+    if rows and not dry_run:
+        session.execute(text("DELETE FROM nodes WHERE id = ANY(:ids)"), {"ids": [r.node_id for r in rows]})
+    return [r.lookup_key for r in rows]

@@ -21,7 +21,13 @@ from .graph import (
 )
 from .jobs import add_job_target, add_job_targets, finish_job, log_event, start_job
 from .observations import current_observation, observation_history, record_observation
-from .reports import link_report_node, record_fetch, record_sighting, upsert_report
+from .reports import (
+    link_report_node,
+    prune_unlinked_feed_nodes,
+    record_fetch,
+    record_sighting,
+    upsert_report,
+)
 from .sources import get_source, source_by_slug, source_map, upsert_source
 
 __all__ = [
@@ -34,6 +40,7 @@ __all__ = [
     "log_event",
     "merge_facts",
     "observation_history",
+    "prune_unlinked_feed_nodes",
     "record_fetch",
     "record_observation",
     "record_sighting",

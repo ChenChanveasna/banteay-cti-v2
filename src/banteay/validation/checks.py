@@ -32,6 +32,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from ..indicators import EntityType, RelType
+from ..repository.reports import UNLINKED_FEED_NODES_SQL
 
 
 @dataclass(frozen=True, slots=True)
@@ -308,6 +309,39 @@ CHECKS: tuple[Check, ...] = (
             SELECT node_id FROM file_facts WHERE field_sources = '{}'::jsonb
             LIMIT 20
         """,
+    ),
+    # ------------------------------------------------------- feed links (R7, R8, R12)
+    Check(
+        name="victim_links_record_no_sightings",
+        severity="error",
+        description=(
+            "A ransomware leak-site tracker named this node as a VICTIM, yet the same source also "
+            "has a sighting of it - which the case file presents as 'this source saw this indicator'. "
+            "A victim is not an indicator. Allowed only when the same source also mentions the node "
+            "as an indicator in some report. Delete the sighting (migration 008 did this once)."
+        ),
+        sql="""
+            SELECT rn.node_id, s.slug AS source
+            FROM report_nodes rn
+            JOIN intel_reports r ON r.id = rn.report_id
+            JOIN sources s ON s.id = r.source_id
+            JOIN node_sightings ns ON ns.node_id = rn.node_id AND ns.source_id = r.source_id
+            WHERE rn.role = 'victim'
+              AND NOT EXISTS (SELECT 1 FROM report_nodes m JOIN intel_reports r2 ON r2.id = m.report_id
+                              WHERE m.node_id = rn.node_id AND r2.source_id = r.source_id AND m.role = 'mention')
+            LIMIT 20
+        """,
+    ),
+    Check(
+        name="feed_nodes_are_still_linked",
+        severity="warning",
+        description=(
+            "An indicator a feed created is no longer named by any report and nothing else refers "
+            "to it (no source answer, lookup, edge or facts): re-extraction dropped the link that "
+            "created it, usually because it was noise (an antivirus detection name, a publisher's own "
+            "site). It still shows in the indicator list. Remove them with `banteay feed prune`."
+        ),
+        sql=UNLINKED_FEED_NODES_SQL + " LIMIT 20",
     ),
     # ------------------------------------------------------- privacy / scope
     Check(

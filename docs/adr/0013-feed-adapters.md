@@ -67,7 +67,9 @@ They differ in shape, so they get their own protocol instead of bending `SourceA
   (`W32.<hex>-95.SBX.TG`: .tg is a real TLD) are never domains. Leak-site trackers set `names_victims`:
   what they name is linked with `report_nodes.role = 'victim'` (migration 008), records no sighting and
   is not counted as an indicator. A changed report, or any report with `--reextract`, has its links
-  replaced, so an extraction fix also removes what the old code linked.
+  replaced, so an extraction fix also removes what the old code linked. Indicators left with no link
+  and nothing else referring to them are removed by `banteay feed prune`; two integrity checks guard
+  this (`feed_nodes_are_still_linked`, warning; `victim_links_record_no_sightings`, error).
 
 ## Known gaps
 

@@ -9,6 +9,7 @@
     banteay feed run <slug>    collect a feed (cisa-kev, nvd, or an RSS feed: see `banteay feed list` / GET /feeds) into the graph
     banteay feed schedule      when each feed last ran and is next due
     banteay feed run-due       one scheduler pass: collect every feed whose interval has passed (for cron)
+    banteay feed prune         delete feed-created indicators that nothing links to any more (--dry-run lists them)
     banteay batch run <file|-> look up one indicator per line as one job (resumable)
     banteay batch resume <id>  continue a paused or interrupted batch
     banteay batch show <id>    every line of a batch with its verdict (--json, --csv)
@@ -366,6 +367,17 @@ def cmd_feed(args: argparse.Namespace) -> int:
                    else f.next_due_at.strftime("%H:%M") if f.next_due_at else "")
             print(f"  {f.slug:<24} {every:>6}  {last:<17} {outcome:<22} {nxt}")
         return 0
+    if args.action == "prune":
+        from .repository import prune_unlinked_feed_nodes
+
+        with session_scope() as session:
+            gone = prune_unlinked_feed_nodes(session, dry_run=args.dry_run)
+        for key in gone[:50]:
+            print(f"  {key}")
+        if len(gone) > 50:
+            print(f"  … and {len(gone) - 50} more")
+        print(f"  {len(gone)} unlinked feed indicator(s) {'would be removed' if args.dry_run else 'removed'}")
+        return 0
     if args.action == "run-due":
         with session_scope() as session:
             ran = run_due_feeds(session, adapters)
@@ -640,8 +652,10 @@ def main(argv: list[str] | None = None) -> int:
     quota.set_defaults(func=cmd_quota)
 
     feed = sub.add_parser("feed", help="list or run the bulk feeds (KEV, NVD, RSS)")
-    feed.add_argument("action", choices=["list", "run", "schedule", "run-due"],
-                      help="schedule: when each feed last ran and is next due; run-due: one scheduler pass (cron)")
+    feed.add_argument("action", choices=["list", "run", "schedule", "run-due", "prune"],
+                      help="schedule: when each feed last ran and is next due; run-due: one scheduler pass (cron); "
+                           "prune: delete feed indicators nothing refers to any more")
+    feed.add_argument("--dry-run", action="store_true", help="with prune: list what would be removed, remove nothing")
     feed.add_argument("slug", nargs="?", help="which feed to run")
     feed.add_argument("--limit", type=int, help="collect at most this many items")
     feed.add_argument("--reextract", action="store_true",

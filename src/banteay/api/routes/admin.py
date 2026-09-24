@@ -14,7 +14,7 @@ from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, Field
 
 from ...db.jsonsafe import json_safe
-from ...pipeline import run_feed
+from ...pipeline import ensure_source, feed_schedule, run_feed
 from ...repository.users import (
     UserError,
     audit_entries,
@@ -155,11 +155,39 @@ class FeedRunIn(BaseModel):
     limit: int | None = Field(None, ge=1, le=5000)
 
 
-@router.get("/feeds", summary="The bulk feeds that can be run")
+class FeedPatchIn(BaseModel):
+    enabled: bool
+
+
+@router.get("/feeds", summary="The bulk feeds, and when each last ran and is next collected")
 def feeds_route(user: CurrentUser = Depends(require("intel:read")),
                 ctx: ApiContext = Depends(get_ctx)) -> dict[str, Any]:
-    return {"feeds": [{"slug": slug, "name": a.spec.name, "category": a.spec.category,
-                       "description": a.spec.description} for slug, a in sorted(ctx.feed_adapters().items())]}
+    """`every_seconds` 0 means the feed is collected only when an admin runs it (NVD)."""
+    adapters = ctx.feed_adapters()
+    with ctx.session_scope() as session:
+        schedule = {f.slug: f for f in feed_schedule(session, adapters, now=ctx.clock())}
+    return json_safe({"feeds": [
+        {"slug": slug, "name": a.spec.name, "category": a.spec.category, "description": a.spec.description,
+         "enabled": schedule[slug].enabled, "every_seconds": schedule[slug].every_seconds,
+         "last_run": {"started_at": schedule[slug].last_started_at, "status": schedule[slug].last_status,
+                      "trigger": schedule[slug].last_trigger} if schedule[slug].last_started_at else None,
+         "next_due_at": schedule[slug].next_due_at, "due": schedule[slug].due}
+        for slug, a in sorted(adapters.items())]})
+
+
+@router.patch("/feeds/{slug}", summary="Switch a feed's scheduled collection on or off (admin)")
+def patch_feed_route(slug: str, body: FeedPatchIn, request: Request,
+                     user: CurrentUser = Depends(require("feed:run")),
+                     ctx: ApiContext = Depends(get_ctx)) -> dict[str, Any]:
+    adapter = ctx.feed_adapters().get(slug)
+    if adapter is None:
+        raise ApiError(404, "not_found", f"There is no feed {slug[:64]!r}.")
+    with ctx.session_scope() as session:
+        source = ensure_source(session, adapter.spec)
+        before, source.is_enabled = source.is_enabled, body.enabled
+        audit(ctx, request, user, "feed.update", session=session, target=slug, outcome="ok",
+              detail={"enabled": {"from": before, "to": body.enabled}})
+    return {"slug": slug, "enabled": body.enabled}
 
 
 @router.post("/feeds/{slug}/run", summary="Collect a feed now (admin; spends that feed's requests)")

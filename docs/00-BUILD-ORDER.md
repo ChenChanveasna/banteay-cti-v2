@@ -155,7 +155,7 @@ One lookup, end to end. See ADR 0012 for the decisions and the limits.
 | Batch jobs on the same job model (`create_batch`/`run_batch`, resumable, quota pause, `banteay batch …`) | **done** (ADR 0014) |
 | Graph write lock (deadlock between lookups of related indicators) | **done** (ADR 0014) |
 | Feed runs (`banteay feed run`) | **done** (ADR 0013) |
-| Scheduled jobs on the same job model | not started |
+| Scheduled feed collection (`pipeline/schedule.py`, thread in `banteay serve`, `feed schedule` / `feed run-due`, `PATCH /feeds/{slug}`) | **done** (ADR 0018); scheduled *searches* not started |
 | Feed adapters (CISA KEV, NVD, RSS) writing `intel_reports` | **done** (ADR 0013) |
 | ATT&CK reference seed (`banteay attack seed`), revoked-id resolution, name search in `lookup` | **done** (ADR 0015) |
 | Graph read layer (`graph_for`, bounded neighbourhood) + saved expansion state (migration 005) | **done** (ADR 0016) |

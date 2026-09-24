@@ -201,6 +201,7 @@ def run_feed(
     key_for: KeyFor = secret,
     now: dt.datetime | None = None,
     max_requests: int = 50,
+    trigger: str = "manual",
 ) -> FeedRunResult:
     """Collect from `adapter` and persist. The caller owns the transaction (commit after).
 
@@ -210,7 +211,7 @@ def run_feed(
     now = now or dt.datetime.now(UTC)
     spec = adapter.spec
     source = ensure_source(session, spec)
-    job = start_job(session, kind="feed", trigger="manual", source_id=source.id,
+    job = start_job(session, kind="feed", trigger=trigger, source_id=source.id,
                     parameters={"limit": limit, "source": spec.slug}, started_at=now)
     stats = FeedStats()
     key = key_for(spec.api_key_env) if spec.api_key_env else None

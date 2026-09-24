@@ -51,7 +51,9 @@ SPEC = SourceSpec(
     rate_limit_per_min=10,   # [documented] 5 requests / 30 s keyless; a key raises it 10x
     rate_limit_per_day=None,
     cache_ttl_seconds=7 * 86_400,
-    config={"url": BASE_URL},
+    # every_seconds 0: not scheduled. Its default window is every CVE modified in 24 h (thousands); a CVE is
+    # fetched on demand when someone looks it up (sync_cve), which is what the product needs.
+    config={"url": BASE_URL, "every_seconds": 0},
 )
 
 _CWE = re.compile(r"^CWE-\d{1,5}$")

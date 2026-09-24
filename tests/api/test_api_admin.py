@@ -117,3 +117,23 @@ def test_an_admin_runs_a_feed_and_the_run_is_audited(api: Api):
     assert r.json()["stats"]["vulnerabilities"] > 0
     assert api.as_("root").post("/api/v1/feeds/no-such-feed/run").status_code == 404
     assert api.db.scalar(select(AuditLog.outcome).where(AuditLog.action == "feed.run")) == "ok"
+
+
+def test_the_feed_list_shows_the_schedule_and_an_admin_can_switch_a_feed_off(api: Api):
+    api.user("root", "admin")
+    api.user("ana", "analyst")
+    api.as_("root").post("/api/v1/feeds/cisa-kev/run")
+    feeds = {f["slug"]: f for f in api.as_("ana").get("/api/v1/feeds").json()["feeds"]}
+    kev = feeds["cisa-kev"]
+    assert kev["every_seconds"] == 6 * 3600 and kev["enabled"] and not kev["due"]
+    assert kev["last_run"]["trigger"] == "manual" and kev["next_due_at"] is not None
+    assert feeds["nvd"]["every_seconds"] == 0 and not feeds["nvd"]["due"]
+    assert feeds["cisco-talos"]["last_run"] is None and feeds["cisco-talos"]["due"]
+
+    assert api.as_("ana").patch("/api/v1/feeds/cisco-talos", json={"enabled": False}).status_code == 403
+    r = api.as_("root").patch("/api/v1/feeds/cisco-talos", json={"enabled": False})
+    assert r.status_code == 200 and r.json() == {"slug": "cisco-talos", "enabled": False}
+    talos = next(f for f in api.as_("ana").get("/api/v1/feeds").json()["feeds"] if f["slug"] == "cisco-talos")
+    assert talos["enabled"] is False and talos["due"] is False
+    assert api.as_("root").patch("/api/v1/feeds/no-such-feed", json={"enabled": False}).status_code == 404
+    assert api.db.scalar(select(AuditLog.detail).where(AuditLog.action == "feed.update")) == {"enabled": {"from": True, "to": False}}

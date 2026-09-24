@@ -7,6 +7,8 @@
     banteay quota              how much of each source's request budget is spent
     banteay feed list          the feeds that can be run
     banteay feed run <slug>    collect a feed (cisa-kev, nvd, or an RSS feed: see `banteay feed list` / GET /feeds) into the graph
+    banteay feed schedule      when each feed last ran and is next due
+    banteay feed run-due       one scheduler pass: collect every feed whose interval has passed (for cron)
     banteay batch run <file|-> look up one indicator per line as one job (resumable)
     banteay batch resume <id>  continue a paused or interrupted batch
     banteay batch show <id>    every line of a batch with its verdict (--json, --csv)
@@ -345,13 +347,35 @@ def cmd_quota(args: argparse.Namespace) -> int:
 
 
 def cmd_feed(args: argparse.Namespace) -> int:
-    from .pipeline import default_feed_adapters, run_feed
+    from .pipeline import default_feed_adapters, feed_schedule, run_due_feeds, run_feed
 
     adapters = default_feed_adapters()
     if args.action == "list":
         for slug, adapter in sorted(adapters.items()):
             print(f"  {slug:<24} {adapter.spec.name:<24} {adapter.spec.category:<5} {adapter.spec.description[:70]}")
         return 0
+    if args.action == "schedule":
+        with session_scope() as session:
+            rows = feed_schedule(session, adapters)
+        print(f"  {'feed':<24} {'every':>6}  {'last run (UTC)':<17} {'result':<22} next")
+        for f in rows:
+            every = f"{f.every_seconds // 3600}h" if f.every_seconds else "manual"
+            last = f.last_started_at.strftime("%Y-%m-%d %H:%M") if f.last_started_at else "never"
+            outcome = f"{f.last_status} ({f.last_trigger})" if f.last_status else ""
+            nxt = ("disabled" if not f.enabled else "-" if not f.every_seconds else "due now" if f.due
+                   else f.next_due_at.strftime("%H:%M") if f.next_due_at else "")
+            print(f"  {f.slug:<24} {every:>6}  {last:<17} {outcome:<22} {nxt}")
+        return 0
+    if args.action == "run-due":
+        with session_scope() as session:
+            ran = run_due_feeds(session, adapters)
+        if ran is None:
+            print("  another scheduler is running; nothing done")
+            return 0
+        for r in ran:
+            print(f"  {r.source:<24} {r.status:<22} {r.stats.items} items, {r.stats.reports_created} new reports")
+        print(f"  {len(ran)} feed(s) were due")
+        return 0 if all(r.status in ("completed", "unsupported") for r in ran) else 1
     chosen = adapters.get(args.slug or "")
     if chosen is None:
         print(f"unknown feed {args.slug!r}; known: {', '.join(sorted(adapters))}", file=sys.stderr)
@@ -576,9 +600,22 @@ def cmd_serve(args: argparse.Namespace) -> int:
 
     if not settings.secret_key:
         print("  ! BANTEAY_SECRET_KEY is not set: sessions end whenever the server restarts", file=sys.stderr)
-    # No --forwarded-allow-ips / proxy headers: the audit log records the address that connected.
-    uvicorn.run("banteay.api:create_app", factory=True, host=args.host, port=args.port, reload=args.reload,
-                proxy_headers=False)
+    scheduler = None
+    if not args.no_scheduler:
+        # In this process, not in the app: uvicorn --reload re-imports the app on every save, and a
+        # thread there would start again each time. Several servers are safe: one tick holds a lock.
+        from .pipeline import FeedScheduler, default_feed_adapters
+
+        scheduler = FeedScheduler(default_feed_adapters)
+        scheduler.start()
+        print("  feed scheduler on (banteay feed schedule shows it; --no-scheduler turns it off)", file=sys.stderr)
+    try:
+        # No --forwarded-allow-ips / proxy headers: the audit log records the address that connected.
+        uvicorn.run("banteay.api:create_app", factory=True, host=args.host, port=args.port, reload=args.reload,
+                    proxy_headers=False)
+    finally:
+        if scheduler is not None:
+            scheduler.stop(timeout=5)
     return 0
 
 
@@ -603,7 +640,8 @@ def main(argv: list[str] | None = None) -> int:
     quota.set_defaults(func=cmd_quota)
 
     feed = sub.add_parser("feed", help="list or run the bulk feeds (KEV, NVD, RSS)")
-    feed.add_argument("action", choices=["list", "run"])
+    feed.add_argument("action", choices=["list", "run", "schedule", "run-due"],
+                      help="schedule: when each feed last ran and is next due; run-due: one scheduler pass (cron)")
     feed.add_argument("slug", nargs="?", help="which feed to run")
     feed.add_argument("--limit", type=int, help="collect at most this many items")
     feed.set_defaults(func=cmd_feed)
@@ -656,6 +694,7 @@ def main(argv: list[str] | None = None) -> int:
     serve.add_argument("--host", default="127.0.0.1", help="default 127.0.0.1 (this machine only)")
     serve.add_argument("--port", type=int, default=8000)
     serve.add_argument("--reload", action="store_true", help="restart on code changes (development)")
+    serve.add_argument("--no-scheduler", action="store_true", help="do not collect feeds on their schedule")
     serve.set_defaults(func=cmd_serve)
 
     args = parser.parse_args(argv)

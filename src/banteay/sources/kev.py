@@ -47,7 +47,7 @@ SPEC = SourceSpec(
     rate_limit_per_min=6,     # [assumed] a courtesy limit; the catalogue changes a few times a week
     rate_limit_per_day=24,
     cache_ttl_seconds=86_400,
-    config={"url": URL},
+    config={"url": URL, "every_seconds": 6 * 3600},   # scheduler interval (pipeline/schedule.py)
 )
 
 MAX_ITEMS = 5000

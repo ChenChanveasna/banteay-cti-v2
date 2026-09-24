@@ -60,7 +60,8 @@ PLACEHOLDERS = frozenset({"", "n/a", "na", "none", "null", "-", "[ai generated] 
 
 
 def feed_spec(slug: str, name: str, url: str, *, homepage: str, description: str, grade: str,
-              weight: float = 0.8, store_text: bool = True, unique_by_guid: bool = False) -> SourceSpec:
+              weight: float = 0.8, store_text: bool = True, unique_by_guid: bool = False,
+              every_seconds: int = 3600) -> SourceSpec:
     """A feed as a `SourceSpec`. `config` carries everything the adapter needs, so adding a feed is
     one call to this function and one line in `RSS_FEEDS`."""
     return SourceSpec(
@@ -68,7 +69,9 @@ def feed_spec(slug: str, name: str, url: str, *, homepage: str, description: str
         requires_api_key=False, api_key_env=None, reliability_grade=grade, weight=weight,
         rate_limit_per_min=6, rate_limit_per_day=48,   # [assumed] a courtesy limit for a polled feed
         cache_ttl_seconds=3600,
-        config={"url": url, "store_text": store_text, "unique_by_guid": unique_by_guid},
+        # every_seconds: how often the scheduler collects it (pipeline/schedule.py). Hourly: a feed is
+        # one request, and news/advisory feeds post a few items an hour at most.
+        config={"url": url, "store_text": store_text, "unique_by_guid": unique_by_guid, "every_seconds": every_seconds},
     )
 
 

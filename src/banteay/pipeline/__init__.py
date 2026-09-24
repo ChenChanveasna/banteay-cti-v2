@@ -7,6 +7,7 @@
     build_casefile()  everything known about an indicator, from the database only
     aggregate()       several sources' opinions -> one verdict, with its reasons
     reserve()         spend from a source's request budget before making the request
+    run_due_feeds()   one scheduler tick: collect every feed whose interval has passed (FeedScheduler loops it)
 
 Layer 4 may import layers 0-3. The threading rule (ADR 0002) is what shapes it: adapters run
 on worker threads and see only plain data; every database write happens on the calling thread.
@@ -38,6 +39,7 @@ from .feeds import FeedRunResult, FeedStats, cve_severity, ensure_source, run_fe
 from .lookup import ExpandResult, LookupResult, ensure_sources, expand, lookup, planned_requests
 from .quota import QuotaDecision, peek, refund, reserve, usage
 from .registry import default_adapters, default_feed_adapters
+from .schedule import FeedSchedule, FeedScheduler, feed_schedule, run_due_feeds
 
 __all__ = [
     "Aggregate",
@@ -50,6 +52,8 @@ __all__ = [
     "CaseFile",
     "ExpandResult",
     "FeedRunResult",
+    "FeedSchedule",
+    "FeedScheduler",
     "FeedStats",
     "LookupResult",
     "Opinion",
@@ -67,6 +71,7 @@ __all__ = [
     "ensure_source",
     "ensure_sources",
     "expand",
+    "feed_schedule",
     "list_batches",
     "load_attack_file",
     "lookup",
@@ -78,6 +83,7 @@ __all__ = [
     "reserve",
     "resolve_attack_id",
     "run_batch",
+    "run_due_feeds",
     "run_feed",
     "seed_attack",
     "sync_cve",

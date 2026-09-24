@@ -5,6 +5,7 @@
     banteay lookup <value>     serve an indicator from the database, or query the sources
     banteay lookup <value> --refresh   query the sources again (cooled down server-side)
     banteay quota              how much of each source's request budget is spent
+    banteay source list|enable|disable <slug>   switch a source on or off for every request
     banteay analyse <value>    a written threat assessment of what is stored (rule-based, no source queried)
     banteay feed list          the feeds that can be run
     banteay feed run <slug>    collect a feed (cisa-kev, nvd, or an RSS feed: see `banteay feed list` / GET /feeds) into the graph
@@ -365,10 +366,15 @@ def cmd_analyse(args: argparse.Namespace) -> int:
 def cmd_lookup(args: argparse.Namespace) -> int:
     import json
 
-    from .pipeline import lookup
+    from .pipeline import SourceSelectionError, lookup
 
+    only = frozenset(x.strip() for x in args.sources.split(",") if x.strip()) if args.sources else None
     with session_scope() as session:
-        result = lookup(session, args.value, refresh=args.refresh)
+        try:
+            result = lookup(session, args.value, refresh=args.refresh, only=only)
+        except SourceSelectionError as exc:
+            print(f"  {exc}", file=sys.stderr)
+            return 2
         payload = result.casefile.as_dict() if result.casefile else None
         if args.json:
             print(json.dumps({"status": result.status, "message": result.message,
@@ -386,6 +392,25 @@ def cmd_quota(args: argparse.Namespace) -> int:
             windows = usage(session, source)
             text = ", ".join(f"{k} {v['used']}/{v['limit']}" for k, v in windows.items()) or "no limit configured"
             print(f"  {source.name:<16} {text}")
+    return 0
+
+
+def cmd_source(args: argparse.Namespace) -> int:
+    from .pipeline import ensure_sources
+
+    with session_scope() as session:
+        rows = ensure_sources(session)
+        if args.action == "list":
+            for slug, each in sorted(rows.items(), key=lambda kv: (kv[1].category, kv[0])):
+                state = "on " if each.is_enabled else "OFF"
+                print(f"  {state}  {slug:<24} {each.category:<10} grade {each.reliability_grade}  {each.name}")
+            return 0
+        row = rows.get(args.slug or "")
+        if row is None:
+            print(f"unknown source {args.slug!r}; known: {', '.join(sorted(rows))}", file=sys.stderr)
+            return 2
+        row.is_enabled = args.action == "enable"
+        print(f"  {row.name} is now {'on' if row.is_enabled else 'OFF: no request of any kind will ask it'}")
     return 0
 
 
@@ -688,7 +713,13 @@ def main(argv: list[str] | None = None) -> int:
     look.add_argument("value", help="an IP, domain, URL, file hash, ...")
     look.add_argument("--refresh", action="store_true", help="query the sources again (subject to the cooldown)")
     look.add_argument("--json", action="store_true", help="print the whole case file as JSON")
+    look.add_argument("--sources", help="ask only these sources, comma-separated (e.g. virustotal,otx)")
     look.set_defaults(func=cmd_lookup)
+
+    src = sub.add_parser("source", help="list the sources, or switch one on or off for every request")
+    src.add_argument("action", choices=["list", "enable", "disable"])
+    src.add_argument("slug", nargs="?", help="which source (see: banteay source list)")
+    src.set_defaults(func=cmd_source)
 
     analyse = sub.add_parser("analyse", help="a written threat assessment of what is stored (no source is queried)")
     analyse.add_argument("value", help="an indicator, CVE or ATT&CK id that has been looked up")

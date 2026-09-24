@@ -19,7 +19,15 @@ from pydantic import BaseModel, Field
 from ...db.jsonsafe import json_safe
 from ...indicators import detect
 from ...indicators.types import EntityType, IocType
-from ...pipeline import attack_status, ensure_sources, expand, lookup, planned_requests, usage
+from ...pipeline import (
+    SourceSelectionError,
+    attack_status,
+    ensure_sources,
+    expand,
+    lookup,
+    planned_requests,
+    usage,
+)
 from ...pipeline.analysis import assessment_for
 from ...pipeline.graph import graph_for
 from ...repository.neighbourhood import GraphQueryError
@@ -54,9 +62,12 @@ def clean_query(q: str) -> str:
 
 @router.get("/lookup", summary="Everything known about an indicator or name; queries the sources if new")
 def lookup_route(request: Request, q: str = Query(..., max_length=MAX_QUERY + 64), refresh: bool = False,
+                 sources: list[str] | None = Query(None, max_length=64,
+                                                  description="Ask only these sources (slugs), if a request is made"),
                  user: CurrentUser = Depends(require("intel:read")),
                  ctx: ApiContext = Depends(get_ctx)) -> Any:
     q = clean_query(q)
+    only = frozenset(sources) if sources else None
     may_fetch = user.can("lookup:fetch")
     if refresh and not may_fetch:
         raise ApiError(403, "forbidden", f"The {user.role} role cannot refresh from the sources (needs lookup:fetch).")
@@ -64,14 +75,20 @@ def lookup_route(request: Request, q: str = Query(..., max_length=MAX_QUERY + 64
     with ctx.session_scope() as session:
         if not may_fetch:
             # A viewer sees what is stored; it never spends quota. Ask what a lookup WOULD send first.
-            would_send = planned_requests(session, detect(q), adapters=adapters, key_for=ctx.key_for,
-                                          now=ctx.clock())
+            try:
+                would_send = planned_requests(session, detect(q), adapters=adapters, key_for=ctx.key_for,
+                                              now=ctx.clock(), only=only)
+            except SourceSelectionError as exc:
+                raise ApiError(422, "bad_sources", str(exc)) from None
             if would_send:
                 raise ApiError(403, "fetch_not_allowed",
                                "This is not in the database yet, and the viewer role cannot query the sources. "
                                "Ask an analyst to look it up.", sources=would_send)
-        result = lookup(session, q, refresh=refresh, adapters=adapters, key_for=ctx.key_for, now=ctx.clock(),
-                        nvd_adapter=ctx.nvd_adapter)
+        try:
+            result = lookup(session, q, refresh=refresh, adapters=adapters, key_for=ctx.key_for, now=ctx.clock(),
+                            nvd_adapter=ctx.nvd_adapter, only=only)
+        except SourceSelectionError as exc:
+            raise ApiError(422, "bad_sources", str(exc)) from None
         # Audit what spent quota: at least one source was really sent a request. A private address
         # is "fetched" with nothing sent (ADR 0004) - that is not a source query.
         if "requested" in result.plan.values():
@@ -169,6 +186,26 @@ def sources_route(user: CurrentUser = Depends(require("intel:read")),
                 "key_configured": bool(s.api_key_env and ctx.key_for(s.api_key_env)),
                 "quota": usage(session, s, now=ctx.clock())})
         return {"sources": out}
+
+
+class SourcePatchIn(BaseModel):
+    enabled: bool
+
+
+@router.patch("/sources/{slug}", summary="Switch a source on or off for every request (admin)")
+def patch_source_route(slug: str, body: SourcePatchIn, request: Request,
+                       user: CurrentUser = Depends(require("source:admin")),
+                       ctx: ApiContext = Depends(get_ctx)) -> dict[str, Any]:
+    """Off: no lookup, Refresh, expansion, batch or scheduled run asks it; its stored answers stay
+    and the case file marks them `enabled: false` (ADR 0020)."""
+    with ctx.session_scope() as session:
+        source = ensure_sources(session).get(slug)
+        if source is None:
+            raise ApiError(404, "not_found", f"There is no source {slug[:64]!r}.")
+        before, source.is_enabled = source.is_enabled, body.enabled
+        audit(ctx, request, user, "source.update", session=session, target=slug, outcome="ok",
+              detail={"enabled": {"from": before, "to": body.enabled}})
+    return {"slug": slug, "enabled": body.enabled}
 
 
 @router.get("/attack/status", summary="Which ATT&CK version is loaded")

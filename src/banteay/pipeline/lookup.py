@@ -25,7 +25,7 @@ source can never displace a good answer (record_observation); quota refusals are
 from __future__ import annotations
 
 import datetime as dt
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Collection, Sequence
 from concurrent.futures import ThreadPoolExecutor, wait
 from dataclasses import dataclass, field
 from typing import Any
@@ -113,6 +113,39 @@ def ensure_sources(session: Session) -> dict[str, Source]:
 
 
 # ----------------------------------------------------------------------- fan-out
+class SourceSelectionError(ValueError):
+    """`only=` named a source that does not exist, is switched off, or covers nothing asked."""
+
+
+def _select(adapters: Sequence[SourceAdapter], indicator: Indicator, sources: dict[str, Source],
+            only: Collection[str] | None) -> tuple[list[SourceAdapter], dict[str, str]]:
+    """The adapters this request may use, and why each other supporting source is left out.
+
+    An admin switch (`sources.is_enabled`) removes a source from every request; `only` narrows one
+    search to the named sources (ADR 0020). Left-out sources are returned as `{slug: reason}` with
+    reason `disabled` or `excluded`, so the job can record that they were not asked."""
+    supporting = [a for a in adapters if a.supports(indicator)]
+    if only is not None:
+        unknown = sorted(set(only) - {a.spec.slug for a in adapters})
+        if unknown:
+            raise SourceSelectionError(f"No such source: {', '.join(unknown)}.")
+        off = sorted(slug for slug in only if slug in sources and not sources[slug].is_enabled)
+        if off:
+            raise SourceSelectionError(f"Switched off by an admin: {', '.join(off)}.")
+        if not any(a.spec.slug in only for a in supporting):
+            raise SourceSelectionError(f"None of {', '.join(sorted(only))} covers {indicator.type.value} indicators.")
+    use, left_out = [], {}
+    for a in supporting:
+        row = sources.get(a.spec.slug)
+        if row is not None and not row.is_enabled:
+            left_out[a.spec.slug] = "disabled"
+        elif only is not None and a.spec.slug not in only:
+            left_out[a.spec.slug] = "excluded"
+        else:
+            use.append(a)
+    return use, left_out
+
+
 def _fan_out(indicator: Indicator, tasks: list[tuple[SourceAdapter, str | None]],
              timeout: float) -> dict[str, Observation]:
     """Run `adapter.fetch` for each task concurrently. PLAIN DATA ONLY in and out: no
@@ -179,6 +212,7 @@ def planned_requests(
     key_for: KeyFor = secret,
     now: dt.datetime | None = None,
     cooldown_seconds: int | None = None,
+    only: Collection[str] | None = None,
 ) -> list[str]:
     """The sources `lookup()` WOULD send a request to for `indicator` right now, by slug.
     Sends nothing and reserves nothing.
@@ -197,12 +231,14 @@ def planned_requests(
         return node_id is not None and not refresh_state(
             session, indicator.lookup_key, now=now, cooldown_seconds=cooldown_seconds).available
 
+    sources = ensure_sources(session)
     if indicator.type is IocType.CVE:
         has_facts = node_id is not None and get_facts(session, node_id=node_id, ioc_type="cve") is not None
-        return [] if (has_facts and not refresh) or cooled_down() else ["nvd"]
+        nvd_on = "nvd" not in sources or sources["nvd"].is_enabled
+        return [] if (has_facts and not refresh) or cooled_down() or not nvd_on else ["nvd"]
     if indicator.kind is Kind.ENTITY:
         return []
-    supporting = [a for a in (adapters if adapters is not None else default_adapters()) if a.supports(indicator)]
+    supporting, _ = _select(adapters if adapters is not None else default_adapters(), indicator, sources, only)
     if not supporting:
         return []
     served = node_id is not None and bool(answered_observations(session, node_id=node_id))
@@ -225,8 +261,13 @@ def lookup(
     timeout_seconds: float | None = None,
     max_edges: int = 100,
     nvd_adapter: Any = None,
+    only: Collection[str] | None = None,
 ) -> LookupResult:
-    """Look an indicator up. The caller owns the transaction (commit after)."""
+    """Look an indicator up. The caller owns the transaction (commit after).
+
+    `only`: ask just these sources (slugs) if a request is made; raises `SourceSelectionError` for a
+    name that does not exist, is switched off, or covers nothing of this type. Switched-off sources
+    are never asked, with or without `only`."""
     now = now or dt.datetime.now(UTC)
     indicator = detect(query)
     common: dict[str, Any] = {"now": now, "cooldown_seconds": cooldown_seconds, "max_edges": max_edges}
@@ -259,6 +300,12 @@ def lookup(
         case = build_casefile(session, indicator, **common) if node_id else None
         return LookupResult("unsupported", case, message=(
             f"No configured source answers for {indicator.type.value} indicators."))
+    sources = ensure_sources(session)
+    usable, left_out = _select(adapters, indicator, sources, only)
+    if not usable:
+        case = build_casefile(session, indicator, **common) if node_id else None
+        return LookupResult("unsupported", case, message=(
+            f"Every source that covers {indicator.type.value} indicators is switched off by an admin."))
 
     served = node_id is not None and bool(answered_observations(session, node_id=node_id))
     if served and not refresh:
@@ -276,12 +323,17 @@ def lookup(
                          f"(cooldown {state.cooldown_seconds}s). Try again in {state.retry_after_seconds}s."),
                 retry_after_seconds=state.retry_after_seconds)
 
-    sources = ensure_sources(session)
     job = start_job(session, kind="lookup", trigger="manual", query=indicator.lookup_key,
-                    parameters={"refresh": refresh, "live": False}, started_at=now)
+                    parameters={"refresh": refresh, "live": False, **({"only": sorted(only)} if only is not None else {})},
+                    started_at=now)
     target = add_job_target(session, job, raw_input=query, ioc_type=indicator.type.value)
+    for slug, why in sorted(left_out.items()):
+        # Recorded so the case file and the assessment can say who was not asked, and why.
+        log_event(session, job, level="info", source=slug, detail={"status": why},
+                  message=f"{sources[slug].name}: not asked - "
+                          + ("switched off by an admin." if why == "disabled" else "left out of this search."))
 
-    tasks, immediate, plan = _plan(session, indicator, adapters, sources, key_for, now)
+    tasks, immediate, plan = _plan(session, indicator, usable, sources, key_for, now)
     fetched = _fan_out(indicator, tasks, timeout_seconds if timeout_seconds is not None else settings.lookup_timeout_seconds)
     observations = {**immediate, **fetched}
 
@@ -359,6 +411,10 @@ def _lookup_cve(session: Session, indicator: Indicator, node_id: int | None, *, 
             return LookupResult("cooldown", build_casefile(session, indicator, **common) if node_id else None,
                                 message=f"NVD was queried recently. Try again in {state.retry_after_seconds}s.",
                                 retry_after_seconds=state.retry_after_seconds)
+    nvd_row = ensure_sources(session).get("nvd")
+    if nvd_row is not None and not nvd_row.is_enabled:
+        return LookupResult("unsupported", build_casefile(session, indicator, **common) if node_id else None,
+                            message="NVD is switched off by an admin, so the CVE was not fetched.")
     from ..sources import NVDAdapter
 
     sync = sync_cve(session, indicator.value, adapter=nvd_adapter or NVDAdapter(), key_for=key_for, now=now)
@@ -414,6 +470,8 @@ def expand(
 
     sources = ensure_sources(session)
     source_row = sources[source]
+    if not source_row.is_enabled:
+        return ExpandResult(page_for("unsupported", f"{adapter.spec.name} is switched off by an admin."), None)
     if more:
         fetched_before, cursor = stored_cursor(session, node_id=node_id, source_id=source_row.id, group=group)
         if not fetched_before:

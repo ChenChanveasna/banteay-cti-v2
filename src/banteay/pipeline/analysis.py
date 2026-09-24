@@ -50,6 +50,8 @@ _SILENCE = {
     "unsupported": "does not cover this kind of indicator",
     "rate_limited": "could not be asked: its request limit was reached",
     "error": "did not answer (error)",
+    "disabled": "was not asked: an admin has switched it off",
+    "excluded": "was not asked: it was left out of this search",
 }
 _CONTAIN = {
     "domain": ["Block the domain at the DNS resolver and web proxy.",
@@ -467,7 +469,8 @@ def _unasked(case: dict[str, Any]) -> dict[str, str]:
     answered = {o["source"] for o in case["aggregate"]["opinions"] + case["aggregate"]["silent"]}
     events = (case.get("last_job") or {}).get("events") or []
     return {e["source"]: e["status"] for e in events
-            if e.get("source") and e.get("status") in ("no_key", "rate_limited", "error") and e["source"] not in answered}
+            if e.get("source") and e.get("status") in ("no_key", "rate_limited", "error", "disabled", "excluded")
+            and e["source"] not in answered}
 
 
 def _source_name(case: dict[str, Any], slug: str) -> str:

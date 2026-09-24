@@ -35,7 +35,7 @@ PERMISSIONS: dict[str, frozenset[str]] = {
     "viewer": frozenset({"intel:read"}),
     "analyst": frozenset({"intel:read", "lookup:fetch", "graph:expand", "batch:write"}),
     "admin": frozenset({"intel:read", "lookup:fetch", "graph:expand", "batch:write",
-                        "feed:run", "user:admin", "audit:read"}),
+                        "feed:run", "source:admin", "user:admin", "audit:read"}),
 }
 ALL_PERMISSIONS = frozenset().union(*PERMISSIONS.values())
 

@@ -181,6 +181,7 @@ are right this is mostly serialisation. ADR 0017.
 | AI analysis endpoint: rule-based engine for single lookups (`pipeline/analysis.py`, `GET /analysis`, `banteay analyse`) | **done** (ADR 0019); LLM engine not started |
 | Export (STIX 2.1 / Markdown), scheduled searches | not started |
 | `banteay serve`, `make serve` | **done** |
+| Admin source switches honoured by every request; per-search source choice (`?sources=`) | **done** (ADR 0020) |
 | Supabase for login | **rejected** (ADR 0017: second DB, needs internet, offline demo) |
 | UI (React + TS + Vite, v1 is the reference) | not started |
 

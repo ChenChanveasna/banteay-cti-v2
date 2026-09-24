@@ -198,3 +198,29 @@ def test_the_assessment_refuses_names_and_anonymous_callers(api: Api):
     r = api.as_("vic").get("/api/v1/analysis", params={"q": "some actor name"})
     assert r.status_code == 422 and r.json()["error"]["code"] == "unsupported_query"
     assert api.client.get("/api/v1/analysis", params={"q": "facaai3.com"}).status_code == 401
+
+
+# ================================================================ source control (ADR 0020)
+def test_only_an_admin_switches_a_source_off_and_lookups_then_skip_it(api: Api):
+    api.user("root", "admin")
+    api.user("ana", "analyst")
+    assert api.as_("ana").patch("/api/v1/sources/virustotal", json={"enabled": False}).status_code == 403
+    r = api.as_("root").patch("/api/v1/sources/virustotal", json={"enabled": False})
+    assert r.status_code == 200 and r.json() == {"slug": "virustotal", "enabled": False}
+    assert api.as_("root").patch("/api/v1/sources/nope", json={"enabled": False}).status_code == 404
+    listed = {s["slug"]: s for s in api.as_("ana").get("/api/v1/sources").json()["sources"]}
+    assert listed["virustotal"]["enabled"] is False
+    api.as_("ana").get("/api/v1/lookup", params={"q": "facaai3.com"})
+    assert not [q for q in api.net.requests if "virustotal" in q.url.host]
+    assert api.db.scalar(select(AuditLog.detail).where(AuditLog.action == "source.update")) == \
+        {"enabled": {"from": True, "to": False}}
+
+
+def test_a_lookup_can_ask_chosen_sources_only(api: Api):
+    api.user("ana", "analyst")
+    r = api.as_("ana").get("/api/v1/lookup", params=[("q", "154.23.182.117"), ("sources", "virustotal")])
+    assert r.status_code == 200 and r.json()["plan"] == {"virustotal": "requested"}
+    assert {q.url.host for q in api.net.requests} == {"www.virustotal.com"}
+    bad = api.as_("ana").get("/api/v1/lookup", params=[("q", "facaai3.com"), ("sources", "abuseipdb")])
+    assert bad.status_code == 422 and bad.json()["error"]["code"] == "bad_sources"
+    assert "None of abuseipdb covers domain" in bad.json()["error"]["message"]

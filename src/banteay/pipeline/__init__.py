@@ -36,7 +36,15 @@ from .batch import (
 )
 from .casefile import CaseFile, RefreshState, build_casefile, refresh_state
 from .feeds import FeedRunResult, FeedStats, cve_severity, ensure_source, run_feed, sync_cve
-from .lookup import ExpandResult, LookupResult, ensure_sources, expand, lookup, planned_requests
+from .lookup import (
+    ExpandResult,
+    LookupResult,
+    SourceSelectionError,
+    ensure_sources,
+    expand,
+    lookup,
+    planned_requests,
+)
 from .quota import QuotaDecision, peek, refund, reserve, usage
 from .registry import default_adapters, default_feed_adapters
 from .schedule import FeedSchedule, FeedScheduler, feed_schedule, run_due_feeds
@@ -59,6 +67,7 @@ __all__ = [
     "Opinion",
     "QuotaDecision",
     "RefreshState",
+    "SourceSelectionError",
     "aggregate",
     "attack_status",
     "batch_report",

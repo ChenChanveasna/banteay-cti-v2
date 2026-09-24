@@ -129,6 +129,8 @@ def build_casefile(
             "verdict": obs.verdict, "score": obs.score, "summary": obs.summary,
             "checked_at": obs.checked_at, "fetched_at": obs.fetched_at, "expires_at": obs.expires_at,
             "stale": obs.expires_at < now, "evidence_url": obs.evidence_url,
+            # switched off by an admin: this stored answer stays, but the source is no longer asked
+            "enabled": src.is_enabled,
         })
 
     latest = last_analysed_at(session, node_id=node_id)

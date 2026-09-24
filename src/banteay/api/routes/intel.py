@@ -9,6 +9,7 @@ because it is an answer, not a failure. The one exception is a Refresh refused b
 
 from __future__ import annotations
 
+import logging
 from typing import Any
 
 from fastapi import APIRouter, Depends, Query, Request
@@ -19,12 +20,14 @@ from ...db.jsonsafe import json_safe
 from ...indicators import detect
 from ...indicators.types import EntityType, IocType
 from ...pipeline import attack_status, ensure_sources, expand, lookup, planned_requests, usage
+from ...pipeline.analysis import assessment_for
 from ...pipeline.graph import graph_for
 from ...repository.neighbourhood import GraphQueryError
 from ...repository.users import record_search, search_history
 from ..deps import ApiContext, ApiError, SafeStr, audit, get_ctx, require
 from ..security import CurrentUser
 
+log = logging.getLogger(__name__)
 router = APIRouter(tags=["intel"])
 
 #: The longest query accepted. Long phishing URLs exist (the key is hashed past 2000 bytes,
@@ -85,6 +88,26 @@ def lookup_route(request: Request, q: str = Query(..., max_length=MAX_QUERY + 64
     if result.status == "cooldown":
         return JSONResponse(body, status_code=429, headers={"Retry-After": str(max(1, result.retry_after_seconds))})
     return body
+
+
+@router.get("/analysis", summary="A written threat assessment of what is stored (database only, no model)")
+def analysis_route(q: str = Query(..., max_length=MAX_QUERY + 64),
+                   user: CurrentUser = Depends(require("intel:read")),
+                   ctx: ApiContext = Depends(get_ctx)) -> dict[str, Any]:
+    """Rule-based (ADR 0019): the same case file gives the same assessment. Never queries a source, so
+    a viewer may ask. `q` is an indicator, CVE or ATT&CK id (a case file's `indicator.lookup_key` works)."""
+    with ctx.session_scope() as session:
+        result = assessment_for(session, clean_query(q), now=ctx.clock())
+    if result.status == "not_found":
+        raise ApiError(404, "not_found", result.message)
+    if result.status == "unsupported":
+        raise ApiError(422, "unsupported_query", result.message)
+    assert result.assessment is not None
+    if result.problems:
+        # Invariant 12: output that cites what the case file does not contain is never shown.
+        log.error("assessment of %r failed validation: %s", q[:200], "; ".join(result.problems))
+        raise ApiError(500, "assessment_invalid", "The assessment failed its own evidence check and was not shown.")
+    return json_safe(result.assessment.as_dict())
 
 
 @router.get("/graph", summary="The relationship graph around an indicator or name (database only)")

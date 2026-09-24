@@ -178,7 +178,7 @@ are right this is mostly serialisation. ADR 0017.
 | Routes: health, auth, lookup, graph, expand, sources, ATT&CK status, batches (background, CSV), admin users/audit, feeds | **done** |
 | Browse lists: reports (+ detail), CVEs/KEV, observables, entities (`repository/browse.py`) | **done** (24 paths in total) |
 | History (migration 007), dashboard, ATT&CK matrix | **done** |
-| AI analysis endpoint (offline engine first, then an LLM such as DeepSeek) | not started |
+| AI analysis endpoint: rule-based engine for single lookups (`pipeline/analysis.py`, `GET /analysis`, `banteay analyse`) | **done** (ADR 0019); LLM engine not started |
 | Export (STIX 2.1 / Markdown), scheduled searches | not started |
 | `banteay serve`, `make serve` | **done** |
 | Supabase for login | **rejected** (ADR 0017: second DB, needs internet, offline demo) |

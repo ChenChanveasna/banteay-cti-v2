@@ -171,3 +171,30 @@ def test_a_lookup_that_sends_nothing_is_not_audited_as_a_source_query(api: Api):
     api.as_("vic").get("/api/v1/lookup", params={"q": "10.0.0.5"})
     assert not api.net.requests
     assert "lookup.fetch" not in actions(api)
+
+
+# ================================================================ /analysis (ADR 0019)
+def test_the_assessment_is_read_from_the_database_by_any_role_and_spends_nothing(api: Api):
+    api.user("ana", "analyst")
+    api.user("vic", "viewer")
+    assert api.as_("vic").get("/api/v1/analysis", params={"q": "facaai3.com"}).status_code == 404
+    api.as_("ana").get("/api/v1/lookup", params={"q": "facaai3.com"})
+    sent = len(api.net.requests)
+
+    r = api.as_("vic").get("/api/v1/analysis", params={"q": "facaai3.com"})
+    assert r.status_code == 200 and len(api.net.requests) == sent, "an assessment never queries a source"
+    body = r.json()
+    assert body["subject"] == "domain:facaai3.com" and body["verdict"] == "malicious" and body["engine"] == "rules"
+    assert body["summary"].startswith("Domain facaai3.com is assessed as MALICIOUS")
+    assert {f["kind"] for f in body["findings"]} <= {"fact", "judgment", "caveat"}
+    assert all(f["evidence"] for f in body["findings"] if f["kind"] == "fact"), "a fact always names its source"
+    assert body["recommendations"][0]["action"].startswith("Block the domain")
+    same = api.as_("vic").get("/api/v1/analysis", params={"q": "domain:facaai3.com"})
+    assert same.status_code == 200 and same.json()["findings"] == body["findings"], "the lookup key works too"
+
+
+def test_the_assessment_refuses_names_and_anonymous_callers(api: Api):
+    api.user("vic", "viewer")
+    r = api.as_("vic").get("/api/v1/analysis", params={"q": "some actor name"})
+    assert r.status_code == 422 and r.json()["error"]["code"] == "unsupported_query"
+    assert api.client.get("/api/v1/analysis", params={"q": "facaai3.com"}).status_code == 401

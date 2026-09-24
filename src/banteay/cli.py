@@ -5,6 +5,7 @@
     banteay lookup <value>     serve an indicator from the database, or query the sources
     banteay lookup <value> --refresh   query the sources again (cooled down server-side)
     banteay quota              how much of each source's request budget is spent
+    banteay analyse <value>    a written threat assessment of what is stored (rule-based, no source queried)
     banteay feed list          the feeds that can be run
     banteay feed run <slug>    collect a feed (cisa-kev, nvd, or an RSS feed: see `banteay feed list` / GET /feeds) into the graph
     banteay feed schedule      when each feed last ran and is next due
@@ -318,6 +319,47 @@ def cmd_expand(args: argparse.Namespace) -> int:
               + (f"; {r.page.total} in total" if r.page.total is not None else "")
               + ("; more available (use --more)" if r.page.next_cursor else ""))
     return 0 if r.page.status in ("ok", "not_found") else 1
+
+
+def render_assessment(a: object, *, colour: bool = True) -> str:
+    """An `Assessment` as text. Pure, like `render_lookup`."""
+    import textwrap
+
+    from .pipeline.analysis import Assessment
+
+    assert isinstance(a, Assessment)
+    paint = (lambda text, c: f"{c}{text}{_RESET}") if colour else (lambda text, c: text)
+    wrap = lambda text, pad: textwrap.fill(text, 100, initial_indent=pad, subsequent_indent=pad + "  ")  # noqa: E731
+    out = [f"{a.subject}   {paint(a.verdict.upper(), _VERDICT_COLOUR.get(a.verdict, _DIM))}   "
+           f"confidence {a.confidence}% ({a.confidence_label})   engine {a.engine} v{a.version}", "",
+           wrap(a.summary, "  "), ""]
+    marks = {"fact": "fact", "judgment": "judg", "caveat": "note"}
+    for f in a.findings:
+        cite = paint(f"  [{', '.join(f.evidence)}]", _DIM) if f.evidence else ""
+        out.append(wrap(f"{marks[f.kind]}  {f.text}", "  ") + cite)
+    out.append("")
+    out += [wrap(f"->  {r.action}  ({r.why})", "  ") for r in a.recommendations]
+    if a.attack_techniques:
+        out.append(f"\n  ATT&CK: {', '.join(a.attack_techniques)}")
+    return "\n".join(out)
+
+
+def cmd_analyse(args: argparse.Namespace) -> int:
+    import json
+
+    from .pipeline.analysis import assessment_for
+
+    with session_scope() as session:
+        result = assessment_for(session, args.value)
+    if result.assessment is None:
+        print(f"  {result.message}", file=sys.stderr)
+        return 2
+    if result.problems:
+        print("  the assessment failed its evidence check: " + "; ".join(result.problems), file=sys.stderr)
+        return 1
+    print(json.dumps(result.assessment.as_dict(), indent=2) if args.json
+          else render_assessment(result.assessment, colour=sys.stdout.isatty()))
+    return 0
 
 
 def cmd_lookup(args: argparse.Namespace) -> int:
@@ -647,6 +689,11 @@ def main(argv: list[str] | None = None) -> int:
     look.add_argument("--refresh", action="store_true", help="query the sources again (subject to the cooldown)")
     look.add_argument("--json", action="store_true", help="print the whole case file as JSON")
     look.set_defaults(func=cmd_lookup)
+
+    analyse = sub.add_parser("analyse", help="a written threat assessment of what is stored (no source is queried)")
+    analyse.add_argument("value", help="an indicator, CVE or ATT&CK id that has been looked up")
+    analyse.add_argument("--json", action="store_true", help="print the assessment as JSON")
+    analyse.set_defaults(func=cmd_analyse)
 
     quota = sub.add_parser("quota", help="show each source's request budget")
     quota.set_defaults(func=cmd_quota)

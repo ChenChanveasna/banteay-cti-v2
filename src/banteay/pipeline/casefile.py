@@ -161,7 +161,10 @@ def build_casefile(
         last_job=None if job is None else {
             "id": job["id"], "status": job["status"], "started_at": job["started_at"],
             "duration_ms": job["duration_ms"], "errors": job["errors_count"],
-            "events": [{"level": e.get("level"), "source": e.get("source"), "message": e.get("message")}
+            "events": [{"level": e.get("level"), "source": e.get("source"), "message": e.get("message"),
+                        # the answer's status: `no_key` answers are never stored as observations,
+                        # so this is the only record that a source was not asked (and why)
+                        "status": (e.get("detail") or {}).get("status")}
                        for e in (job["events"] or [])][-30:]},
         generated_at=now,
     )

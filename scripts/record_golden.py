@@ -40,6 +40,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 import httpx
 
 from banteay.config import secret
+from banteay.sources.rss import RSS_FEEDS
 
 GOLDEN = Path(__file__).resolve().parents[1] / "tests" / "fixtures" / "golden"
 
@@ -74,12 +75,10 @@ ENDPOINTS: dict[tuple[str, str], tuple[str, str | None, str | None]] = {
     # --- keyless
     ("nvd", "cve"): ("https://services.nvd.nist.gov/rest/json/cves/2.0?cveId={value}", None, None),
     ("nvd", "page"): ("https://services.nvd.nist.gov/rest/json/cves/2.0?resultsPerPage=3&startIndex=0", None, None),
-    # --- RSS (XML): saved as .xml, trimmed to a handful of items
-    ("cisa-advisories", "rss"): ("https://www.cisa.gov/cybersecurity-advisories/all.xml", None, None),
-    ("ransomware-live", "rss"): ("https://www.ransomware.live/rss.xml", None, None),
-    ("ransomlook", "rss"): ("https://www.ransomlook.io/rss.xml", None, None),
+    # --- RSS (XML): every registered feed, added below from RSS_FEEDS; trimmed to a handful of items
     ("cisa-kev", "feed"): ("https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json", None, None),
 }
+ENDPOINTS.update({(slug, "rss"): (str(spec.config["url"]), None, None) for slug, spec in RSS_FEEDS.items()})
 
 
 # ----------------------------------------------------- value transforms

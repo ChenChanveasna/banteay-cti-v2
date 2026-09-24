@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="ISO-8859-1" ?>
+<!-- recorded from https://abuse.ch/rss/ on 2026-09-24 (HTTP 200); kept 6 of 19 <item>; review before committing -->
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+<channel>
+<title>abuse.ch | IT-Security Blog</title>
+<link>https://abuse.ch/</link>
+<atom:link href="https://abuse.ch/rss/" rel="self" type="application/rss+xml" />
+<description>abuse.ch | IT-Security Blog</description>
+<language>en</language>
+<docs>http://www.rssboard.org/rss-specification</docs>
+<generator>RSS Feed Engine</generator>
+<item>
+<title>Introducing the abuse.ch Community Hub: recognition matters</title>
+<link>https://abuse.ch/blog/introducing-abuse-ch-community-hub/</link>
+<pubDate>Tue, 28 Jul 2026 11:00:00 +0000</pubDate>
+<guid>https://abuse.ch/blog/introducing-abuse-ch-community-hub/</guid>
+</item>
+<item>
+<title>Creating sustainability for abuse.ch and its community</title>
+<link>https://abuse.ch/blog/creating-sustainability-for-abuse-ch-and-its-community/</link>
+<pubDate>Tue, 29 Jul 2025 13:30:00 +0000</pubDate>
+<guid>https://abuse.ch/blog/creating-sustainability-for-abuse-ch-and-its-community/</guid>
+</item>
+<item>
+<title>Introducing: abuse.ch Hunting Platform</title>
+<link>https://abuse.ch/blog/introducing-abuse-ch-hunting-platform/</link>
+<pubDate>Tue, 11 Mar 2025 14:11:35 +0000</pubDate>
+<guid>https://abuse.ch/blog/introducing-abuse-ch-hunting-platform/</guid>
+</item>
+<item>
+<title>Community First - new authentication, new data, and new functionality</title>
+<link>https://abuse.ch/blog/community-first/</link>
+<pubDate>Mon, 18 Nov 2024 17:00:00 +0000</pubDate>
+<guid>https://abuse.ch/blog/community-first/</guid>
+</item>
+<item>
+<title>abuse.ch and Spamhaus: The Impact of Your Contributions</title>
+<link>https://abuse.ch/blog/ach-stec-the-impact-of-your-contributions/</link>
+<pubDate>Mon, 11 Nov 2024 14:00:00 +0000</pubDate>
+<guid>https://abuse.ch/blog/ach-stec-the-impact-of-your-contributions/</guid>
+</item>
+<item>
+<title>abuse.ch appoints Spamhaus as a licensee to secure its future</title>
+<link>https://abuse.ch/blog/abuse-ch-appoints-spamhaus-as-a-licensee/</link>
+<pubDate>Mon, 8 Aug 2022 13:00:00 +0000</pubDate>
+<guid>https://abuse.ch/blog/abuse-ch-appoints-spamhaus-as-a-licensee/</guid>
+</item>
+
+</channel>
+</rss>

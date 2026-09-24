@@ -473,8 +473,30 @@ class FeedItem(StrictModel):
     url: str = Field(default="", max_length=2000)
     published_at: dt.datetime | None = None
     summary: str = Field(default="", max_length=4000)
-    body: str = Field(default="", max_length=20_000)
+    # Full article text, for indicator extraction: IOC appendices sit at the END of a post (Talos
+    # posts reach 27,000 chars, Microsoft 41,000). The repository stores only the first 8000.
+    body: str = Field(default="", max_length=100_000)
     payload: dict[str, Any] = Field(default_factory=dict)
+
+    @field_validator("url")
+    @classmethod
+    def _absolute_http_url(cls, v: str) -> str:
+        # The UI renders this as a link: `javascript:` / `data:` would run in the analyst's browser,
+        # and a relative path points at our own site.
+        if v and not v.lower().startswith(("https://", "http://")):
+            raise ValueError(f"url must be absolute http(s), got {v[:40]!r}")
+        return v
+
+    @field_validator("published_at")
+    @classmethod
+    def _plausible_date(cls, v: dt.datetime | None) -> dt.datetime | None:
+        # Two days of slack absorbs timezone confusion in feeds; beyond that the date is wrong and
+        # would sort above every real item. The date is dropped, not the item (ADR 0007: repair).
+        if v is not None and v.tzinfo is None:
+            v = v.replace(tzinfo=dt.UTC)       # a naive date cannot be compared with now
+        if v and v > dt.datetime.now(dt.UTC) + dt.timedelta(days=2):
+            return None
+        return v
 
     @model_validator(mode="after")
     def _kind_requirements(self) -> FeedItem:
@@ -491,12 +513,6 @@ class FeedItem(StrictModel):
                                                  "facts": CveFactsContract.model_validate(facts).model_dump(exclude_unset=True)})
         if self.kind == "report" and not self.url:
             raise ValueError("a report item must carry a url - it is the dedup key")
-        if self.published_at and self.published_at > dt.datetime.now(
-            dt.UTC
-        ) + dt.timedelta(days=2):
-            # Two days of slack absorbs timezone confusion in feeds; beyond
-            # that the date is wrong and would sort above every real item.
-            raise ValueError(f"published_at is in the future: {self.published_at}")
         return self
 
 

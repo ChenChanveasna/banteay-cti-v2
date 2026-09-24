@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- recorded from https://therecord.media/feed on 2026-09-24 (HTTP 200); kept all 5 <item>; review before committing -->
+<rss version="2.0">
+    <channel>
+        <title>The Record from Recorded Future News</title>
+        <link>https://therecord.media/feed</link>
+        <description>The Record by Recorded Future News gives exclusive, behind-the-scenes access to leaders, policymakers, researchers, and the shadows of the cyber underground.</description>
+        <lastBuildDate>Thu, 24 Sep 2026 13:30:00 GMT</lastBuildDate>
+        <docs>https://validator.w3.org/feed/docs/rss2.html</docs>
+        <generator>The Record from Recorded Future News</generator>
+        <language>en</language>
+        <copyright>Copyright © 2026 | The Record from Recorded Future News</copyright>
+        <item>
+            <title><![CDATA[Kyiv internet providers report major outages after Russian attacks damage data centers]]></title>
+            <link>https://therecord.media/kyiv-internet-providers-report-outages-after-russian-strikes</link>
+            <guid>https://therecord.media/kyiv-internet-providers-report-outages-after-russian-strikes</guid>
+            <pubDate>Thu, 24 Sep 2026 13:30:00 GMT</pubDate>
+            <description><![CDATA[At least four internet providers serving Kyiv and other parts of Ukraine suffered partial connectivity losses following Wednesday’s drone attack, according to internet monitoring group NetBlocks.]]></description>
+            <category>Government</category>
+            <category>Industry</category>
+            <category>News</category>
+            <enclosure url="http://cms.therecord.media/uploads/kyiv_attack_aff390fe71.jpg" length="0" type="image/jpg"/>
+        </item>
+        <item>
+            <title><![CDATA[Astrana latest healthcare tech firm to report data breach to SEC]]></title>
+            <link>https://therecord.media/astrana-cyberattack-sec-ransomware</link>
+            <guid>https://therecord.media/astrana-cyberattack-sec-ransomware</guid>
+            <pubDate>Thu, 24 Sep 2026 13:15:00 GMT</pubDate>
+            <description><![CDATA[The healthcare firm Astrana warned regulators that hackers accessed confidential information by impersonating company personnel.]]></description>
+            <category>News</category>
+            <category>News Briefs</category>
+            <category>Cybercrime</category>
+            <enclosure url="http://cms.therecord.media/uploads/Doctor_computer_6cebfc2119.jpg" length="0" type="image/jpg"/>
+        </item>
+        <item>
+            <title><![CDATA[OpenAI agent breached Australian government health website, Albanese says]]></title>
+            <link>https://therecord.media/openai-australia-health-breach</link>
+            <guid>https://therecord.media/openai-australia-health-breach</guid>
+            <pubDate>Thu, 24 Sep 2026 12:30:00 GMT</pubDate>
+            <description><![CDATA[An OpenAI agent gained “unauthorized access” to “non-public files” from an Australian government health website in June, Prime Minister Anthony Albanese said.]]></description>
+            <category>News</category>
+            <category>Government</category>
+            <enclosure url="http://cms.therecord.media/uploads/A_Nthony_A_Lbanese_3611fec638.jpg" length="0" type="image/jpg"/>
+        </item>
+        <item>
+            <title><![CDATA[UK regulator to investigate Pornhub parent company for alleged age verification failings]]></title>
+            <link>https://therecord.media/uk-regulator-to-investigate-pornhub-parent-company-privacy</link>
+            <guid>https://therecord.media/uk-regulator-to-investigate-pornhub-parent-company-privacy</guid>
+            <pubDate>Wed, 23 Sep 2026 20:07:00 GMT</pubDate>
+            <description><![CDATA[In May, Pornhub began using a new age assurance process to verify some users’ ages, according to an Ofcom press release. The new method relies on signals from Apple that suggest under 18s in the UK “may have completed Apple’s age checks,” the press release said.]]></description>
+            <category>Government</category>
+            <category>Industry</category>
+            <category>News</category>
+            <category>Privacy</category>
+            <enclosure url="http://cms.therecord.media/uploads/privacy_phone_surveillance_8e9c299dc2.jpg" length="0" type="image/jpg"/>
+        </item>
+        <item>
+            <title><![CDATA[No evidence of successful foreign meddling in 2024 election, spy agencies found ]]></title>
+            <link>https://therecord.media/trump-harris-election-meddling-russia</link>
+            <guid>https://therecord.media/trump-harris-election-meddling-russia</guid>
+            <pubDate>Wed, 23 Sep 2026 19:30:00 GMT</pubDate>
+            <description><![CDATA[U.S. intelligence officials found no evidence that any foreign adversary successfully interfered in the 2024 presidential election, according to sources familiar with the findings of a classified assessment.]]></description>
+            <category>News</category>
+            <category>Government</category>
+            <category>Influence Operations</category>
+            <enclosure url="http://cms.therecord.media/uploads/Kamala_Harris_6e24d1a5d8.jpg" length="0" type="image/jpg"/>
+        </item>
+    </channel>
+</rss><!-- generated at 2026-09-24T14:00:53.433Z -->

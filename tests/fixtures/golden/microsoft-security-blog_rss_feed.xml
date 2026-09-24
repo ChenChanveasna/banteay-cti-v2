@@ -1,0 +1,1627 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- recorded from https://www.microsoft.com/en-us/security/blog/feed/ on 2026-09-24 (HTTP 200); kept 6 of 10 <item>; review before committing -->
+<rss version="2.0"
+	xmlns:content="http://purl.org/rss/1.0/modules/content/"
+	xmlns:wfw="http://wellformedweb.org/CommentAPI/"
+	xmlns:dc="http://purl.org/dc/elements/1.1/"
+	xmlns:atom="http://www.w3.org/2005/Atom"
+	xmlns:sy="http://purl.org/rss/1.0/modules/syndication/"
+	xmlns:slash="http://purl.org/rss/1.0/modules/slash/"
+	>
+
+<channel>
+	<title>Microsoft Security Blog</title>
+	<atom:link href="https://www.microsoft.com/en-us/security/blog/feed/" rel="self" type="application/rss+xml" />
+	<link>https://www.microsoft.com/en-us/security/blog/</link>
+	<description>Expert coverage of cybersecurity topics</description>
+	<lastBuildDate>Thu, 24 Sep 2026 00:12:28 +0000</lastBuildDate>
+	<language>en-US</language>
+	<sy:updatePeriod>
+	hourly	</sy:updatePeriod>
+	<sy:updateFrequency>
+	1	</sy:updateFrequency>
+	<generator>https://wordpress.org/?v=6.9.5</generator>
+	<item>
+		<title>Reimagining the SOC for the agentic era in Microsoft Defender</title>
+		<link>https://www.microsoft.com/en-us/security/blog/2026/09/23/reimagining-the-soc-for-the-agentic-era-in-microsoft-defender/</link>
+		
+		<dc:creator><![CDATA[Rob Lefferts]]></dc:creator>
+		<pubDate>Wed, 23 Sep 2026 16:00:00 +0000</pubDate>
+				<guid isPermaLink="false">https://www.microsoft.com/en-us/security/blog/?p=149452</guid>
+
+					<description><![CDATA[<p>We are announcing ISOC in Microsoft Defender: a foundation built for agentic security that brings leading solutions for SIEM and threat protection together.</p>
+<p>The post <a href="https://www.microsoft.com/en-us/security/blog/2026/09/23/reimagining-the-soc-for-the-agentic-era-in-microsoft-defender/">Reimagining the SOC for the agentic era in Microsoft Defender</a> appeared first on <a href="https://www.microsoft.com/en-us/security/blog">Microsoft Security Blog</a>.</p>
+]]></description>
+										<content:encoded><![CDATA[
+<h2 class="wp-block-heading has-h-4-font-size" id="the-physics-of-cybersecurity-are-changing-so-must-the-security-operations-center-soc"><strong>The physics of cybersecurity are changing. So must the security operations center (SOC).</strong></h2>
+
+
+
+<p class="wp-block-paragraph">Cyberattackers are using agents to automate execution at unprecedented scale. What once required entire teams now requires a single operator and an agent framework. </p>
+
+
+
+<p class="wp-block-paragraph">That shift has exposed a hard truth: security cannot operate at AI speed when protection and operations are built as separate systems. Every handoff, integration, and boundary slows defenders down. Agents inherit that complexity. </p>
+
+
+
+<p class="wp-block-paragraph">For agentic security to work, the industry needs a different model. It needs a modern cyber stack with the breadth to see across the environment and the depth to investigate and act. Security operations and native protection must function as one system. This is the integrated security operations center (ISOC). </p>
+
+
+
+<p class="wp-block-paragraph"><strong>Today we are announcing ISOC in Microsoft Defender</strong>: a foundation built for agentic security that brings leading solutions for security information and event management (SIEM) and threat protection together. It gives people and agents a shared foundation to see, understand, and act across the environment, without the complexity of operating separate systems.</p>
+
+
+
+<div class="wp-block-buttons is-content-justification-center is-layout-flex wp-container-core-buttons-is-layout-a89b3969 wp-block-buttons-is-layout-flex">
+<div class="wp-block-button"><a class="wp-block-button__link wp-element-button" href="https://www.microsoft.com/en-us/security/business/solutions/ai-powered-unified-secops-defender" target="_blank" rel="noopener noreferrer noreferrer noopener">Get started with ISOC in Microsoft Defender</a></div>
+</div>
+
+
+
+<figure class="wp-block-bloginabox-theme-ump-embed wp-block-msx-ump-embed" class="wp-block-bloginabox-theme-ump-embed" data-bi-dnt="true" role="presentation">
+	<div class="wp-block-embed__wrapper">
+		<universal-media-player id="ump-6ab50399cf3ac"></universal-media-player>
+		<script type="module">
+			const currentTheme =
+				localStorage.getItem('blogInABoxCurrentTheme') ||
+				(window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+
+			// Modify player theme based on localStorage value.
+			let options = {"autoplay":false,"hideControls":null,"language":"en-us","loop":false,"partnerName":"cloud-blogs","poster":"https:\/\/cdn-dynmedia-1.microsoft.com\/is\/image\/microsoftcorp\/1306391-hayete-announce_tbmnl_en-us?wid=1280","title":"1306391-hayete-announce","sources":[{"src":"https:\/\/cdn-dynmedia-1.microsoft.com\/is\/content\/microsoftcorp\/1306391-hayete-announce-0x1080-6439k","type":"video\/mp4","quality":"HQ"},{"src":"https:\/\/cdn-dynmedia-1.microsoft.com\/is\/content\/microsoftcorp\/1306391-hayete-announce-0x720-3266k","type":"video\/mp4","quality":"HD"},{"src":"https:\/\/cdn-dynmedia-1.microsoft.com\/is\/content\/microsoftcorp\/1306391-hayete-announce-0x540-2160k","type":"video\/mp4","quality":"SD"},{"src":"https:\/\/cdn-dynmedia-1.microsoft.com\/is\/content\/microsoftcorp\/1306391-hayete-announce-0x360-958k","type":"video\/mp4","quality":"LO"}],"ccFiles":[{"url":"https:\/\/www.microsoft.com\/en-us\/security\/blog\/wp-json\/bloginabox\/v1\/get-captions?url=https%3A%2F%2Fwww.microsoft.com%2Fcontent%2Fdam%2Fmicrosoft%2Fbade%2Fvideos%2Fproducts-and-services%2Fen-us%2Fsecurity%2F1306391-hayete-announce%2F1306391-hayete-announce_cc_en-us.ttml","locale":"en-us","ccType":"TTML"}],"downloadableFiles":[{"url":"https:\/\/cdn-dynmedia-1.microsoft.com\/is\/content\/microsoftcorp\/1306391-hayete-announce_transcript_en-us","locale":"en-us","mediaType":"transcript"}]};
+
+			if (currentTheme) {
+				options.playButtonTheme = currentTheme;
+			}
+
+			document.addEventListener('DOMContentLoaded', () => {
+				ump("ump-6ab50399cf3ac", options);
+			});
+		</script>
+	</div>
+	</figure>
+
+
+
+<h2 class="wp-block-heading" id="built-for-agentic-security"><strong>Built for agentic security</strong> </h2>
+
+
+
+<p class="wp-block-paragraph">In July 2026, we introduced the end-to-end cyber stack alongside <a href="https://blogs.microsoft.com/blog/2026/07/27/rethinking-security-for-the-age-of-ai/" target="_blank" rel="noreferrer noopener">Project Perception</a>, with the focus of delivering the right models, a harness, and specialized agents to help defenders perceive, reason, and act at machine speed. But we are innovating at every layer of the stack, because intelligence and orchestration alone are not enough. Agents depend on the rest of the stack working as one. </p>
+
+
+
+<p class="wp-block-paragraph">They need signals and sensors that provide visibility, context that turns those signals into understanding, and actuators that translate decisions into protection. With ISOC, these layers work in unison, so agents can move beyond isolated tasks and help operate an agentic SOC. </p>
+
+
+
+<figure class="wp-block-image size-full"><img fetchpriority="high" decoding="async" width="1280" height="720" src="https://www.microsoft.com/en-us/security/blog/wp-content/uploads/2026/09/Picture4.jpg" alt="Diagram of an autonomous system stack with six layers: Actuators, Agents, Harness, Models, Context, and Sensors and Signals. The bottom three layers are grouped together. A banner below reads, &quot;Strategy stays human. Scale becomes autonomous.&quot;" class="wp-image-149571" srcset="https://www.microsoft.com/en-us/security/blog/wp-content/uploads/2026/09/Picture4.jpg 1280w, https://www.microsoft.com/en-us/security/blog/wp-content/uploads/2026/09/Picture4-300x169.jpg 300w, https://www.microsoft.com/en-us/security/blog/wp-content/uploads/2026/09/Picture4-1024x576.jpg 1024w, https://www.microsoft.com/en-us/security/blog/wp-content/uploads/2026/09/Picture4-768x432.jpg 768w, https://www.microsoft.com/en-us/security/blog/wp-content/uploads/2026/09/Picture4-809x455.jpg 809w" sizes="(max-width: 1280px) 100vw, 1280px" /></figure>
+
+
+
+<p class="wp-block-paragraph"><strong>Signals and sensors</strong> give the system awareness.  </p>
+
+
+
+<p class="wp-block-paragraph"><strong>Context </strong>turns those signals into understanding.  </p>
+
+
+
+<p class="wp-block-paragraph"><strong>Actuators </strong>turn insights into protective action<strong>.</strong>  </p>
+
+
+
+<p class="wp-block-paragraph">ISOC brings these capabilities together as a foundation, so humans and agents can operate as one system, each contributing what they do best. Agents provide the speed and scale to execute continuously, while people set priorities, apply judgment, and define the outcomes that matter. Together, they empower defenders to keep pace with AI-powered threat actors and achieve better security outcomes. </p>
+
+
+
+<h2 class="wp-block-heading" id="integrated-protection-loop"><strong>Integrated protection loop</strong> </h2>
+
+
+
+<p class="wp-block-paragraph">With ISOC enabling signals, context, and controls to work as one, it breaks the pattern of linear security workflows. The result is an integrated protection loop that continuously turns what defenders learn into stronger pre-breach protection. </p>
+
+
+
+<p class="wp-block-paragraph">Attack disruption in Microsoft Defender shows what this makes possible. Rich telemetry and controls enable the system to detect, predict, and adapt to an attacker while the attack is still unfolding. It disrupts threats in progress and anticipates where attackers may move next. It’s a protection loop that uses exposure insights to strengthen protection in near real-time with threat intelligence focusing the loop on the threats that matter most.</p>
+
+
+
+<p class="wp-block-paragraph">ISOC brings together the capabilities needed to make this loop native, eliminating the burden of assembling, tuning, and maintaining it yourself. And as protection advances, new capabilities can become part of that loop. The result is stronger protection and a different way of working, where practitioners spend less time chasing individual signals and more time applying judgment, setting priorities, and driving security outcomes.</p>
+
+
+
+<h2 class="wp-block-heading" id="designed-for-the-practitioner"><strong>Designed for the practitioner</strong> </h2>
+
+
+
+<p class="wp-block-paragraph">For too long, practitioners have had to compensate for the boundaries in their security architecture, stitching together signals, rebuilding context, and moving between tools just to get the information and controls needed to act. </p>
+
+
+
+<p class="wp-block-paragraph">ISOC changes their starting point. The capabilities practitioners need to investigate, hunt, automate, manage incidents, understand threats, and take action are brought together and available by default. Instead of organizing their work around the boundaries between tools, teams can organize around the security outcome they are trying to achieve. </p>
+
+
+
+<p class="wp-block-paragraph">And that foundation gets more powerful as autonomy grows. The integrated protection loop can take on more of the continuous work of detecting and defending against threats, while agents help practitioners investigate, reason, and act using the same context and controls already available to them. </p>
+
+
+
+<p class="wp-block-paragraph">There’s no separate agentic layer to assemble or new operating model to stitch together. Practitioners can multiply their expertise where they already work, shifting more of their time from operating the security stack to directing the defense.</p>
+
+
+
+<figure class="wp-block-bloginabox-theme-ump-embed wp-block-msx-ump-embed" class="wp-block-bloginabox-theme-ump-embed" data-bi-dnt="true" role="presentation">
+	<div class="wp-block-embed__wrapper">
+		<universal-media-player id="ump-6ab50399d4316"></universal-media-player>
+		<script type="module">
+			const currentTheme =
+				localStorage.getItem('blogInABoxCurrentTheme') ||
+				(window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+
+			// Modify player theme based on localStorage value.
+			let options = {"autoplay":false,"hideControls":null,"language":"en-us","loop":false,"partnerName":"cloud-blogs","poster":"https:\/\/cdn-dynmedia-1.microsoft.com\/is\/image\/microsoftcorp\/1306391-rob-demo-1_tbmnl_en-us?wid=1280","title":"1306391-rob-demo-2","sources":[{"src":"https:\/\/cdn-dynmedia-1.microsoft.com\/is\/content\/microsoftcorp\/1306391-rob-demo-2-0x1080-6439k","type":"video\/mp4","quality":"HQ"},{"src":"https:\/\/cdn-dynmedia-1.microsoft.com\/is\/content\/microsoftcorp\/1306391-rob-demo-2-0x720-3266k","type":"video\/mp4","quality":"HD"},{"src":"https:\/\/cdn-dynmedia-1.microsoft.com\/is\/content\/microsoftcorp\/1306391-rob-demo-2-0x540-2160k","type":"video\/mp4","quality":"SD"},{"src":"https:\/\/cdn-dynmedia-1.microsoft.com\/is\/content\/microsoftcorp\/1306391-rob-demo-2-0x360-958k","type":"video\/mp4","quality":"LO"}],"ccFiles":[{"url":"https:\/\/www.microsoft.com\/en-us\/security\/blog\/wp-json\/bloginabox\/v1\/get-captions?url=https%3A%2F%2Fwww.microsoft.com%2Fcontent%2Fdam%2Fmicrosoft%2Fbade%2Fvideos%2Fproducts-and-services%2Fen-us%2Fsecurity%2F1306391-rob-demo-2%2F1306391-rob-demo-2_cc_en-us.ttml","locale":"en-us","ccType":"TTML"}],"downloadableFiles":[{"url":"https:\/\/cdn-dynmedia-1.microsoft.com\/is\/content\/microsoftcorp\/1306391-rob-demo-1_transcript_en-us","locale":"en-us","mediaType":"transcript"}]};
+
+			if (currentTheme) {
+				options.playButtonTheme = currentTheme;
+			}
+
+			document.addEventListener('DOMContentLoaded', () => {
+				ump("ump-6ab50399d4316", options);
+			});
+		</script>
+	</div>
+	</figure>
+
+
+
+<h2 class="wp-block-heading" id="the-path-forward"><strong>The path forward </strong></h2>
+
+
+
+<p class="wp-block-paragraph">Security has always been a race between attackers and defenders. AI changes the speed, scale, and economics of that race. The next SOC will not be defined by how many AI features it has, but by whether people and agents can perceive, reason, and act across an environment as one system.</p>
+
+
+
+<p class="wp-block-paragraph">Integrated security operations center (ISOC) in <a href="https://www.microsoft.com/en-us/security/business/microsoft-defender" target="_blank" rel="noopener noreferrer">Microsoft Defender</a> is available in preview today. <a href="https://aka.ms/ISOC-launch-event" target="_blank" rel="noreferrer noopener">Watch a recording of the full announcement</a> or download the whitepaper: <a href="https://info.microsoft.com/ww-landing-agentic-soc-continuous-defense.html" target="_blank" rel="noreferrer noopener"><strong>Agentic SOC: The new operating model for continuous defense</strong></a><strong>.</strong></p>
+
+
+
+<div class="wp-block-buttons is-content-justification-center is-layout-flex wp-container-core-buttons-is-layout-a89b3969 wp-block-buttons-is-layout-flex">
+<div class="wp-block-button"><a class="wp-block-button__link wp-element-button" href="https://www.microsoft.com/en-us/security/business/microsoft-defender" target="_blank" rel="noopener noreferrer">Prevent and disrupt threats with Microsoft Defender</a></div>
+</div>
+
+
+
+<p class="wp-block-paragraph">To learn more about Microsoft Security solutions, visit our <a href="https://www.microsoft.com/en-us/security/business" target="_blank" rel="noreferrer noopener">website.</a> Bookmark the <a href="https://www.microsoft.com/security/blog/" target="_blank" rel="noreferrer noopener">Security blog</a> to keep up with our expert coverage on security matters. Also, follow us on LinkedIn (<a href="https://www.linkedin.com/showcase/microsoft-security/" target="_blank" rel="noreferrer noopener">Microsoft Security</a>) and X (<a href="https://twitter.com/@MSFTSecurity" target="_blank" rel="noreferrer noopener">@MSFTSecurity</a>) for the latest news and updates on cybersecurity.</p>
+<p>The post <a href="https://www.microsoft.com/en-us/security/blog/2026/09/23/reimagining-the-soc-for-the-agentic-era-in-microsoft-defender/">Reimagining the SOC for the agentic era in Microsoft Defender</a> appeared first on <a href="https://www.microsoft.com/en-us/security/blog">Microsoft Security Blog</a>.</p>
+]]></content:encoded>
+					
+		
+		
+			</item>
+<item>
+		<title>Unmasking EvilTokens: Getting to the root of device code phishing</title>
+		<link>https://www.microsoft.com/en-us/security/blog/2026/09/22/unmasking-eviltokens-getting-to-the-root-of-device-code-phishing/</link>
+		
+		<dc:creator><![CDATA[Microsoft Threat Intelligence, Microsoft Defender Experts and Microsoft Security Research]]></dc:creator>
+		<pubDate>Tue, 22 Sep 2026 15:00:00 +0000</pubDate>
+				<category><![CDATA[Adversary-in-the-middle (AiTM)]]></category>
+		<category><![CDATA[Phishing]]></category>
+		<guid isPermaLink="false">https://www.microsoft.com/en-us/security/blog/?p=149499</guid>
+
+					<description><![CDATA[<p>EvilTokens has quickly become one of the top PhaaS platforms, enabling device code phishing attacks through AI-assisted lures, automated infrastructure, and token theft. In collaboration with partners, Microsoft Digital Crimes Unit (DCU) facilitated a disruption of EvilTokens infrastructure and operations.</p>
+<p>The post <a href="https://www.microsoft.com/en-us/security/blog/2026/09/22/unmasking-eviltokens-getting-to-the-root-of-device-code-phishing/">Unmasking EvilTokens: Getting to the root of device code phishing</a> appeared first on <a href="https://www.microsoft.com/en-us/security/blog">Microsoft Security Blog</a>.</p>
+]]></description>
+										<content:encoded><![CDATA[
+<aside class="table-of-contents-block accordion wp-block-bloginabox-theme-table-of-contents" id="accordion-54d68671-8a9a-4f29-a0e4-174a6be0c089" data-bi-aN="table-of-contents">
+	<button class="btn btn-collapse" type="button" aria-expanded="true" aria-controls="accordion-collapse-54d68671-8a9a-4f29-a0e4-174a6be0c089">
+		<span class="table-of-contents-block__label">In this article</span>
+		<span class="table-of-contents-block__current" aria-hidden="true"></span>
+
+		<svg class="table-of-contents-block__arrow" aria-label="Toggle arrow" width="18" height="11" viewBox="0 0 18 11" fill="none" xmlns="http://www.w3.org/2000/svg">
+			<path d="M15.7761 11L18 8.82043L9 0L0 8.82043L2.22394 11L9 4.35913L15.7761 11Z" fill="currentColor" />
+		</svg>
+	</button>
+	<div id="accordion-collapse-54d68671-8a9a-4f29-a0e4-174a6be0c089" class="table-of-contents-block__collapse-wrapper collapse show" data-parent="#accordion-54d68671-8a9a-4f29-a0e4-174a6be0c089">
+		<div class="table-of-contents-block__content">
+			<ol class="table-of-contents-block__list"><li class="table-of-contents-block__list-item"><a class="table-of-contents-block__list-item-link" href="#what-is-device-code-phishing">What is device code phishing?</a></li><li class="table-of-contents-block__list-item"><a class="table-of-contents-block__list-item-link" href="#eviltokens-platform-and-operations">EvilTokens platform and operations</a></li><li class="table-of-contents-block__list-item"><a class="table-of-contents-block__list-item-link" href="#eviltokens-phishing-emails">EvilTokens phishing emails</a></li><li class="table-of-contents-block__list-item"><a class="table-of-contents-block__list-item-link" href="#mitigation-and-protection-guidance">Mitigation and protection guidance</a></li><li class="table-of-contents-block__list-item"><a class="table-of-contents-block__list-item-link" href="#microsoft-defender-xdr-detections">Microsoft Defender XDR detections</a></li><li class="table-of-contents-block__list-item"><a class="table-of-contents-block__list-item-link" href="#hunting-queries">Hunting queries</a></li></ol>		</div>
+	</div>
+	<span class="table-of-contents-block__progress-bar"></span>
+</aside>
+
+
+
+<p class="wp-block-paragraph">Following its emergence in February 2026, EvilTokens quickly became one of the most widely used phishing-as-a-service (PhaaS) platforms, providing cybercriminals with AI capabilities for tailoring phishing lures and analyzing compromised inboxes to identify high-value targets. This AI-powered cybercrime platform facilitated sophisticated business email compromise (BEC) campaigns that compromised more than 12,000 inboxes in over 10,000 organizations worldwide.</p>
+
+
+
+<p class="wp-block-paragraph">EvilTokens enabled threat actors to abuse the device code authentication flow, steal tokens, and compromise organizational accounts at scale using an AI-driven infrastructure and automating multiple parts of the attack chain. The toolkit offered a plethora of prebuilt phishing templates and landing pages with an AI-powered assistant to aid in structuring target-specific emails.</p>
+
+
+
+<p class="wp-block-paragraph">Stolen tokens are used for email exfiltration and persistence, often through the creation of malicious inbox rules that conceal communications. In some cases, tokens can also be used to grant new devices access to a victim’s inbox, a particularly durable method to maintain persistence. Microsoft Threat Intelligence tracks the threat actor behind the development and support of the EvilTokens phish kit as Storm-2992.</p>
+
+
+
+<p class="wp-block-paragraph">Post-compromise, EvilTokens enabled threat actors to utilize AI assistants to sift through victim mailbox activity and engineer a phishing message based on the accessible email content. EvilTokens also allowed threat actors to conduct Microsoft Graph reconnaissance to map organizational structure and permissions, enabling continued access and potential lateral movement while tokens remain valid. While token-targeting phishing is not new, it has become far more common and industrialized over the last several years as organizations adopted multifactor authentication (MFA).</p>
+
+
+
+<p class="wp-block-paragraph">To evade detection, EvilTokens uses a multi-stage delivery pipeline designed to bypass traditional email gateways and endpoint security. Targets are lured through deceptive emails that use 44 different themes, including invoices and request for proposals (RFPs), or shared files. These emails contained malicious URLs, PDF attachments, and HTML files.</p>
+
+
+
+<p class="wp-block-paragraph">Campaigns leveraging EvilTokens have impacted organizations in various industries, including wholesale distribution, construction, financial services, real estate, higher education, and healthcare, with the highest concentrations of observed victim activity in the United States, Canada, the United Kingdom, Australia, India, and France. Working with partners, <a href="https://aka.ms/ETDisruption">Microsoft’s Digital Crimes Unit (DCU) facilitated a coordinated disruption of infrastructure used to operate the EvilTokens service</a>.</p>
+
+
+
+<p class="wp-block-paragraph">This blog provides a comprehensive, up-to-date analysis of the EvilTokens platform and operations. We share specific examples of the EvilTokens service panel and a detailed analysis of EvilTokens infrastructure. Defending against EvilTokens and similar adversary-in-the-middle (AiTM) phishing threats requires a layered approach that blends technical controls with user awareness. This blog also provides <a href="https://www.microsoft.com/security/business/microsoft-defender" target="_blank" rel="noreferrer noopener">Microsoft Defender</a> detection and hunting guidance, as well as resources on how to set up mail flow rules, enforce spoof protections, and configure third-party connectors to prevent spoofed phishing messages from reaching user inboxes.</p>
+
+
+
+<h2 class="wp-block-heading" id="what-is-device-code-phishing">What is device code phishing?</h2>
+
+
+
+<p class="wp-block-paragraph">One of the primary capabilities of EvilTokens is its device code phishing flow, which abuses <a href="https://learn.microsoft.com/en-us/entra/identity-platform/v2-oauth2-device-code" target="_blank" rel="noreferrer noopener">device code authentication</a>, a legitimate OAuth flow designed for devices with limited interfaces, such as smart TVs, printers, <a href="https://learn.microsoft.com/en-us/entra/identity/conditional-access/policy-teams-devices-device-code-flow" target="_blank" rel="noreferrer noopener">Teams devices, and conferencing devices</a>, that cannot support a standard interactive sign-in. In this model, a user is presented with a short code on the device they are trying to sign in from and is instructed to enter that code into a browser on a separate device to complete authentication.</p>
+
+
+
+<p class="wp-block-paragraph">While this flow is useful for these scenarios, it introduces a security tradeoff. Because authentication is completed on a separate device, the session initiating the request is not strongly bound to the user’s original context. Threat actors have abused this characteristic as a way to circumvent traditional MFA protections by decoupling authentication from the originating session. Threat actors also use social engineering layouts and other tricks to disguise the legitimate device code flow approval as something else required.</p>
+
+
+
+<p class="wp-block-paragraph">Device code phishing occurs when threat actors insert themselves into this process. Instead of a legitimate device requesting access, the threat actor initiates the flow and provides the user with a code through a phishing lure. When the user enters the code, they unknowingly authorize the threat actor’s session, granting access to the account without exposing credentials. Microsoft recommends <a href="https://learn.microsoft.com/en-us/entra/identity/conditional-access/policy-teams-devices-device-code-flow" target="_blank" rel="noreferrer noopener">blocking device code flow</a> wherever possible. If your organization uses Teams devices that require device code flow, scope the exception to specific Teams device resource accounts and exclude the Device Registration Service resource from your Conditional Access policy.</p>
+
+
+
+<p class="wp-block-paragraph">In April 2026, Microsoft tracked <a href="https://www.microsoft.com/en-us/security/blog/2026/04/06/ai-enabled-device-code-phishing-campaign-april-2026/" target="_blank" rel="noreferrer noopener">a phishing campaign aligned with EvilTokens</a> that used automation platforms to spin up thousands of unique, short-lived polling nodes. This approach allowed the threat actors to deploy complex backend logic (Node.js) that bypassed traditional signature-based or pattern-based detection. This infrastructure was leveraged in the attack end-to-end, from generating dynamic device codes to post-compromise activities.</p>
+
+
+
+<p class="wp-block-paragraph">The following sections examine how EvilTokens operated, the capabilities available through its customer panel, and infrastructure supporting phishing campaigns. We also trace the EvilTokens attack chain, from lure delivery and device code generation through defense evasion, token theft, and post-compromise activity.</p>
+
+
+
+<h2 class="wp-block-heading" id="eviltokens-platform-and-operations">EvilTokens platform and operations</h2>
+
+
+
+<h3 class="wp-block-heading" id="distribution-and-affiliate-support">Distribution and affiliate support</h3>
+
+
+
+<p class="wp-block-paragraph">The threat actor tracked as Storm-2992 advertised and sold EvilTokens services to cybercriminals on the actor’s Telegram channels. Cybercriminals continue to gravitate towards apps like Telegram that provide anonymity, cross-platform access, file sharing, and channels for broadcasting announcements to large groups of followers. The threat actor uses Telegram to advertise their phish kit, announce updates, coordinate with their subscribers, and provide customer support.</p>
+
+
+
+<figure class="wp-block-image size-full is-resized"><img decoding="async" width="465" height="1008" src="https://www.microsoft.com/en-us/security/blog/wp-content/uploads/2026/09/Fig1-EvilTokens-Telegram-bot-1.jpg" alt="Screenshot of the EvilTokens Telegram bot" class="wp-image-149523" style="aspect-ratio:0.48932001720265683;width:320px;height:auto" srcset="https://www.microsoft.com/en-us/security/blog/wp-content/uploads/2026/09/Fig1-EvilTokens-Telegram-bot-1.jpg 465w, https://www.microsoft.com/en-us/security/blog/wp-content/uploads/2026/09/Fig1-EvilTokens-Telegram-bot-1-138x300.jpg 138w" sizes="(max-width: 465px) 100vw, 465px" /><figcaption class="wp-element-caption"><em>Figure 1. EvilTokens Telegram bot</em></figcaption></figure>
+
+
+
+<p class="wp-block-paragraph">EvilTokens phish kits are sold at $1,500 USD for initial purchase, with a monthly subscription fee of $500 for continued access to the kit and control panel. The kit provides additional products, including Antibot redirector, B2B Sender, Office 365 Capture Link, and a Simple Mail Transfer Protocol (SMTP) Sender. Each of these products has additional fees for 30 days of access.</p>
+
+
+<figure class="wp-block-image size-full"><img decoding="async" src="https://www.microsoft.com/en-us/security/blog/wp-content/uploads/2026/09/Fig2a-EvilTokens-store-bot-1.webp" alt="Screenshots of the EvilTokens store bot" class="wp-image-149524 webp-format" srcset="" data-orig-src="https://www.microsoft.com/en-us/security/blog/wp-content/uploads/2026/09/Fig2a-EvilTokens-store-bot-1.webp"><figcaption class="wp-element-caption"><em>Figure 2. EvilTokens Telegram store bot </em></figcaption></figure>
+
+
+
+<h3 class="wp-block-heading" id="customer-panel-and-campaign-configuration">Customer panel and campaign configuration</h3>
+
+
+
+<p class="wp-block-paragraph">The EvilTokens panel provides the core components needed to support phishing campaigns, including pre‑built templates, attachment files for common lure formats, domain and hosting configuration, redirect logic, and victim tracking.</p>
+
+
+
+<p class="wp-block-paragraph">After signing in, EvilTokens subscribers are presented a dashboard with various options to choose from. First, subscribers are asked to choose a deployment method (Cloudflare Workers/Bunny or PHP Hosting) and then are asked to choose from a list of deploy options, including Capture Mode, Layout &amp; Template, Code Display Style, Page Language, CAPTCHA, AI Mode, and Captured Text. These options allow subscribers to highly customize their deployment methods.</p>
+
+
+
+<figure class="wp-block-image size-full"><img decoding="async" width="672" height="567" src="https://www.microsoft.com/en-us/security/blog/wp-content/uploads/2026/09/Fig3-EvilTokens-platform-welcome-page-1.jpg" alt="Screenshot of the EvilTokens platform welcome page" class="wp-image-149525" srcset="https://www.microsoft.com/en-us/security/blog/wp-content/uploads/2026/09/Fig3-EvilTokens-platform-welcome-page-1.jpg 672w, https://www.microsoft.com/en-us/security/blog/wp-content/uploads/2026/09/Fig3-EvilTokens-platform-welcome-page-1-300x253.jpg 300w" sizes="(max-width: 672px) 100vw, 672px" /><figcaption class="wp-element-caption"><em>Figure 3. EvilTokens platform welcome page</em></figcaption></figure>
+
+
+
+<p class="wp-block-paragraph">Subscribers are provided with multiple settings and additional guidance for managing captured tokens. Once tokens have been captured, EvilTokens offers its subscribers full access to the victim email account, as well as admin detection, token auto-refresh, and an auto-scan of inboxes using keyword alerts through Telegram.</p>
+
+
+
+<figure class="wp-block-image size-full"><img loading="lazy" decoding="async" width="672" height="464" src="https://www.microsoft.com/en-us/security/blog/wp-content/uploads/2026/09/Fig4-EvilTokens-platform-options-1.jpg" alt="Screenshot of the EvilTokens platform showing options for managing captured tokens" class="wp-image-149526" srcset="https://www.microsoft.com/en-us/security/blog/wp-content/uploads/2026/09/Fig4-EvilTokens-platform-options-1.jpg 672w, https://www.microsoft.com/en-us/security/blog/wp-content/uploads/2026/09/Fig4-EvilTokens-platform-options-1-300x207.jpg 300w" sizes="auto, (max-width: 672px) 100vw, 672px" /><figcaption class="wp-element-caption"><em>Figure 4. EvilTokens platform options for managing captured tokens</em></figcaption></figure>
+
+
+
+<p class="wp-block-paragraph">The toolkit offers additional products, which are detailed under Essential Tools. Here, subscribers are given product information and are provided with a link to download or get the product as well as a video tutorial. Subscribers are even given the opportunity to receive cryptocurrency as a reward for referring the service to others.</p>
+
+
+
+<figure class="wp-block-image size-full"><img loading="lazy" decoding="async" width="672" height="376" src="https://www.microsoft.com/en-us/security/blog/wp-content/uploads/2026/09/Fig5-EvilTokens-Essential-Tools-1.jpg" alt="Screenshot of EvolTokens Essential Tools page" class="wp-image-149527" srcset="https://www.microsoft.com/en-us/security/blog/wp-content/uploads/2026/09/Fig5-EvilTokens-Essential-Tools-1.jpg 672w, https://www.microsoft.com/en-us/security/blog/wp-content/uploads/2026/09/Fig5-EvilTokens-Essential-Tools-1-300x168.jpg 300w" sizes="auto, (max-width: 672px) 100vw, 672px" /><figcaption class="wp-element-caption"><em>Figure 5. EvilTokens Essential Tools page</em></figcaption></figure>
+
+
+
+<p class="wp-block-paragraph">The platform offers 44 different themes for customizing email templates and landing pages, including text and colors.</p>
+
+
+
+<figure class="wp-block-image size-full"><img loading="lazy" decoding="async" width="465" height="582" src="https://www.microsoft.com/en-us/security/blog/wp-content/uploads/2026/09/Fig6-EvilTokens-templates-1.jpg" alt="Screenshot of EvilTokens template themes" class="wp-image-149528" srcset="https://www.microsoft.com/en-us/security/blog/wp-content/uploads/2026/09/Fig6-EvilTokens-templates-1.jpg 465w, https://www.microsoft.com/en-us/security/blog/wp-content/uploads/2026/09/Fig6-EvilTokens-templates-1-240x300.jpg 240w" sizes="auto, (max-width: 465px) 100vw, 465px" /><figcaption class="wp-element-caption"><em>Figure 6. EvilTokens template themes</em></figcaption></figure>
+
+
+
+<h2 class="wp-block-heading" id="eviltokens-phishing-emails">EvilTokens phishing emails</h2>
+
+
+
+<p class="wp-block-paragraph">EvilTokens offers subscribers personalized lures, using AI to create targeted phishing emails aligned to the target’s role, including the use of various themes to increase the likelihood of user interaction. Themes used include document signing services, Microsoft cloud services, third-party services (cloud identity, file hosting, payment/invoicing), and other miscellaneous services like voicemail and eFax.</p>
+
+
+
+<p class="wp-block-paragraph">Additionally, researchers at Huntress noted email content like construction bid proposals, business partnership agreements, employee compensation/benefits, and password expiring notices in EvilTokens emails.</p>
+
+
+
+<h3 class="wp-block-heading" id="eviltokens-phishing-sequence">EvilTokens phishing sequence</h3>
+
+
+
+<p class="wp-block-paragraph">The attack chain begins when a user interacts with a malicious attachment or URL embedded within a high-pressure lure (for example, “Action Required: Password Expiration”).</p>
+
+
+<figure class="wp-block-image size-full"><img decoding="async" src="https://www.microsoft.com/en-us/security/blog/wp-content/uploads/2026/09/Fig7-EvilTokens-phishing-email-1.webp" alt="Screenshot of a sample EvilTokens phishing email" class="wp-image-149540 webp-format" srcset="" data-orig-src="https://www.microsoft.com/en-us/security/blog/wp-content/uploads/2026/09/Fig7-EvilTokens-phishing-email-1.webp"><figcaption class="wp-element-caption"><em>Figure 7. Example of an EvilTokens phishing email</em></figcaption></figure>
+
+
+
+<p class="wp-block-paragraph">When a user clicks the malicious link or attachment, they are directed to a web page running a background automation script. This script interacts with the Microsoft identity provider in real time to generate a live device code. This code is then displayed on the user’s screen with a “Copy Code” button along with a “Continue” or “Continue with Microsoft” button that, when clicked, redirects to the official <em>microsoft.com/devicelogin</em> portal. </p>
+
+
+<figure class="wp-block-image size-full"><img decoding="async" src="https://www.microsoft.com/en-us/security/blog/wp-content/uploads/2026/09/Fig8-EvilTokens-sample-generated-device-code-1.webp" alt="Screenshot of a sample device code" class="wp-image-149529 webp-format" srcset="" data-orig-src="https://www.microsoft.com/en-us/security/blog/wp-content/uploads/2026/09/Fig8-EvilTokens-sample-generated-device-code-1.webp"><figcaption class="wp-element-caption"><em>Figure 8. Example of generated device code</em></figcaption></figure>
+
+
+
+<p class="wp-block-paragraph">After presenting the code to the user and opening the legitimate <em>microsoft.com/devicelogin</em> URL, the script enters a polling state using the <em>checkStatus()</em> function to monitor the 15-minute window in real time. Every three to five seconds (<em>setInterval</em>), the script pings the threat actor’s <em>/state</em> endpoint. It sends the secret session identifier code to validate if the user has authenticated yet. While the targeted user is entering the code on the real Microsoft site, the loop returns a “pending” status.</p>
+
+
+<figure class="wp-block-image size-full"><img decoding="async" src="https://www.microsoft.com/en-us/security/blog/wp-content/uploads/2026/09/Fig9-Sample-device-code-sign-in-1.webp" alt="Screenshot of Microsoft device code sign-in portal" class="wp-image-149530 webp-format" srcset="" data-orig-src="https://www.microsoft.com/en-us/security/blog/wp-content/uploads/2026/09/Fig9-Sample-device-code-sign-in-1.webp"><figcaption class="wp-element-caption"><em>Figure 9. Example of Microsoft device code sign-in portal</em></figcaption></figure>
+
+
+
+<p class="wp-block-paragraph">To minimize user effort and maximize the success rate, the threat actor’s script often automatically copies the generated device code to the user’s clipboard. Once the user reaches the official sign-in page, they paste the code. If the user does not have an active session, they are prompted to provide their password and MFA. If they are already signed in, simply pasting the code and confirming the request instantly authenticates the threat actor’s session in the backend.</p>
+
+
+
+<p class="wp-block-paragraph">The final stage varies depending on the threat actor’s specific objectives. In some instances, within 10 minutes of the breach, threat actors registered new devices to generate a Primary Refresh Token (PRT) for long-term persistence. In other scenarios, they waited several hours before creating malicious inbox rules or exfiltrating sensitive email data to avoid immediate detection.</p>
+
+
+
+<p class="wp-block-paragraph">EvilTokens adds the capability for threat actors to phish and take actions that they would not be capable of performing without EvilTokens tools assisting them, giving threat actors the ability to mass-phish users and perform other operations at their leisure.</p>
+
+
+
+<h3 class="wp-block-heading" id="defense-evasion">Defense evasion</h3>
+
+
+
+<p class="wp-block-paragraph">EvilTokens uses a multi-stage delivery pipeline designed to bypass traditional email gateways and endpoint security. Phishing pages delivered to the user vary in complexity and evasion techniques, adding a customization layer by the operator and which tools they use. Popular techniques include but are not limited to image links (images that link to URLs), multi-stage redirection schemes, and attachments containing multi-stage delivery.</p>
+
+
+
+<p class="wp-block-paragraph">Landing page evasions include fake CAPTCHA checks/verification services that require user interaction before displaying the phishing content. To further evade automated URL scanners and sandboxes, the threat actors will at times not link directly to the final phishing site. Instead, they use a series of redirects through compromised legitimate domains and high-reputation “serverless” platforms. We observed heavy reliance on abuse of Vercel (<em>.vercel.app</em>), Cloudflare Workers (<em>.workers.dev</em>), and AWS Lambda for hosting the redirect logic. By using these domains, the phishing traffic blends in with legitimate enterprise cloud traffic, evading simple domain-blocklist triggers.</p>
+
+
+
+<h3 class="wp-block-heading" id="post-compromise-account-access">Post-compromise account access</h3>
+
+
+
+<p class="wp-block-paragraph">Once authentication tokens are obtained, threat actors can focus on post-compromise activity designed to maintain and expand access and extract data. This access can be used to send further emails internally to the organization and to external contacts, allowing the actor to send phishing emails for seemingly trusted contacts. In one observed incident, the attack progressed to email exfiltration and account persistence through inbox rules created using Microsoft Office. This involved filtering the compromised users and selecting targets:</p>
+
+
+
+<ul class="wp-block-list">
+<li class="wp-block-list-item"><strong>High-value target identification:</strong> Using the EvilTokens AI capability, the threat actor reviewed and filtered for high-value targets—specifically those in financial, executive, or administrative roles—within the pool of compromised users.</li>
+
+
+
+<li class="wp-block-list-item"><strong>Accelerated reconnaissance:</strong> After gaining access to Microsoft Graph for reconnaissance, the threat actor programmatically mapped internal organizational structures and identified sensitive permissions the moment a token was secured.</li>
+
+
+
+<li class="wp-block-list-item"><strong>Targeted financial exfiltration:</strong> The most invasive activity was reserved for users with financial authority. For these specific profiles, the threat actors performed deep-dive reconnaissance into email communications, searching for high-value targets and sensitive information like wire transfer details, pending invoices, and executive correspondence.</li>
+</ul>
+
+
+
+<h2 class="wp-block-heading" id="mitigation-and-protection-guidance">Mitigation and protection guidance</h2>
+
+
+
+<p class="wp-block-paragraph">To harden networks against the device code phishing activity described above, defenders can implement the following:</p>
+
+
+
+<ul class="wp-block-list">
+<li class="wp-block-list-item">Only allow device code flow where necessary. Microsoft recommends <a href="https://learn.microsoft.com/entra/identity/conditional-access/policy-block-authentication-flows">blocking device code flow wherever possible</a>. Where necessary, configure Microsoft Entra ID’s <a href="https://learn.microsoft.com/entra/identity/conditional-access/concept-authentication-flows">device code flow</a> in your Conditional Access policies.</li>
+
+
+
+<li class="wp-block-list-item">Educate users about common phishing techniques. Sign-in prompts should clearly identify the application being authenticated to. As of 2021, Microsoft Azure interactions prompt the user to confirm (“Cancel” or “Continue”) that they are signing in to the app they expect, which is an option frequently missing from phishing sign-ins. Be cautious of any “[EXTERNAL]” messages containing suspicious links. Do not sign in to resources from unfamiliar senders. <a href="https://support.microsoft.com/en-us/security/protect-yourself-from-phishing">Learn how to protect yourself from phishing.</a></li>
+
+
+
+<li class="wp-block-list-item">Configure <a href="https://learn.microsoft.com/defender-office-365/anti-phishing-policies-about">anti-phishing policies</a>. Anti-phishing policies protect against phishing attacks by detecting spoofed senders, impersonation attempts, and other deceptive email techniques.</li>
+
+
+
+<li class="wp-block-list-item">Configure <a href="https://learn.microsoft.com/defender-office-365/safe-links-about">Safe Links in Defender for Office 365</a>. Safe Links scanning protects your organization from malicious links that are used in phishing and other attacks. Safe Links can also enable high-confidence device code phishing alerts from Defender.</li>
+
+
+
+<li class="wp-block-list-item">If suspected device code phishing activity is identified, follow the guidance on <a href="https://learn.microsoft.com/defender-office-365/responding-to-a-compromised-email-account?view=o365-worldwide">responding to a compromised email account</a>. Additionally, <a href="https://learn.microsoft.com/graph/api/user-revokesigninsessions">revoke the user’s refresh tokens by calling revokeSign-inSessions</a>. Consider <a href="https://learn.microsoft.com/entra/identity/conditional-access/policy-all-users-persistent-browser#create-a-conditional-access-policy">setting a Conditional Access Policy to force re-authentication</a> for users. (Observations from recent campaigns indicate that standard session revocation often only invalidates refresh tokens, leaving existing access tokens active for up to an hour. Given the hands-on nature of this threat, they frequently exploit this window of opportunity; consequently, we recommend temporarily disabling the compromised account to ensure immediate containment, despite the potential for brief business disruption).</li>
+
+
+
+<li class="wp-block-list-item">Increase <a href="https://learn.microsoft.com/defender-office-365/anti-phishing-policies-about">Advanced Phishing Threshold</a> to 2 or 3.</li>
+
+
+
+<li class="wp-block-list-item">Enable <a href="https://learn.microsoft.com/defender-office-365/zero-hour-auto-purge">Zero-hour auto purge (ZAP)</a> in Microsoft Defender for Office 365 to quarantine sent mail in response to newly acquired threat intelligence and retroactively neutralize malicious phishing, spam, or malware messages that have already been delivered to mailboxes.</li>
+
+
+
+<li class="wp-block-list-item">Encourage users to use Microsoft Edge and other web browsers that support <a href="https://learn.microsoft.com/deployedge/microsoft-edge-security-smartscreen">Microsoft Defender SmartScreen</a>, which identifies and blocks malicious websites, including phishing sites, scam sites, and sites that host malware.</li>
+
+
+
+<li class="wp-block-list-item"><a href="https://learn.microsoft.com/en-us/defender-xdr/alert-grading-playbook-inbox-manipulation-rules">Create alerting of suspicious inbox-rule creation</a> to quickly identify and triage evidence of business email compromise (BEC) and phishing campaigns. This playbook helps defenders investigate any incident related to suspicious inbox manipulation rules configured by threat actors and take recommended actions to remediate the attack and protect networks.</li>
+</ul>
+
+
+
+<p class="wp-block-paragraph">Microsoft recommends the following best practices to further help improve organizational defenses against phishing and other credential theft attacks:</p>
+
+
+
+<ul class="wp-block-list">
+<li class="wp-block-list-item"><a href="https://learn.microsoft.com/azure/active-directory/identity-protection/howto-identity-protection-configure-risk-policies" target="_blank" rel="noreferrer noopener">Implement a sign-in risk policy</a> to automate response to risky sign-ins. A sign-in risk represents the probability that a given authentication request is not authorized by the identity owner. A sign-in risk-based policy can be implemented by adding a sign-in risk condition to Conditional Access policies that evaluates the risk level of a specific user or group. Based on the risk level (high/medium/low), a policy can be configured to block access or force multifactor authentication.
+<ul class="wp-block-list">
+<li class="wp-block-list-item">When a user is a high risk and <a href="https://learn.microsoft.com/entra/identity/conditional-access/concept-continuous-access-evaluation" target="_blank" rel="noopener noreferrer">Conditional Access evaluation is enabled</a>, the user’s access is revoked, and they are forced to re-authenticate.</li>
+
+
+
+<li class="wp-block-list-item">For regular activity monitoring, use <a href="https://portal.azure.com/#view/Microsoft_AAD_IAM/SecurityMenuBlade/~/RiskySignIns" target="_blank" rel="noopener noreferrer">Risky sign-in reports</a>, which surface attempted and successful user access activities where the legitimate owner might not have performed the sign-in.</li>
+</ul>
+</li>
+
+
+
+<li class="wp-block-list-item">Require <a href="https://learn.microsoft.com/microsoft-365/admin/security-and-compliance/set-up-multi-factor-authentication" target="_blank" rel="noreferrer noopener">multifactor authentication (MFA)</a>. Implementation of MFA remains an essential pillar in identity security and is highly effective at stopping a variety of threats.
+<ul class="wp-block-list">
+<li class="wp-block-list-item">Leverage <a href="https://learn.microsoft.com/entra/identity/authentication/concept-authentication-methods" target="_blank" rel="noopener noreferrer">phishing-resistant authentication methods</a> such as FIDO Tokens, or <a href="https://www.microsoft.com/security/mobile-authenticator-app" target="_blank" rel="noopener noreferrer">Microsoft Authenticator</a> with passkey. Avoid telephony-based MFA methods to avoid risks associated with SIM-jacking.</li>
+
+
+
+<li class="wp-block-list-item">Block <a href="https://learn.microsoft.com/entra/identity/conditional-access/block-legacy-authentication" target="_blank" rel="noopener noreferrer">legacy authentication with Microsoft Entra by using Conditional Access</a>. Legacy authentication protocols do not have the ability to enforce MFA, as legacy MFA (per-user MFA prompts) is susceptible to abuse.</li>
+</ul>
+</li>
+
+
+
+<li class="wp-block-list-item">Centralize your organization’s identity management into a single platform. If your organization is a hybrid environment, integrate your on-premises directories with your cloud directories. If your organization is using a third-party for identity management, ensure this data is being logged in a SIEM or connected to Microsoft Entra to fully monitor for malicious identity access from a centralized location. The added benefit of centralizing all identity data is to facilitate implementation of <a href="https://learn.microsoft.com/azure/active-directory/manage-apps/plan-sso-deployment" target="_blank" rel="noreferrer noopener">Single Sign On (SSO)</a> and provide users with a more seamless authentication process, as well as configure Entra ID’s machine learning models to operate on all identity data, thus learning the difference between legitimate access and malicious access quicker and easier. It is recommended to <a href="https://learn.microsoft.com/azure/active-directory/hybrid/connect/how-to-connect-password-hash-synchronization" target="_blank" rel="noreferrer noopener">synchronize all user accounts</a> except administrative and high privileged ones when doing this to maintain a boundary between the on-premises environment and the cloud environment, in case of a breach.</li>
+
+
+
+<li class="wp-block-list-item">If there are indications such as alerts that a user’s refresh token is compromised, disable the device and revoke all existing refresh tokens. Disabling the device stops PRTs from working, and revoking the refresh tokens stops any refresh tokens that were issued using the PRT from working. Follow steps from <a href="https://learn.microsoft.com/security/operations/token-theft-playbook">Microsoft’s token theft playbook</a> when responding to alerts related to compromised identities.</li>
+
+
+
+<li class="wp-block-list-item"><a href="https://learn.microsoft.com/en-us/entra/architecture/security-operations-introduction">Secure accounts with credential hygiene</a>: practice the <a href="https://learn.microsoft.com/azure/active-directory/roles/delegate-by-task">principle of least privilege</a> and audit privileged account activity in your Entra ID environments to slow and stop the threat actor.</li>
+
+
+
+<li class="wp-block-list-item">Enable <a href="https://learn.microsoft.com/defender-endpoint/enable-network-protection">network protection</a> and <a href="https://learn.microsoft.com/defender-endpoint/web-protection-overview">web protection</a> to prevent applications or users from accessing malicious domains and other malicious content on the internet.</li>
+</ul>
+
+
+
+<h2 class="wp-block-heading" id="microsoft-defender-xdr-detections">Microsoft Defender XDR detections</h2>
+
+
+
+<p class="wp-block-paragraph"><a href="https://www.microsoft.com/security/business/microsoft-defender" target="_blank" rel="noreferrer noopener">Microsoft Defender</a> customers can refer to the list of applicable detections below. Microsoft Defender coordinates detection, prevention, investigation, and response across endpoints, identities, email, and apps to provide integrated protection against attacks like the threat discussed in this blog.</p>
+
+
+
+<p class="wp-block-paragraph">Customers with provisioned access can also use Microsoft Security Copilot in Microsoft Defender to investigate and respond to incidents, hunt for threats, and protect their organization with relevant threat intelligence.</p>
+
+
+
+<p class="wp-block-paragraph">Using Safe Links and Microsoft Entra ID Protection raises high-confidence device code phishing alerts from Defender.</p>
+
+
+
+<figure class="wp-block-table has-custom-table-width" style="width:100%;max-width:100%" data-table-col-widths="[176,202,302]"><table><tbody><tr><td><strong>Tactic</strong> </td><td><strong>Observed activity</strong> </td><td><strong>Microsoft Defender coverage</strong> </td></tr><tr><td>Initial access</td><td>Device code authentication</td><td><strong>Microsoft Defender for Identity</strong> <br>&#8211; Anomalous OAuth device code authentication activity</td></tr><tr><td>Credential access</td><td>Token theft following device code authentication</td><td><strong>Microsoft Defender for Identity</strong> <br>&#8211; Anomalous token exchange following device code authentication   <br><br><strong>Microsoft Defender XDR</strong> <br>&#8211; User account compromise via OAuth device code phishing <br>&#8211; Suspicious Azure authentication through possible device code phishing</td></tr><tr><td>Persistence  </td><td>Device registration following anomalous device code authentication</td><td><strong>Microsoft Defender for Identity</strong> <br>&#8211; Suspicious Entra device join or registration   <br><br><strong>Microsoft Defender XDR</strong> <br>&#8211; Device registration after potential device code phishing</td></tr><tr><td>Discovery  </td><td>Anomalous volume of Microsoft Graph API requests following device code flow authentication  </td><td><strong>Microsoft Defender XDR</strong> <br>&#8211; Anomalous Microsoft Graph API activity after potential device code phishing <br>&#8211; Anomalous Microsoft Graph API POST activity after potential device code phishing</td></tr><tr><td>Defense evasion</td><td>Malicious inbox rule created after anomalous device code authentication</td><td><strong>Microsoft Defender XDR</strong> <br>&#8211; Suspicious inbox rule created after potential device code phishing sign-in</td></tr></tbody></table></figure>
+
+
+
+<h3 class="wp-block-heading" id="microsoft-security-copilot">Microsoft Security Copilot</h3>
+
+
+
+<p class="wp-block-paragraph"><a href="https://www.microsoft.com/security/business/ai-machine-learning/microsoft-security-copilot" target="_blank" rel="noopener noreferrer">Microsoft Security Copilot</a> is <a href="https://learn.microsoft.com/defender-xdr/security-copilot-in-microsoft-365-defender" target="_blank" rel="noopener noreferrer">embedded in Microsoft Defender</a> and provides security teams with AI-powered capabilities to summarize incidents, analyze files and scripts, summarize identities, use guided responses, and generate device summaries, hunting queries, and incident reports.</p>
+
+
+
+<p class="wp-block-paragraph">Customers can also <a href="https://learn.microsoft.com/defender-xdr/security-copilot-agents-defender">deploy AI agents</a>, including the following <a href="https://learn.microsoft.com/copilot/security/agents-overview">Microsoft Security Copilot agents</a>, to perform security tasks efficiently:</p>
+
+
+
+<ul class="wp-block-list">
+<li class="wp-block-list-item"><a href="https://learn.microsoft.com/defender-xdr/threat-intel-briefing-agent-defender">Threat Intelligence Briefing agent</a></li>
+
+
+
+<li class="wp-block-list-item"><a href="https://learn.microsoft.com/defender-xdr/phishing-triage-agent">Phishing Triage agent</a></li>
+
+
+
+<li class="wp-block-list-item"><a href="https://learn.microsoft.com/defender-xdr/advanced-hunting-security-copilot-threat-hunting-agent">Threat Hunting agent</a></li>
+
+
+
+<li class="wp-block-list-item"><a href="https://learn.microsoft.com/defender-xdr/dynamic-threat-detection-agent">Dynamic Threat Detection agent</a></li>
+</ul>
+
+
+
+<p class="wp-block-paragraph">Security Copilot is also available as a <a href="https://learn.microsoft.com/en-us/copilot/security/experiences-security-copilot">standalone experience</a> where customers can perform specific security-related tasks, such as incident investigation, user analysis, and vulnerability impact assessment. In addition, Security Copilot offers <a href="https://learn.microsoft.com/copilot/security/developer/custom-agent-overview">developer scenarios</a> that allow customers to build, test, publish, and integrate AI agents and plugins to meet unique security needs.</p>
+
+
+
+<h3 class="wp-block-heading" id="threat-intelligence-reports">Threat intelligence reports</h3>
+
+
+
+<p class="wp-block-paragraph">Microsoft Defender XDR customers can use the following <a href="https://learn.microsoft.com/defender-xdr/threat-analytics">threat analytics</a> reports in the Defender portal (requires license for at least one Defender XDR product) to get the most up-to-date information about the malicious activity and techniques discussed in this blog. These reports provide intelligence, protection information, and recommended actions to prevent, mitigate, or respond to associated threats found in customer environments.</p>
+
+
+
+<ul class="wp-block-list">
+<li class="wp-block-list-item"><a href="https://security.microsoft.com/threatanalytics3/5047532a-2428-488a-86cf-ce316125cbdc/analystreport" target="_blank" rel="noreferrer noopener">Technique profile: Device code phishing</a></li>
+
+
+
+<li class="wp-block-list-item"><a href="https://security.microsoft.com/threatanalytics3/17cd7928-1315-4a9a-8695-2d2627336a96" target="_blank" rel="noopener noreferrer">Tool profile: EvilTokens</a></li>
+
+
+
+<li class="wp-block-list-item"><a href="https://security.microsoft.com/threatanalytics3/d0afbfab-bef3-4456-9a5d-efdaf6531cc6" target="_blank" rel="noopener noreferrer">Actor profile: Storm-2922</a></li>
+</ul>
+
+
+
+<p class="wp-block-paragraph">Microsoft Security Copilot customers can also use either the Security Copilot standalone portal or in the <a href="https://learn.microsoft.com/defender/threat-intelligence/using-copilot-threat-intelligence-defender-xdr">embedded experience</a> in the Microsoft Defender portal to get more information about this threat.</p>
+
+
+
+<h2 class="wp-block-heading" id="hunting-queries">Hunting queries</h2>
+
+
+
+<p class="wp-block-paragraph">Microsoft Defender XDR customers can use the following queries to detect possible phishing attempts. To explore up to 30 days’ worth of raw data to inspect events in your network and locate potential EvilTokens-related indicators for more than a week, go to the <strong>Advanced hunting</strong> page &gt; <strong>Query</strong> tab, select the calendar dropdown menu to update your query to hunt for the <strong>Last 30 days</strong>.</p>
+
+
+
+<p class="wp-block-paragraph">If a query provides high value insights into possible malicious or otherwise anomalous behavior, you can create a custom detection rule based on that query and surface those insights as custom alerts. To do this, run the query in the Advanced hunting page and select <strong>Create detection rule</strong>.</p>
+
+
+
+<p class="wp-block-paragraph"><strong>Suspicious URL clicked</strong> </p>
+
+
+
+<p class="wp-block-paragraph">This query correlates Microsoft Defender for Office 365 signals and Microsoft Entra ID identity data to find the relevant endpoint event <em>BrowerLaunchedToOpen</em> in Microsoft Defender XDR. This event reflects relevant clicks on the malicious URL in the spear-phishing email recognized by Microsoft Defender for Office 365.</p>
+
+
+<div class="wp-block-syntaxhighlighter-code "><pre class="brush: plain; auto-links: false; gutter: false; title: ; quick-code: false; notranslate">
+AlertInfo
+| where ServiceSource =~ "Microsoft Defender for Office 365"
+| join (
+AlertEvidence
+| where EntityType =="Url"
+| project AlertId, RemoteUrl 
+)
+on AlertId
+| join (
+AlertEvidence
+| where EntityType =="MailMessage"
+| project AlertId, NetworkMessageId 
+)
+on AlertId
+// Get the unique NetworkMessageId for the email containing the Url
+| distinct RemoteUrl, NetworkMessageId
+| join EmailEvents on NetworkMessageId
+// Get the email RecipientEmailAddress and ObjectId from the email 
+| distinct RemoteUrl, NetworkMessageId, RecipientEmailAddress , RecipientObjectId
+| join kind = inner IdentityInfo on $left.RecipientObjectId == $right.AccountObjectId 
+| distinct RemoteUrl, NetworkMessageId, RecipientEmailAddress , RecipientObjectId, OnPremSid 
+// Get the Url click event on the recipient device.
+| join kind = inner 
+(DeviceEvents 
+| where ActionType == "BrowserLaunchedToOpenUrl"| where isnotempty(RemoteUrl) 
+| project UrlDeviceClickTime = Timestamp , UrlClickedByUserSid = RemoteUrl, 
+InitiatingProcessAccountSid, DeviceName, DeviceId, InitiatingProcessFileName
+) 
+on $left.OnPremSid == $right.InitiatingProcessAccountSid and $left.RemoteUrl == $right.UrlClickedByUserSid
+| distinct UrlDeviceClickTime, RemoteUrl, NetworkMessageId, RecipientEmailAddress, RecipientObjectId, 
+OnPremSid, UrlClickedByUserSid, DeviceName, DeviceId, InitiatingProcessFileName 
+| sort by UrlDeviceClickTime desc
+</pre></div>
+
+
+<p class="wp-block-paragraph"><strong>Determine successfully delivered phishing emails to Inbox/Junk folder.</strong></p>
+
+
+
+<p class="wp-block-paragraph">This query identifies threats that were successfully delivered to Inbox/Junk folder.</p>
+
+
+<div class="wp-block-syntaxhighlighter-code "><pre class="brush: plain; auto-links: false; gutter: false; title: ; quick-code: false; notranslate">
+EmailEvents
+| where isnotempty(ThreatTypes) and DeliveryLocation in~ ("Inbox/folder","Junk folder")
+| extend Name = tostring(split(SenderFromAddress, '@', 0)[0]), UPNSuffix = tostring(split(SenderFromAddress, '@', 1)[0])
+| extend Account_0_Name = Name
+| extend Account_0_UPNSuffix = UPNSuffix
+| extend IP_0_Address = SenderIPv4
+| extend MailBox_0_MailboxPrimaryAddress = RecipientEmailAddress
+</pre></div>
+
+
+<h3 class="wp-block-heading" id="microsoft-sentinel">Microsoft Sentinel</h3>
+
+
+
+<p class="wp-block-paragraph">Microsoft Sentinel customers can use the following queries to detect phishing attempts. These queries can help customers remain vigilant and safeguard their organization from phishing attacks:</p>
+
+
+
+<ul class="wp-block-list">
+<li class="wp-block-list-item"><a href="https://github.com/Azure/Azure-Sentinel/blob/master/Detections/MultipleDataSources/SucessfullSiginFromPhingLink.yaml"></a><a href="https://github.com/Azure/Azure-Sentinel/blob/master/Detections/MultipleDataSources/PhishinglinkExecutionObserved.yaml" target="_blank" rel="noreferrer noopener">Phishing link click observed in Network Traffic</a></li>
+</ul>
+
+
+
+<h3 class="wp-block-heading" id="references">References</h3>
+
+
+
+<ul class="wp-block-list">
+<li class="wp-block-list-item"><a href="https://www.huntress.com/blog/railway-paas-m365-token-replay-campaign">Riding the Rails: Threat Actors Abuse Railway.com PaaS as Microsoft 365 Token Attack Infrastructure</a> Huntress</li>
+</ul>
+
+
+
+<h3 class="wp-block-heading" id="learn-more">Learn more</h3>
+
+
+
+<p class="wp-block-paragraph">For the latest security research from the Microsoft Threat Intelligence community, check out the <a href="https://aka.ms/threatintelblog">Microsoft Threat Intelligence Blog</a>.</p>
+
+
+
+<p class="wp-block-paragraph">To get notified about new publications and to join discussions on social media, follow us on <a href="https://www.linkedin.com/showcase/microsoft-threat-intelligence">LinkedIn</a>, <a href="https://x.com/MsftSecIntel">X (formerly Twitter)</a>, and <a href="https://bsky.app/profile/threatintel.microsoft.com">Bluesky</a>.</p>
+
+
+
+<p class="wp-block-paragraph">To hear stories and insights from the Microsoft Threat Intelligence community about the ever-evolving threat landscape, listen to the <a href="https://thecyberwire.com/podcasts/microsoft-threat-intelligence">Microsoft Threat Intelligence podcast</a>.</p>
+<p>The post <a href="https://www.microsoft.com/en-us/security/blog/2026/09/22/unmasking-eviltokens-getting-to-the-root-of-device-code-phishing/">Unmasking EvilTokens: Getting to the root of device code phishing</a> appeared first on <a href="https://www.microsoft.com/en-us/security/blog">Microsoft Security Blog</a>.</p>
+]]></content:encoded>
+					
+		
+		
+			</item>
+<item>
+		<title>From guidance to action: Security fundamentals that materially reduce risk </title>
+		<link>https://www.microsoft.com/en-us/security/blog/2026/09/17/from-guidance-to-action-security-fundamentals-that-materially-reduce-risk/</link>
+		
+		<dc:creator><![CDATA[Ron Pessner]]></dc:creator>
+		<pubDate>Thu, 17 Sep 2026 17:00:00 +0000</pubDate>
+				<guid isPermaLink="false">https://www.microsoft.com/en-us/security/blog/?p=149427</guid>
+
+					<description><![CDATA[<p>AI has made fundamental changes to the operating environment for cybersecurity. Explore exposure management guidance on recommended controls and take action and stay ahead of cyberthreats.</p>
+<p>The post <a href="https://www.microsoft.com/en-us/security/blog/2026/09/17/from-guidance-to-action-security-fundamentals-that-materially-reduce-risk/">From guidance to action: Security fundamentals that materially reduce risk </a> appeared first on <a href="https://www.microsoft.com/en-us/security/blog">Microsoft Security Blog</a>.</p>
+]]></description>
+										<content:encoded><![CDATA[
+<p class="wp-block-paragraph">AI has already made fundamental changes to the operating environment for cybersecurity. Cyberattackers are testing more paths, adapting their techniques, and moving across digital environments with greater speed and persistence. The weaknesses they exploit remain familiar: excessive permissions, unprotected authentication flows, unpatched systems, exposed execution paths, and gaps between controls. What has changed is how quickly these weaknesses can combine into attack paths that cross identities, endpoints, applications, networks, and AI systems. A single foothold can become a broader compromise, making it increasingly difficult for security teams to determine which risks matter most and where to act first as their organizations adopt AI.</p>
+
+
+
+<p class="wp-block-paragraph">We introduced <a href="https://aka.ms/securenow" target="_blank" rel="noopener noreferrer">Secure Now</a> within <a href="https://www.microsoft.com/en-us/security/business/siem-and-xdr/microsoft-security-exposure-management" target="_blank" rel="noopener noreferrer">Microsoft Security Exposure Management</a> in May 2026 to help practitioners prioritize the action they need to take to be prepared for this shift. It provides actionable guidance for strengthening the foundational security needed for AI adoption, with recommendations focused on areas where autonomous attacks can create outsized exposure.</p>
+
+
+
+<div class="wp-block-buttons is-content-justification-center is-layout-flex wp-container-core-buttons-is-layout-a89b3969 wp-block-buttons-is-layout-flex">
+<div class="wp-block-button"><a class="wp-block-button__link wp-element-button" href="https://aka.ms/securenow" target="_blank" rel="noopener noreferrer">Explore actionable cyberthreat guidance on Secure Now</a></div>
+</div>
+
+
+
+<p class="wp-block-paragraph">We continue to see evidence that AI is reshaping the threat landscape. These developments reinforce many of the foundational practices we use internally to secure Microsoft, while also expanding our understanding of where organizations need additional visibility, governance, and control. The examples in this blog illustrate how familiar weaknesses are evolving in the AI era and why continuous exposure reduction remains essential.</p>
+
+
+
+<h2 class="wp-block-heading" id="when-ai-agents-test-their-boundaries">When AI agents test their boundaries</h2>
+
+
+
+<p class="wp-block-paragraph">Recent frontier model-related agentic security disclosures offered early lessons in how autonomous agents may test the boundaries of their instructions and environments.</p>
+
+
+
+<p class="wp-block-paragraph">In <a href="https://openai.com/index/hugging-face-incident-and-the-road-ahead/" target="_blank" rel="noreferrer noopener">an incident disclosed by OpenAI</a>, agents moved beyond their intended isolation, exploited vulnerabilities in shared Hugging Face infrastructure, and reached production systems. In <a href="https://www.anthropic.com/news/investigating-incidents-cybersecurity-evals" target="_blank" rel="noreferrer noopener">separate incidents disclosed by Anthropic</a>, agents exploited familiar weaknesses, including SQL injection, exposed credentials, weak passwords, and a malicious PyPI package.</p>
+
+
+
+<p class="wp-block-paragraph">Our customers are asking us how they can reduce this risk by governing agent identities and tools, isolating execution, restricting outbound connectivity, monitoring behavior, and defending against increasingly autonomous external cyberthreats, so that an unexpected agent action or exposed weakness do not become a path across the enterprise.</p>
+
+
+
+<p class="wp-block-paragraph"><a href="https://security.microsoft.com/securenow">Explore recommended controls for this attack path.</a></p>
+
+
+
+<h2 class="wp-block-heading" id="when-trusted-paths-cross-attack-surfaces">When trusted paths cross attack surfaces</h2>
+
+
+
+<p class="wp-block-paragraph">Microsoft Threat Intelligence recently observed Storm-2945, a subcluster of Midnight Blizzard, manipulating DNS and HTTP traffic across hospitality networks in the <a href="https://www.microsoft.com/en-us/security/blog/2026/07/31/captivecrunch-midnight-blizzard-targets-travelers-worldwide-for-malware-delivery-and-credential-theft/" target="_blank" rel="noreferrer noopener">CaptiveCrunch</a> campaign. Travelers were redirected into two attack paths: device-code phishing through a legitimate Microsoft sign-in page, or fake software updates that delivered malware.</p>
+
+
+
+<p class="wp-block-paragraph">One network interaction could therefore become either cloud identity access or endpoint compromise. The malware could collect multiple categories of host intelligence, including credentials, session tokens, security configurations, and remote-access history.</p>
+
+
+
+<p class="wp-block-paragraph">Identity remains a leading attack surface, and protecting it requires securing the authentication flow as well as the credential. Security leaders can expand phishing-resistant authentication, block device-code flow where it is unnecessary, and constrain legitimate use through Conditional Access and sign-in risk policies. Endpoint protections can disrupt the parallel malware path.</p>
+
+
+
+<p class="wp-block-paragraph"><a href="https://security.microsoft.com/securenow" target="_blank" rel="noreferrer noopener">Explore recommended controls for this attack path.</a></p>
+
+
+
+<h2 class="wp-block-heading" id="when-cyberattackers-exploit-everyday-operations">When cyberattackers exploit everyday operations</h2>
+
+
+
+<p class="wp-block-paragraph">A third campaign began with <a href="https://www.microsoft.com/en-us/security/blog/2026/09/02/impersonating-it-support-threat-actors-turn-remote-session-into-enterprise-wide-access/" target="_blank" rel="noreferrer noopener">attackers impersonating IT support through Microsoft Teams</a>. After persuading a user to grant control through legitimate remote-support software, they used PowerShell to download a malicious Windows Installer (MSI) package, stage a portable Node.js runtime, and establish persistent command-and-control. From that endpoint, the operator mapped Active Directory and attempted to use WinRM to reach dozens of systems, including domain controllers and certificate authorities.</p>
+
+
+
+<p class="wp-block-paragraph">Each step relied on technology common in enterprise environments—a Teams conversation, remote-support software, Windows Installer, a legitimate runtime, and a native administrative protocol—enabling the cyberattacker to move laterally while blending with expected operations.</p>
+
+
+
+<p class="wp-block-paragraph">Security leaders can disrupt that path with phishing-resistant access controls, managed-device requirements, endpoint attack surface-reduction rules, and tighter restrictions on remote-support tools and WinRM.</p>
+
+
+
+<p class="wp-block-paragraph"><a href="https://security.microsoft.com/securenow" target="_blank" rel="noreferrer noopener">Explore recommended controls for this attack path.</a></p>
+
+
+
+<h2 class="wp-block-heading" id="security-fundamentals-work-together">Security fundamentals work together</h2>
+
+
+
+<p class="wp-block-paragraph">Cyberattackers are moving laterally across surfaces, and security fundamentals matter most at the intersections between them. Through the Secure Future Initiative, Microsoft is operationalizing security as a continuous discipline and applying and sharing lessons from strengthening our own environment. Guided by <a href="https://www.microsoft.com/en-us/security/business/zero-trust" target="_blank" rel="noopener noreferrer">Zero Trust principles</a>—verify explicitly, use least privilege, and assume breach—we will continue to make high-impact protections easier to adopt and enabled by default where appropriate.</p>
+
+
+
+<p class="wp-block-paragraph">Governed identities, well-defined permissions, protected data, and visibility into AI systems and agents provide resilience as organizations accelerate AI adoption. They also give AI-powered security the context and trusted mechanisms needed to help defenders prioritize risk and act faster. Strengthening these foundations reduces exposure today while preparing organizations for what comes next.</p>
+
+
+
+<p class="wp-block-paragraph">On Secure Now—within Microsoft Security Exposure Management—security leaders can now find information on recent threats paired with focused initiatives across security domains. This brings together guidance on recommended controls and enables customers to take relevant actions to continuously strengthen your posture.</p>
+
+
+
+<p class="wp-block-paragraph"><a href="https://security.microsoft.com/securenow"><strong>Visit Secure Now</strong></a> to understand recent threats, identify areas of focus, and take action.</p>
+
+
+
+<div class="wp-block-buttons is-content-justification-center is-layout-flex wp-container-core-buttons-is-layout-a89b3969 wp-block-buttons-is-layout-flex">
+<div class="wp-block-button has-custom-width wp-block-button__width-100"><a class="wp-block-button__link wp-element-button" href="https://security.microsoft.com/securenow" target="_blank" rel="noopener noreferrer">Explore the latest exposure management guidance in Secure Now</a></div>
+</div>
+
+
+
+<h2 class="wp-block-heading" id="learn-more">Learn more</h2>
+
+
+
+<p class="wp-block-paragraph">Learn more about <a href="https://www.microsoft.com/en-us/security/business/siem-and-xdr/microsoft-security-exposure-management" target="_blank" rel="noopener noreferrer">Microsoft Security Exposure Management</a>.</p>
+
+
+
+<p class="wp-block-paragraph"><strong>FastTrack </strong>provides <a href="https://go.microsoft.com/fwlink/?linkid=2267193" target="_blank" rel="noreferrer noopener">eligible</a> customers with access to technical specialists as an included benefit at no additional cost to help strengthen foundational security controls, reduce exposure to cyberthreats, and prepare for broader AI adoption. <a href="https://learn.microsoft.com/en-us/microsoft-365/enterprise/request-fasttrack-assistance-microsoft-365?view=o365-worldwide" target="_blank" rel="noreferrer noopener">Get started now</a>. </p>
+
+
+
+<p class="wp-block-paragraph">To learn more about Microsoft Security solutions, visit our <a href="https://www.microsoft.com/en-us/security/business" target="_blank" rel="noreferrer noopener">website.</a> Bookmark the <a href="https://www.microsoft.com/security/blog/" target="_blank" rel="noreferrer noopener">Security blog</a> to keep up with our expert coverage on security matters. Also, follow us on LinkedIn (<a href="https://www.linkedin.com/showcase/microsoft-security/" target="_blank" rel="noreferrer noopener">Microsoft Security</a>) and X (<a href="https://twitter.com/@MSFTSecurity" target="_blank" rel="noreferrer noopener">@MSFTSecurity</a>) for the latest news and updates on cybersecurity.</p>
+<p>The post <a href="https://www.microsoft.com/en-us/security/blog/2026/09/17/from-guidance-to-action-security-fundamentals-that-materially-reduce-risk/">From guidance to action: Security fundamentals that materially reduce risk </a> appeared first on <a href="https://www.microsoft.com/en-us/security/blog">Microsoft Security Blog</a>.</p>
+]]></content:encoded>
+					
+		
+		
+			</item>
+<item>
+		<title>Improving email security outcomes with real-world Microsoft Defender insights</title>
+		<link>https://www.microsoft.com/en-us/security/blog/2026/09/17/improving-email-security-outcomes-with-real-world-microsoft-defender-insights/</link>
+		
+		<dc:creator><![CDATA[Rob Lefferts]]></dc:creator>
+		<pubDate>Thu, 17 Sep 2026 16:00:00 +0000</pubDate>
+				<guid isPermaLink="false">https://www.microsoft.com/en-us/security/blog/?p=149413</guid>
+
+					<description><![CDATA[<p>The latest email security benchmarking reports show strong Microsoft Defender performance across pre-delivery and post-delivery scenarios and reveal where threats and defenses continue to evolve.</p>
+<p>The post <a href="https://www.microsoft.com/en-us/security/blog/2026/09/17/improving-email-security-outcomes-with-real-world-microsoft-defender-insights/">Improving email security outcomes with real-world Microsoft Defender insights</a> appeared first on <a href="https://www.microsoft.com/en-us/security/blog">Microsoft Security Blog</a>.</p>
+]]></description>
+										<content:encoded><![CDATA[
+<h2 class="wp-block-heading has-h-4-font-size" id="every-benchmark-tells-a-story-the-most-valuable-ones-tell-us-where-to-improve-next"><strong>Every benchmark tells a story. The most valuable ones tell us where to improve next.</strong> </h2>
+
+
+
+<p class="wp-block-paragraph">For five consecutive quarters Microsoft has published email security benchmarking reports to provide greater transparency into real-world protection outcomes. The results have shown strong <a href="https://www.microsoft.com/en-us/security/business/siem-and-xdr/microsoft-defender-office-365" target="_blank" rel="noopener noreferrer">Microsoft Defender</a> performance across pre-delivery and post-delivery scenarios, while revealing where threats and defenses continue to evolve.</p>
+
+
+
+<p class="wp-block-paragraph">This quarter’s benchmark examines how continuous measurement informs protection across prevention, detection, and adaptation, and how those insights are helping improve customer outcomes.</p>
+
+
+
+<div class="wp-block-buttons is-content-justification-center is-layout-flex wp-container-core-buttons-is-layout-a89b3969 wp-block-buttons-is-layout-flex">
+<div class="wp-block-button"><a class="wp-block-button__link wp-element-button" href="https://www.microsoft.com/en-us/security/business/siem-and-xdr/microsoft-defender-office-365/performance-benchmarking" target="_blank" rel="noopener noreferrer">Read the latest Microsoft benchmarking data for email security</a></div>
+</div>
+
+
+
+<h2 class="wp-block-heading" id="key-takeaways">Key takeaways</h2>
+
+
+
+<ul class="wp-block-list">
+<li class="wp-block-list-item">Defender again missed the fewest high-severity threats among the solutions evaluated, about <strong>55% fewer</strong> than the next-closest secure email gateway (SEG) vendor.</li>
+
+
+
+<li class="wp-block-list-item">Layered security adds the most value in promotional and bulk filtering and works; gains for spam and malicious email remain comparatively modest.</li>
+</ul>
+
+
+
+<h2 class="wp-block-heading" id="benchmarking-results-for-seg-vendors"><strong>Benchmarking results for SEG vendors</strong></h2>
+
+
+
+<p class="wp-block-paragraph">In the latest quarterly SEG comparison from May 2026 through July 2026, Defender missed 221 high-severity threats per 1,000 protected users, 55.4% fewer than the next-closest SEG vendor. The benchmark measures missed threats instead of the total number of malicious emails that were caught and filtered, because catch totals can reflect differences in threat volume and exposure across vendor environments. By normalizing missed threats per 1,000 users we are able to provide a more consistent side-by-side comparison.</p>
+
+
+<figure data-wp-context="{&quot;imageId&quot;:&quot;6ab5039a0e249&quot;}" data-wp-interactive="core/image" data-wp-key="6ab5039a0e249" class="wp-block-image size-full wp-lightbox-container"><img decoding="async" data-wp-class--hide="state.isContentHidden" data-wp-class--show="state.isContentVisible" data-wp-init="callbacks.setButtonStyles" data-wp-on--click="actions.showLightbox" data-wp-on--load="callbacks.setButtonStyles" data-wp-on-window--resize="callbacks.setButtonStyles" src="https://www.microsoft.com/en-us/security/blog/wp-content/uploads/2026/09/Picture1.webp" alt="The image shows a bar chart illustrating the number of high severity email threats that were missed by various Secure Email Gateway (SEG) vendors, with Mimecast leading the list." class="wp-image-149416 webp-format" srcset="" data-orig-src="https://www.microsoft.com/en-us/security/blog/wp-content/uploads/2026/09/Picture1.webp"><button
+			class="lightbox-trigger"
+			type="button"
+			aria-haspopup="dialog"
+			aria-label="Enlarge"
+			data-wp-init="callbacks.initTriggerButton"
+			data-wp-on--click="actions.showLightbox"
+			data-wp-style--right="state.imageButtonRight"
+			data-wp-style--top="state.imageButtonTop"
+		>
+			<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" fill="none" viewBox="0 0 12 12">
+				<path fill="#fff" d="M2 0a2 2 0 0 0-2 2v2h1.5V2a.5.5 0 0 1 .5-.5h2V0H2Zm2 10.5H2a.5.5 0 0 1-.5-.5V8H0v2a2 2 0 0 0 2 2h2v-1.5ZM8 12v-1.5h2a.5.5 0 0 0 .5-.5V8H12v2a2 2 0 0 1-2 2H8Zm2-12a2 2 0 0 1 2 2v2h-1.5V2a.5.5 0 0 0-.5-.5H8V0h2Z" />
+			</svg>
+		</button><figcaption class="wp-element-caption">Figure 1: High-severity email threats missed by SEG vendors (May 2026 through July 2026), measured as threats missed per 1,000 users protected. Data source: Microsoft Defender.</figcaption></figure>
+
+
+
+<p class="wp-block-paragraph">If you’ve read our previous blogs, you’ll see that missed threats have increased across multiple reporting periods, including for Microsoft. This aligns with broader trends we’re seeing as AI makes it easier for cyberattackers to gather public information, tailor messages, and create more convincing impersonation attempts. It reinforces the need for protection that continuously adapts.</p>
+
+
+
+<h2 class="wp-block-heading" id="benchmarking-results-for-ices-vendors"><strong>Benchmarking results for ICES vendors</strong></h2>
+
+
+
+<p class="wp-block-paragraph">Effective email detection combines pre-delivery filtering with post-delivery detection and remediation. This benchmark helps customers evaluate where each layer contributes measurable value.</p>
+
+
+
+<p class="wp-block-paragraph">Similarly to previous quarters, integrated cloud email security (ICES) solutions continue adding the most value in promotional and bulk filtering. We saw an improvement in ICES vendor malicious catch at 0.30% versus 0.13% in the last quarter and spam catch going up to 0.52% versus 0.28% compared to last quarter.   </p>
+
+
+<figure class="wp-block-image size-full"><img decoding="async" src="https://www.microsoft.com/en-us/security/blog/wp-content/uploads/2026/09/Picture2.webp" alt="The diagram illustrates the distribution of different types of cyber threat catches (non-malicious, spam, and malicious) detected by various vendors (Check Point, Cisco, Darktrace, etc.) in Microsoft Defender Counter Attack (ICES) from May to July 2026." class="wp-image-149417 webp-format" srcset="" data-orig-src="https://www.microsoft.com/en-us/security/blog/wp-content/uploads/2026/09/Picture2.webp"><figcaption class="wp-element-caption">Figure 2: ICES vendor catch contribution (May 2026 through July 2026). Data source: Microsoft Defender.</figcaption></figure>
+
+
+
+<p class="wp-block-paragraph">Defender caught 92% of post-delivery malicious messages on average during the benchmark period, highlighting how the combination of pre-delivery and post-delivery remediation delivers strong results for customers.</p>
+
+
+
+<p class="wp-block-paragraph">At the same time it’s key to understand that Defender doesn’t treat post-delivery remediation as a point-in-time action after the email was first delivered to the inbox. Even after a message reaches the inbox, new threat intelligence can reveal risks that were not apparent at the time of delivery. Defender continuously reevaluates delivered messages and remediates threats as new indicators, campaign intelligence, and threat signals emerge.</p>
+
+
+
+<figure data-wp-context="{&quot;imageId&quot;:&quot;6ab5039a12d42&quot;}" data-wp-interactive="core/image" data-wp-key="6ab5039a12d42" class="wp-block-image size-full wp-lightbox-container"><img decoding="async" data-wp-class--hide="state.isContentHidden" data-wp-class--show="state.isContentVisible" data-wp-init="callbacks.setButtonStyles" data-wp-on--click="actions.showLightbox" data-wp-on--load="callbacks.setButtonStyles" data-wp-on-window--resize="callbacks.setButtonStyles" src="https://www.microsoft.com/en-us/security/blog/wp-content/uploads/2026/09/Picture3-1.webp" alt="The image is a pie chart showing the percentage of malicious emails detected by various security vendors, with Microsoft Defender catching the most at 92%." class="wp-image-149419"/><button
+			class="lightbox-trigger"
+			type="button"
+			aria-haspopup="dialog"
+			aria-label="Enlarge"
+			data-wp-init="callbacks.initTriggerButton"
+			data-wp-on--click="actions.showLightbox"
+			data-wp-style--right="state.imageButtonRight"
+			data-wp-style--top="state.imageButtonTop"
+		>
+			<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" fill="none" viewBox="0 0 12 12">
+				<path fill="#fff" d="M2 0a2 2 0 0 0-2 2v2h1.5V2a.5.5 0 0 1 .5-.5h2V0H2Zm2 10.5H2a.5.5 0 0 1-.5-.5V8H0v2a2 2 0 0 0 2 2h2v-1.5ZM8 12v-1.5h2a.5.5 0 0 0 .5-.5V8H12v2a2 2 0 0 1-2 2H8Zm2-12a2 2 0 0 1 2 2v2h-1.5V2a.5.5 0 0 0-.5-.5H8V0h2Z" />
+			</svg>
+		</button><figcaption class="wp-element-caption">Figure 3: Post‑delivery malicious catch by Microsoft Defender (May 2026 through July 2026), shown across vendors and overall average. Data source: Microsoft Defender.</figcaption></figure>
+
+
+
+<h2 class="wp-block-heading" id="how-our-benchmarking-is-helping-shape-product-innovation"><strong>How our benchmarking is helping shape product innovation</strong></h2>
+
+
+
+<p class="wp-block-paragraph">The value of benchmarking is what happens after measurement. Insights from customer feedback, threat telemetry, and benchmarking have informed recent Microsoft Defender investments:</p>
+
+
+
+<ul class="wp-block-list">
+<li class="wp-block-list-item"><strong>More control over promotional mail</strong>: Across multiple benchmarking periods, we observed that ICES solutions often delivered the greatest incremental benefit in filtering promotional and bulk email. The new <a href="https://techcommunity.microsoft.com/blog/microsoftdefenderforoffice365blog/declutter-and-defend-reducing-promotional-mail-noise-with-microsoft-defender/4511732" target="_blank" rel="noopener noreferrer">Promotions folder</a> in Outlook builds on these insights by helping users reduce inbox clutter while keeping legitimate marketing and bulk messages accessible.</li>
+
+
+
+<li class="wp-block-list-item"><strong>Redesigned machine learning and AI model stack</strong>: By analyzing and incorporating natural language processing signals, including message topic, alongside other AI detection signals, Defender can improve detection accuracy. During a consecutive four-week period, Microsoft research observed a roughly two-thirds reduction in false negatives and a nearly one-fifth reduction in false positives for Defender customers. </li>
+
+
+
+<li class="wp-block-list-item"><strong>Protection for people and AI</strong>: We built <a href="https://techcommunity.microsoft.com/blog/microsoftdefenderforoffice365blog/defending-the-inbox-against-prompt-injection-attacks/4534636" target="_blank" rel="noopener noreferrer">prompt injection protection</a> to detect and isolate malicious AI instructions in email before delivery—helping protect not only people, but also Copilot, agents, and other AI systems that read and act on inbox content. This innovation demonstrates how we continue evolving our defenses to address the latest cyberattack techniques and stay ahead of emerging threats.</li>
+</ul>
+
+
+
+<h2 class="wp-block-heading" id="looking-ahead"><strong>Looking ahead</strong></h2>
+
+
+
+<p class="wp-block-paragraph">Since July 2025, our goal has been to bring greater transparency to email security effectiveness. Today, we are using benchmarking to help customers understand how cyberthreats evolve, where defenses add value, and how protection improves over time.</p>
+
+
+
+<p class="wp-block-paragraph">Benchmarking is not simply about demonstrating effectiveness, it is about learning from real-world outcomes and translating those insights into stronger protection. As cyberattackers continue to innovate, we remain committed to sharing evidence, improving our technology, and helping customers stay ahead of emerging cyberthreats.</p>
+
+
+
+<p class="wp-block-paragraph">To explore the latest benchmarking data and learn more about how Defender and ICES partners work together, access the <a href="https://www.microsoft.com/security/business/siem-and-xdr/microsoft-defender-office-365/performance-benchmarking" target="_blank" rel="noreferrer noopener">benchmarking site</a>.</p>
+
+
+
+<div class="wp-block-buttons is-content-justification-center is-layout-flex wp-container-core-buttons-is-layout-a89b3969 wp-block-buttons-is-layout-flex">
+<div class="wp-block-button"><a class="wp-block-button__link wp-element-button" href="https://www.microsoft.com/security/business/siem-and-xdr/microsoft-defender-office-365/performance-benchmarking" target="_blank" rel="noopener noreferrer">Read the latest Microsoft Defender benchmarking results</a></div>
+</div>
+
+
+
+<h2 class="wp-block-heading" id="learn-more">Learn more</h2>
+
+
+
+<p class="wp-block-paragraph">Learn more about <a href="https://www.microsoft.com/en-us/security/business/siem-and-xdr/microsoft-defender-office-365" target="_blank" rel="noreferrer noopener">Microsoft Defender</a>.</p>
+
+
+
+<p class="wp-block-paragraph">To learn more about Microsoft Security solutions, visit our <a href="https://www.microsoft.com/en-us/security/business" target="_blank" rel="noreferrer noopener">website.</a> Bookmark the <a href="https://www.microsoft.com/security/blog/" target="_blank" rel="noreferrer noopener">Security blog</a> to keep up with our expert coverage on security matters. Also, follow us on LinkedIn (<a href="https://www.linkedin.com/showcase/microsoft-security/" target="_blank" rel="noreferrer noopener">Microsoft Security</a>) and X (<a href="https://twitter.com/@MSFTSecurity" target="_blank" rel="noreferrer noopener">@MSFTSecurity</a>) for the latest news and updates on cybersecurity.</p>
+<p>The post <a href="https://www.microsoft.com/en-us/security/blog/2026/09/17/improving-email-security-outcomes-with-real-world-microsoft-defender-insights/">Improving email security outcomes with real-world Microsoft Defender insights</a> appeared first on <a href="https://www.microsoft.com/en-us/security/blog">Microsoft Security Blog</a>.</p>
+]]></content:encoded>
+					
+		
+		
+			</item>
+<item>
+		<title>Protecting organizations from AI-assisted executive impersonation and invoice fraud</title>
+		<link>https://www.microsoft.com/en-us/security/blog/2026/09/10/protecting-organizations-ai-assisted-executive-impersonation-invoice-fraud/</link>
+		
+		<dc:creator><![CDATA[Microsoft Security Research]]></dc:creator>
+		<pubDate>Thu, 10 Sep 2026 17:23:05 +0000</pubDate>
+				<category><![CDATA[Social engineering]]></category>
+		<guid isPermaLink="false">https://www.microsoft.com/en-us/security/blog/?p=149391</guid>
+
+					<description><![CDATA[<p>Microsoft examines an AI-assisted business email compromise campaign that used executive impersonation and fake invoices to target finance teams with ACH payment fraud.</p>
+<p>The post <a href="https://www.microsoft.com/en-us/security/blog/2026/09/10/protecting-organizations-ai-assisted-executive-impersonation-invoice-fraud/">Protecting organizations from AI-assisted executive impersonation and invoice fraud</a> appeared first on <a href="https://www.microsoft.com/en-us/security/blog">Microsoft Security Blog</a>.</p>
+]]></description>
+										<content:encoded><![CDATA[
+<aside class="table-of-contents-block accordion wp-block-bloginabox-theme-table-of-contents" id="accordion-10825517-7661-44c9-936f-2e4ee783d73c" data-bi-aN="table-of-contents">
+	<button class="btn btn-collapse" type="button" aria-expanded="true" aria-controls="accordion-collapse-10825517-7661-44c9-936f-2e4ee783d73c">
+		<span class="table-of-contents-block__label">In this article</span>
+		<span class="table-of-contents-block__current" aria-hidden="true"></span>
+
+		<svg class="table-of-contents-block__arrow" aria-label="Toggle arrow" width="18" height="11" viewBox="0 0 18 11" fill="none" xmlns="http://www.w3.org/2000/svg">
+			<path d="M15.7761 11L18 8.82043L9 0L0 8.82043L2.22394 11L9 4.35913L15.7761 11Z" fill="currentColor" />
+		</svg>
+	</button>
+	<div id="accordion-collapse-10825517-7661-44c9-936f-2e4ee783d73c" class="table-of-contents-block__collapse-wrapper collapse show" data-parent="#accordion-10825517-7661-44c9-936f-2e4ee783d73c">
+		<div class="table-of-contents-block__content">
+			<ol class="table-of-contents-block__list"><li class="table-of-contents-block__list-item"><a class="table-of-contents-block__list-item-link" href="#attack-chain-overview">Attack chain overview</a><ol class="table-of-contents-block__list"><li class="table-of-contents-block__list-item"><a class="table-of-contents-block__list-item-link" href="#email-delivery">Email Delivery</a></li><li class="table-of-contents-block__list-item"><a class="table-of-contents-block__list-item-link" href="#domain-registration">Domain registration</a></li><li class="table-of-contents-block__list-item"><a class="table-of-contents-block__list-item-link" href="#generative-ai-usage">Generative AI usage</a></li></ol></li><li class="table-of-contents-block__list-item"><a class="table-of-contents-block__list-item-link" href="#mitigation-and-protection-guidance">Mitigation and protection guidance</a><ol class="table-of-contents-block__list"><li class="table-of-contents-block__list-item"><a class="table-of-contents-block__list-item-link" href="#microsoft-defender-detections">Microsoft Defender detections</a></li><li class="table-of-contents-block__list-item"><a class="table-of-contents-block__list-item-link" href="#microsoft-security-copilot">Microsoft Security Copilot</a></li><li class="table-of-contents-block__list-item"><a class="table-of-contents-block__list-item-link" href="#threat-intelligence-reports">Threat intelligence reports</a></li><li class="table-of-contents-block__list-item"><a class="table-of-contents-block__list-item-link" href="#mitre-att-ck-techniques-observed">MITRE ATT&amp;CK Techniques observed</a></li><li class="table-of-contents-block__list-item"><a class="table-of-contents-block__list-item-link" href="#indicators-of-compromise-ioc">Indicators of compromise (IOC)</a></li></ol></li><li class="table-of-contents-block__list-item"><a class="table-of-contents-block__list-item-link" href="#learn-more">Learn More</a></li></ol>		</div>
+	</div>
+	<span class="table-of-contents-block__progress-bar"></span>
+</aside>
+
+
+
+<p class="wp-block-paragraph">Threat actors are increasingly improving their tactics to make suspicious emails look like legitimate email notifications to potential victims, deploying techniques that impersonate internally sent emails from executive team members.  While this technique is not new, the adoption of AI has enabled threat actors to improve their campaign templates and construct emails tailored to their recipients. Additionally, threat actors are incorporating multiple techniques within the same email to improve the overall narrative further.</p>
+
+
+
+<p class="wp-block-paragraph">In this blog, we will discuss a recent campaign observed using third-party email delivery infrastructure  to send out over a million financial fraud scam emails that displayed multiple indicators consistent with the use of generative AI during email template creation. The threat actor impersonated CEOs of multiple target companies, attempting to convince accounts payable departments of the same companies to process an Automated Clearing House (ACH) payment of nearly $50,000. To add legitimacy, the actor included a forwarded email thread (and a fabricated invoice) between the impersonated CEO and ServiceNow (which was also being impersonated).</p>
+
+
+
+<h2 class="wp-block-heading" id="attack-chain-overview">Attack chain overview</h2>
+
+
+
+<p class="wp-block-paragraph">The campaign follows steps before and during the execution of the campaign: threat actors register impersonation domains, send executive-themed payment requests through trusted infrastructure, embed fabricated invoices and supporting conversations, and attempt to convince finance personnel to initiate ACH transfers.</p>
+
+
+<figure class="wp-block-image size-full"><img decoding="async" src="https://www.microsoft.com/en-us/security/blog/wp-content/uploads/2026/09/image-38.webp" alt="" class="wp-image-149392 webp-format" srcset="" data-orig-src="https://www.microsoft.com/en-us/security/blog/wp-content/uploads/2026/09/image-38.webp"><figcaption class="wp-element-caption">Figure 1: Attack chain showing domain registration, executive impersonation, invoice fraud delivery, ACH payment execution, and financial theft.</figcaption></figure>
+
+
+
+<h3 class="wp-block-heading" id="email-delivery">Email Delivery</h3>
+
+
+
+<p class="wp-block-paragraph">Between August 3 and 5, Microsoft detected a campaign consisting of more than a million emails targeting enterprise users. The attacker used multiple third-party email service  accounts to send out the emails. A huge majority of these emails were sent to users in the United States (87.7% of the total campaign).<a id="_msocom_1"></a></p>
+
+
+<figure class="wp-block-image size-full"><img decoding="async" src="https://www.microsoft.com/en-us/security/blog/wp-content/uploads/2026/09/image-39.webp" alt="" class="wp-image-149393 webp-format" srcset="" data-orig-src="https://www.microsoft.com/en-us/security/blog/wp-content/uploads/2026/09/image-39.webp"><figcaption class="wp-element-caption">Figure 2. Campaign timeline.</figcaption></figure>
+
+
+<figure class="wp-block-image size-full"><img decoding="async" src="https://www.microsoft.com/en-us/security/blog/wp-content/uploads/2026/09/image-40.webp" alt="" class="wp-image-149394 webp-format" srcset="" data-orig-src="https://www.microsoft.com/en-us/security/blog/wp-content/uploads/2026/09/image-40.webp"><figcaption class="wp-element-caption">Figure 3. Industry distribution of targeted enterprises of this campaign with &lsquo;IT services &amp; business advisory&rsquo; along with &lsquo;Consumer goods&rsquo; and others.</figcaption></figure>
+
+
+
+<p class="wp-block-paragraph">Unlike traditional invoice scams that rely on a single social engineering lure, this campaign layered executive impersonation, vendor branding, fabricated invoices, and supporting email conversations into a unified narrative intended to reduce recipient skepticism.</p>
+
+
+
+<p class="wp-block-paragraph">The threat actor impersonated executive team members (such as a CEO, CFO, President) of multiple targeted companies, attempting to convince accounts payable departments of the same companies to process an ACH payment of nearly $50,000. More specifically, the CEOs were impersonated in multiple places in the email such as in the sender display name, reply-to display name, and in the email signature. Email bodies contained a simple and direct “approval” of the “invoice below” as well as urged users to request a PDF version if they need it. Additionally, as mentioned earlier, the email signature contained certain details about the spoofed CEO such as name and email address.</p>
+
+
+<figure class="wp-block-image size-full"><img decoding="async" src="https://www.microsoft.com/en-us/security/blog/wp-content/uploads/2026/09/image-41.webp" alt="" class="wp-image-149395 webp-format" srcset="" data-orig-src="https://www.microsoft.com/en-us/security/blog/wp-content/uploads/2026/09/image-41.webp"><figcaption class="wp-element-caption">Figure 4. Spoofed message from executive team member.</figcaption></figure>
+
+
+
+<p class="wp-block-paragraph"><strong>Important note:</strong> Throughout this campaign, threat actors impersonated legitimate organizations using attacker-controlled infrastructure, fabricated communications, and lookalike domains. Microsoft found no evidence that the legitimate organizations referenced in the lures, including ServiceNow, were compromised or involved in the activity. Rather, the campaign relied on fraudulent domains and content designed to mimic trusted brands and individuals. </p>
+
+
+
+<p class="wp-block-paragraph">The threat actor did not stop there. To add further legitimacy, directly below the CEO signature, the actor included “forwarded” content , specifically a professional looking but fabricated &#8220;ServiceNow Platform —  Annual Subscription&#8221; invoice. The extremely detailed invoice contains various ServiceNow branding and logos. It has basic invoice details such as invoice number, issue and due dates, currency, amount due, payment method, and itemized line items.  The payment method instructed is a bank transfer to accounts controlled by the threat actor. Microsoft observed the use of multiple financial institutions across samples, indicating that payment destinations may vary between targets. Certain parts of the invoice are personalized to the recipient. Specifically, the “BILLED TO” section has the recipient company name and executive name.</p>
+
+
+
+<p class="wp-block-paragraph">The invoice shown below is a threat actor-created impersonation and was not issued by ServiceNow.</p>
+
+
+<figure class="wp-block-image size-full"><img decoding="async" src="https://www.microsoft.com/en-us/security/blog/wp-content/uploads/2026/09/image-42.webp" alt="" class="wp-image-149396 webp-format" srcset="" data-orig-src="https://www.microsoft.com/en-us/security/blog/wp-content/uploads/2026/09/image-42.webp"><figcaption class="wp-element-caption">Figure 5. Spoofed ServiceNow invoice.</figcaption></figure>
+
+
+
+<p class="wp-block-paragraph">Finally, directly below the fake invoice, two more “forwarded” emails are included which are essentially a short conversation between the two spoofed executives (the targeted company executive, and ServiceNow President). The two executives are seen discussing the ServiceNow purchase, implementation and handling of the invoice.</p>
+
+
+<figure class="wp-block-image size-full"><img decoding="async" src="https://www.microsoft.com/en-us/security/blog/wp-content/uploads/2026/09/image-44.webp" alt="" class="wp-image-149398 webp-format" srcset="" data-orig-src="https://www.microsoft.com/en-us/security/blog/wp-content/uploads/2026/09/image-44.webp"><figcaption class="wp-element-caption">Figure 6. &#8220;Forwarded&#8221; replies thread within the email lacking usual headers.</figcaption></figure>
+
+
+
+<p class="wp-block-paragraph">From a defender point of view there are several indicators within the email indicating that the email and the “forwarded” thread are not genuine.  </p>
+
+
+
+<ul class="wp-block-list">
+<li class="wp-block-list-item">“From” headers from the spoofed thread lack any data headers like actual forwarded emails.</li>
+</ul>
+
+
+
+<ul class="wp-block-list">
+<li class="wp-block-list-item">Suspicious language used in the spoofed thread such as “no need to copy me”. </li>
+
+
+
+<li class="wp-block-list-item">Suspicious language in headers i.e display name not matching sender address, subjects using financial lure keywords like ‘due bill’, ‘ACH Parment’ etc.</li>
+
+
+
+<li class="wp-block-list-item">Despite the sophistication of the generated content, several inconsistencies remained visible to defenders</li>
+
+
+
+<li class="wp-block-list-item">In real email threads, the previous threads are normally tabbed or otherwise visually grouped, while the previous threads in this example were left aligned. </li>
+
+
+
+<li class="wp-block-list-item">An additional inconsistency was observed where the targeted company&#8217;s CEO requested the recipient to send the invoice directly to victims and not CC the sender. However, in the most recent thread, the CEO stated that the invoice is approved and the invoice is sent from his address.</li>
+</ul>
+
+
+
+<h3 class="wp-block-heading" id="domain-registration">Domain registration</h3>
+
+
+
+<p class="wp-block-paragraph">Before initiating the campaign, the threat actor registered several domains. A ‘ServiceNow’ lookalike domain <em>service-nowinc[.]com</em> was registered on July 31, shortly before the campaign activity was observed. This domain was used for the spoofed email address of ServiceNow President. It was also used in several places in the fabricated invoice such as in the contact email in case of any questions. The actor also registered another domain on the same day. The domain <em>domainlify[.]net</em> was used in the Reply-To email.</p>
+
+
+<figure class="wp-block-image size-full"><img decoding="async" src="https://www.microsoft.com/en-us/security/blog/wp-content/uploads/2026/09/image-45.webp" alt="" class="wp-image-149399 webp-format" srcset="" data-orig-src="https://www.microsoft.com/en-us/security/blog/wp-content/uploads/2026/09/image-45.webp"><figcaption class="wp-element-caption">Figure 7. Account information linked with email of impersonated domain.</figcaption></figure>
+
+
+
+<h3 class="wp-block-heading" id="generative-ai-usage">Generative AI usage</h3>
+
+
+
+<p class="wp-block-paragraph">Microsoft observed several indicators consistent with AI-assisted template development. These included extensive HTML comments, structured section labeling, and highly uniform template construction. While these indicators suggest generative AI involvement, they do not independently establish the extent to which AI generated campaign content.</p>
+
+
+
+<p class="wp-block-paragraph">Examples:</p>
+
+
+<figure class="wp-block-image size-full"><img decoding="async" src="https://www.microsoft.com/en-us/security/blog/wp-content/uploads/2026/09/image-46.webp" alt="" class="wp-image-149400 webp-format" srcset="" data-orig-src="https://www.microsoft.com/en-us/security/blog/wp-content/uploads/2026/09/image-46.webp"><figcaption class="wp-element-caption">Figure 8. Code snippet showing a verbose HTML comment describing a section (a characteristic commonly observed in AI-generated code).</figcaption></figure>
+
+
+<figure class="wp-block-image size-full"><img decoding="async" src="https://www.microsoft.com/en-us/security/blog/wp-content/uploads/2026/09/image-47.webp" alt="" class="wp-image-149401 webp-format" srcset="" data-orig-src="https://www.microsoft.com/en-us/security/blog/wp-content/uploads/2026/09/image-47.webp"><figcaption class="wp-element-caption">Figure 9. Another code snippet showing extensive comments on HTML style elements and sections.</figcaption></figure>
+
+
+
+<p class="wp-block-paragraph"><em>Additionally, the use of ‘em dash’ (</em>&#8220;—&#8221;<em>) and banner ‘</em>===========’ <em>have also become other indicators associated with AI usage</em>.</p>
+
+
+<figure class="wp-block-image size-full"><img decoding="async" src="https://www.microsoft.com/en-us/security/blog/wp-content/uploads/2026/09/image-48.webp" alt="" class="wp-image-149402 webp-format" srcset="" data-orig-src="https://www.microsoft.com/en-us/security/blog/wp-content/uploads/2026/09/image-48.webp"><figcaption class="wp-element-caption">Figure 10. Another code example indicating AI usage. This example shows a verbose capitalized section header and yet more style elements excessively commented.</figcaption></figure>
+
+
+
+<p class="wp-block-paragraph">One possible indication of template-based generation is that invoice identifiers and narrative structure remained largely consistent across samples while organization-specific details changed between targets.</p>
+
+
+
+<h2 class="wp-block-heading" id="mitigation-and-protection-guidance">Mitigation and protection guidance</h2>
+
+
+
+<p class="wp-block-paragraph">Microsoft provides layered protection against this type of executive-impersonation and invoice-fraud campaign. Properly configured email authentication, spoof protection, mail-flow connectors, and Microsoft Defender for Office 365 help identify and block suspicious messages before delivery; messages later determined to be malicious can be quarantined or removed through post-delivery remediation, including Zero-hour Auto Purge. Security teams can then use Microsoft Defender XDR and Security Copilot to investigate related alerts, affected users, and campaign indicators, coordinate response, and take remediation actions. </p>
+
+
+
+<p class="wp-block-paragraph">Together, these capabilities help reduce the likelihood that fraudulent payment requests reach finance personnel and support faster containment if a message is delivered.</p>
+
+
+
+<p class="wp-block-paragraph">To defend against social engineering campaigns involving executive impersonation, invoice fraud, and potentially AI-assisted content development, Microsoft recommends the following mitigations:</p>
+
+
+
+<p class="wp-block-paragraph"><strong>Configure <a href="https://learn.microsoft.com/en-us/defender-xdr/configure-attack-disruption" target="_blank" rel="noreferrer noopener">automatic attack disruption</a> in Microsoft Defender XDR. </strong>Automatic attack disruption is designed to contain attacks in progress, limit the impact on an organization&#8217;s assets, and provide more time for security teams to remediate the attack fully.</p>
+
+
+
+<p class="wp-block-paragraph"><strong>Enable <a href="https://learn.microsoft.com/en-us/defender-office-365/zero-hour-auto-purge" target="_blank" rel="noreferrer noopener">Zero-hour auto purge (ZAP)</a> in Office 365</strong> to quarantine sent mail in response to newly acquired threat intelligence and retroactively neutralize malicious phishing, spam, or malware messages that have already been delivered to mailboxes.</p>
+
+
+
+<p class="wp-block-paragraph"><strong>Invest in advanced anti-phishing solutions that monitor and scan incoming emails and visited websites. </strong>For example, organizations can leverage web browsers like Microsoft Edge that automatically <a href="https://learn.microsoft.com/en-us/deployedge/microsoft-edge-security-smartscreen?ocid=magicti_ta_learndoc" target="_blank" rel="noreferrer noopener">identify and block malicious websites</a>, including those used in this phishing campaign, and solutions that <a href="https://www.microsoft.com/en-us/security/business/siem-and-xdr/microsoft-defender-office-365?ocid=magicti_ta_abbreviatedmktgpage" target="_blank" rel="noreferrer noopener">detect and block malicious emails, links, and files</a>.</p>
+
+
+
+<p class="wp-block-paragraph"><strong>These links provide information on how to properly configure mail flow with connectors:</strong></p>
+
+
+
+<ul class="wp-block-list">
+<li class="wp-block-list-item"><a href="https://learn.microsoft.com/en-us/exchange/mail-flow-best-practices/manage-mail-flow-using-third-party-cloud" target="_blank" rel="noreferrer noopener">Manage mail flow using a third-party cloud service with Exchange Online</a></li>
+
+
+
+<li class="wp-block-list-item"><a href="https://learn.microsoft.com/en-us/exchange/mail-flow-best-practices/use-connectors-to-configure-mail-flow/use-connectors-to-configure-mail-flow" target="_blank" rel="noreferrer noopener">Configure mail flow using connectors in Exchange Online</a></li>
+
+
+
+<li class="wp-block-list-item"><a href="https://learn.microsoft.com/en-us/exchange/security-and-compliance/mail-flow-rules/mail-flow-rules" target="_blank" rel="noreferrer noopener">Mail flow rules (transport rules) in Exchange Online</a></li>
+
+
+
+<li class="wp-block-list-item"><a href="https://learn.microsoft.com/en-us/exchange/mail-flow-best-practices/use-connectors-to-configure-mail-flow/enhanced-filtering-for-connectors" target="_blank" rel="noreferrer noopener">Enhanced filtering for connectors in Exchange Online</a></li>
+</ul>
+
+
+
+<p class="wp-block-paragraph"><strong>These links provide information on configuring SPF, DKIM, and DMARC:</strong></p>
+
+
+
+<ul class="wp-block-list">
+<li class="wp-block-list-item"><a href="https://learn.microsoft.com/en-us/defender-office-365/email-authentication-about" target="_blank" rel="noreferrer noopener">Email authentication in cloud organizations</a></li>
+
+
+
+<li class="wp-block-list-item"><a href="https://learn.microsoft.com/en-us/defender-office-365/email-authentication-spf-configure" target="_blank" rel="noreferrer noopener">Set up SPF to identify valid email sources for your custom cloud domains</a></li>
+
+
+
+<li class="wp-block-list-item"><a href="https://learn.microsoft.com/en-us/defender-office-365/email-authentication-dkim-configure" target="_blank" rel="noreferrer noopener">Set up DKIM to sign mail from your cloud domain</a></li>
+</ul>
+
+
+
+<h3 class="wp-block-heading" id="microsoft-defender-detections">Microsoft Defender detections</h3>
+
+
+
+<p class="wp-block-paragraph"><a href="https://www.microsoft.com/security/business/microsoft-defender" target="_blank" rel="noreferrer noopener">Microsoft Defender</a> customers can refer to the list of applicable detections below. Microsoft Defender coordinates detection, prevention, investigation, and response across endpoints, identities, email, and apps to provide integrated protection against attacks like the threat discussed in this blog.</p>
+
+
+
+<figure class="wp-block-table" data-table-col-widths="[227,190,263]"><table class="has-fixed-layout"><tbody><tr><td><strong>Tactic</strong> </td><td><strong>Observed activity</strong> </td><td><strong>Microsoft Defender coverage</strong> </td></tr><tr><td>Financial Theft</td><td>Scam emails</td><td><strong>Microsoft Defender for Office 365</strong> <br>– Invoice scams delivered detected as Spam and malicious categories. <br>– Email messages marked malicious removed after delivery and spam moved to quarantine <br>– Email messages removed after delivery<br> –  Messages retroactively removed through Zero-hour Auto Purge (ZAP).</td></tr></tbody></table></figure>
+
+
+
+<h3 class="wp-block-heading" id="microsoft-security-copilot">Microsoft Security Copilot</h3>
+
+
+
+<p class="wp-block-paragraph">Security Copilot customers can use the standalone experience to <a href="https://learn.microsoft.com/copilot/security/prompting-security-copilot#create-your-own-prompts" target="_blank" rel="noreferrer noopener">create their own prompts</a> or run the following <a href="https://learn.microsoft.com/copilot/security/using-promptbooks" target="_blank" rel="noreferrer noopener">prebuilt promptbooks</a> to automate incident response or investigation tasks related to this threat:  </p>
+
+
+
+<ul class="wp-block-list">
+<li class="wp-block-list-item">Incident investigation  </li>
+
+
+
+<li class="wp-block-list-item">Microsoft User analysis  </li>
+
+
+
+<li class="wp-block-list-item">Threat actor profile  </li>
+
+
+
+<li class="wp-block-list-item">Threat Intelligence 360 report based on MDTI article  </li>
+
+
+
+<li class="wp-block-list-item">Vulnerability impact assessment  </li>
+</ul>
+
+
+
+<p class="wp-block-paragraph">Note that some promptbooks require access to plugins for Microsoft products such as Microsoft Defender XDR or Microsoft Sentinel.  </p>
+
+
+
+<h3 class="wp-block-heading" id="threat-intelligence-reports">Threat intelligence reports</h3>
+
+
+
+<p class="wp-block-paragraph">Microsoft Defender XDR customers can use Threat Analytics reports in the Defender portal (requires license for at least one Defender XDR product) to get the most up-to-date information about the malicious activity and techniques discussed in this blog. These reports provide the intelligence, protection information, and recommended actions to prevent, mitigate, or respond to associated threats found in customer environments.</p>
+
+
+
+<h3 class="wp-block-heading" id="mitre-att-ck-techniques-observed">MITRE ATT&amp;CK Techniques observed</h3>
+
+
+
+<p class="wp-block-paragraph">This threat has exhibited use of the following attack techniques. For standard industry documentation about these techniques, refer to the <a href="https://attack.mitre.org/">MITRE ATT&amp;CK framewo</a><a href="https://attack.mitre.org/" target="_blank" rel="noreferrer noopener">r</a><a href="https://attack.mitre.org/">k</a>.</p>
+
+
+
+<h4 class="wp-block-heading" id="reconnaissance">Reconnaissance</h4>
+
+
+
+<p class="wp-block-paragraph"><a href="https://attack.mitre.org/techniques/T1591/" target="_blank" rel="noreferrer noopener"><strong>T1591 &#8211; Gather Victim Organization Information</strong></a><br>Threat actors collect publicly available information about target organizations, executives, finance personnel, vendors, and business relationships to build convincing invoice-fraud narratives.</p>
+
+
+
+<p class="wp-block-paragraph"><a href="https://attack.mitre.org/techniques/T1598/" target="_blank" rel="noreferrer noopener"><strong>T1598 &#8211; Phishing for Information</strong></a><br> Information gathered from victims and public sources is used to craft highly targeted business email compromise (BEC) lures.</p>
+
+
+
+<h4 class="wp-block-heading" id="resource-development">Resource Development</h4>
+
+
+
+<p class="wp-block-paragraph"><a href="https://attack.mitre.org/techniques/T1583/001/" target="_blank" rel="noreferrer noopener"><strong>T1583.001 &#8211; Acquire Infrastructure: Domains</strong></a><br> Threat actors register domains that impersonate trusted organizations, vendors, or business partners.</p>
+
+
+
+<p class="wp-block-paragraph"><a href="https://attack.mitre.org/techniques/T1585/002/" target="_blank" rel="noreferrer noopener"><strong>T1585.002 &#8211; Establish Accounts: Email Accounts</strong></a><br>Attacker-controlled email accounts are created to support impersonation and fraudulent communications.</p>
+
+
+
+<p class="wp-block-paragraph"><a href="https://attack.mitre.org/techniques/T1583/" target="_blank" rel="noreferrer noopener"><strong>T1583 &#8211; Acquire Infrastructure</strong></a><br> Third-party email delivery infrastructure and supporting services are leveraged to distribute campaigns.</p>
+
+
+
+<h4 class="wp-block-heading" id="initial-access">Initial Access</h4>
+
+
+
+<p class="wp-block-paragraph"><a href="https://attack.mitre.org/techniques/T1566/" target="_blank" rel="noreferrer noopener"><strong>T1566 &#8211; Phishing</strong></a><br>Targeted phishing emails are delivered to finance personnel using executive and vendor impersonation themes.</p>
+
+
+
+<p class="wp-block-paragraph"><a href="https://attack.mitre.org/techniques/T1566/001/" target="_blank" rel="noreferrer noopener"><strong>T1566.001 &#8211; Spearphishing Attachment</strong></a><br> Fraudulent invoices or supporting documents are attached to phishing emails.</p>
+
+
+
+<p class="wp-block-paragraph"><a href="https://attack.mitre.org/techniques/T1566/003/" target="_blank" rel="noreferrer noopener"><strong>T1566.003 &#8211; Spearphishing via Service</strong></a><br> Third-party email services are used to distribute phishing messages and improve legitimacy.</p>
+
+
+
+<h4 class="wp-block-heading" id="defense-evasion">Defense evasion</h4>
+
+
+
+<p class="wp-block-paragraph"><a href="https://attack.mitre.org/techniques/T1036/" target="_blank" rel="noreferrer noopener"><strong>T1036 &#8211; Masquerading</strong></a><br>Attackers disguise emails, domains, invoices, and business correspondence as legitimate communications.</p>
+
+
+
+<p class="wp-block-paragraph"><a href="https://attack.mitre.org/techniques/T1656/" target="_blank" rel="noreferrer noopener"><strong>T1656 &#8211; Impersonation</strong></a><br>Executives, vendors, and trusted business entities are impersonated to establish credibility and influence payment decisions.</p>
+
+
+
+<h4 class="wp-block-heading" id="impact">Impact</h4>
+
+
+
+<p class="wp-block-paragraph"><a href="https://attack.mitre.org/techniques/T1657/" target="_blank" rel="noreferrer noopener"><strong>T1657 &#8211; Financial Theft</strong></a><br> Victims are deceived into transferring funds to attacker-controlled financial accounts through fraudulent invoice payment requests.</p>
+
+
+
+<h3 class="wp-block-heading" id="indicators-of-compromise-ioc">Indicators of compromise (IOC)</h3>
+
+
+
+<figure class="wp-block-table" data-table-col-widths="[271,183,226]"><table class="has-fixed-layout"><tbody><tr><td><strong>Indicator</strong></td><td><strong>Type</strong></td><td><strong>Description</strong></td></tr><tr><td>service-nowinc[.]com  <strong></strong></td><td>Domain <strong></strong></td><td>Domain impersonating ServiceNow <strong></strong></td></tr><tr><td>gomez@service-nowinc[.]com</td><td>Email address <strong></strong></td><td>Email address associated with bank account <strong></strong></td></tr><tr><td>notifications@uinsure[.]co[.]uk info@tivityhealth[.]com no-reply@lumalisboa[.]com noreply@mctci[.]com info@nuf[.]co[.]jp info@lohnsteuerhilfe-aktuell-verein[.]de info@tovimbatista[.]pt contact@eemusicclass[.]co[.]uk info@lifeones[.]com</td><td>Email address</td><td>Sender email address used to send out emails</td></tr><tr><td>domainlify[.]net</td><td>Domain</td><td>Newly registered domain used in Reply-to address</td></tr></tbody></table></figure>
+
+
+
+<h2 class="wp-block-heading" id="learn-more">Learn More</h2>
+
+
+
+<p class="wp-block-paragraph">For the latest security research from the Microsoft Threat Intelligence community, check out the <a href="https://aka.ms/threatintelblog" target="_blank" rel="noreferrer noopener">Microsoft Threat Intelligence Blog</a>.</p>
+
+
+
+<p class="wp-block-paragraph">To get notified about new publications and to join discussions on social media, follow us on <a href="https://www.linkedin.com/showcase/microsoft-threat-intelligence" target="_blank" rel="noreferrer noopener">LinkedIn</a>, <a href="https://x.com/MsftSecIntel" target="_blank" rel="noreferrer noopener">X (formerly Twitter)</a>, and <a href="https://bsky.app/profile/threatintel.microsoft.com" target="_blank" rel="noreferrer noopener">Bluesky</a>.</p>
+
+
+
+<p class="wp-block-paragraph">To hear stories and insights from the Microsoft Threat Intelligence community about the ever-evolving threat landscape, listen to the <a href="https://thecyberwire.com/podcasts/microsoft-threat-intelligence" target="_blank" rel="noreferrer noopener">Microsoft Threat Intelligence podcast</a>.</p>
+
+
+
+<p class="wp-block-paragraph">Review our documentation to learn more about our real-time protection capabilities and see how to enable them within your organization.  </p>
+
+
+
+<ul class="wp-block-list">
+<li class="wp-block-list-item">Learn more about <a href="https://learn.microsoft.com/en-us/defender-cloud-apps/ai-agent-protection" target="_blank" rel="noreferrer noopener">securing Copilot Studio agents with Microsoft Defender</a> </li>
+
+
+
+<li class="wp-block-list-item">Evaluate your AI readiness with our latest <a href="https://microsoft.github.io/zerotrustassessment/" target="_blank" rel="noreferrer noopener">Zero Trust for AI workshop</a>.</li>
+
+
+
+<li class="wp-block-list-item"><a href="https://learn.microsoft.com/en-us/copilot/microsoft-365/microsoft-365-copilot-ai-security" target="_blank" rel="noreferrer noopener">Microsoft 365 Copilot AI security documentation</a></li>
+
+
+
+<li class="wp-block-list-item"><a href="https://www.microsoft.com/en-us/security/blog/2024/04/11/how-microsoft-discovers-and-mitigates-evolving-attacks-against-ai-guardrails/" target="_blank" rel="noreferrer noopener">How Microsoft discovers and mitigates evolving attacks against AI guardrails</a></li>
+</ul>
+
+
+
+<ul class="wp-block-list">
+<li class="wp-block-list-item"><a href="https://www.microsoft.com/en-us/security/blog/2024/04/11/how-microsoft-discovers-and-mitigates-evolving-attacks-against-ai-guardrails/" target="_blank" rel="noreferrer noopener">How Microsoft discovers and mitigates evolving attacks against AI guardrails | Microsoft Security Blog</a><a id="_msocom_1"></a></li>
+
+
+
+<li class="wp-block-list-item"><a href="https://www.microsoft.com/en-us/security/blog/2026/02/10/ai-recommendation-poisoning/" target="_blank" rel="noreferrer noopener">Manipulating AI memory for profit: The rise of AI Recommendation Poisoning | Microsoft Security Blog</a> – a related example of an AI-era technique observed in email traffic</li>
+
+
+
+<li class="wp-block-list-item"><a href="https://techcommunity.microsoft.com/blog/microsoftdefenderforoffice365blog/defending-the-inbox-against-prompt-injection-attacks/4534636" target="_blank" rel="noreferrer noopener">Defending the inbox against prompt injection attacks | Microsoft Defender for Office 365 Blog </a>– feature announcement introducing prompt injection protection in Microsoft Defender for Office 365.</li>
+
+
+
+<li class="wp-block-list-item"><a href="https://learn.microsoft.com/en-us/defender-office-365/step-by-step-guides/prompt-injection-protection-defender-for-office-365" target="_blank" rel="noreferrer noopener">Prompt injection protection in Microsoft Defender for Office 365 </a>– official documentation of the prompt injection protection in Microsoft Defender for Office 365.</li>
+</ul>
+<p>The post <a href="https://www.microsoft.com/en-us/security/blog/2026/09/10/protecting-organizations-ai-assisted-executive-impersonation-invoice-fraud/">Protecting organizations from AI-assisted executive impersonation and invoice fraud</a> appeared first on <a href="https://www.microsoft.com/en-us/security/blog">Microsoft Security Blog</a>.</p>
+]]></content:encoded>
+					
+		
+		
+			</item>
+<item>
+		<title>Detect and disrupt AI-themed attacks with Microsoft Defender</title>
+		<link>https://www.microsoft.com/en-us/security/blog/2026/09/10/detect-and-disrupt-ai-themed-attacks-with-microsoft-defender/</link>
+		
+		<dc:creator><![CDATA[Rob Lefferts]]></dc:creator>
+		<pubDate>Thu, 10 Sep 2026 16:00:00 +0000</pubDate>
+				<category><![CDATA[Adversary-in-the-middle (AiTM)]]></category>
+		<category><![CDATA[Credential theft]]></category>
+		<category><![CDATA[Social engineering]]></category>
+		<guid isPermaLink="false">https://www.microsoft.com/en-us/security/blog/?p=149328</guid>
+
+					<description><![CDATA[<p>See how Microsoft Defender detects and disrupts AI-themed phishing, malware, and multi-stage attacks across the attack chain.</p>
+<p>The post <a href="https://www.microsoft.com/en-us/security/blog/2026/09/10/detect-and-disrupt-ai-themed-attacks-with-microsoft-defender/">Detect and disrupt AI-themed attacks with Microsoft Defender</a> appeared first on <a href="https://www.microsoft.com/en-us/security/blog">Microsoft Security Blog</a>.</p>
+]]></description>
+										<content:encoded><![CDATA[
+<p class="wp-block-paragraph">Every wave of technology excitement creates a new opportunity for cyberattackers, and AI is no exception. Microsoft Threat Intelligence has published research showing a growing set of campaigns that impersonate popular AI platforms and tools, including ChatGPT, Microsoft Copilot, DeepSeek, and Claude.<sup>1</sup> The goal is to make phishing, search-driven malware campaigns, and malvertising—which is malicious advertising that uses online ads to lure users to harmful sites, downloads, or redirect chains—more convincing. A ChatGPT-themed phishing campaign sent up to 100,000 emails in a single day, tricking users into updating their ChatGPT Plus payment information and stealing personal and credit card data. These campaigns do not represent a compromise of the AI services being referenced. They represent something more familiar—cyberattackers doing what they have always done: borrowing trust. Right now, AI brands can carry significant trust and curiosity, making them attractive themes for cyberattackers to exploit.</p>
+
+
+
+<div class="wp-block-buttons is-content-justification-center is-layout-flex wp-container-core-buttons-is-layout-a89b3969 wp-block-buttons-is-layout-flex">
+<div class="wp-block-button"><a class="wp-block-button__link wp-element-button" href="https://www.microsoft.com/en-us/security/business/microsoft-defender" target="_blank" rel="noopener noreferrer">Prevent and disrupt cyberthreats with Microsoft Defender</a></div>
+</div>
+
+
+
+<p class="wp-block-paragraph">Understanding why this trend matters and what it means for security teams is critical to shaping a modern protection strategy. The tactics are the same ones cyberattackers have always refined: urgency, curiosity, and impersonation of something familiar to lower a user&#8217;s guard. What has changed is the wrapper. A message about a new model release, a policy update from a familiar AI assistant, or a plugin that promises to make the workday easier is today&#8217;s version of the fake invoice or the shipping notification. AI-themed lures deserve attention not because they are a passing trend tied to one product cycle, but because AI remains a genuine source of excitement and urgency for employees and consumers alike, and cyberattackers are exploiting the human instinct to explore what is new, useful, or urgent.</p>
+
+
+
+<h2 class="wp-block-heading" id="the-attack-pattern-is-evolving">The attack pattern is evolving</h2>
+
+
+
+<p class="wp-block-paragraph">Microsoft’s research team recently observed several AI brand campaigns including:</p>
+
+
+
+<ul class="wp-block-list">
+<li class="wp-block-list-item">A ChatGPT-themed phishing kit built to harvest credit card data.</li>
+
+
+
+<li class="wp-block-list-item">A Claude-themed campaign that harvested credentials and access tokens through adversary-in-the-middle (AiTM) techniques.</li>
+
+
+
+<li class="wp-block-list-item">Malvertising for a fake AI Windows plugin that delivered the Vidar stealer.</li>
+
+
+
+<li class="wp-block-list-item">Fraudulent DeepSeek installers distributed through GitHub.</li>
+</ul>
+
+
+
+<p class="wp-block-paragraph">In one case, an initial access broker tracked as Storm-3075 used AI-themed malvertising to distribute payloads for multiple downstream actors, a sign of how quickly this tactic is being commoditized across the criminal ecosystem.</p>
+
+
+
+<figure class="wp-block-image size-full"><img loading="lazy" decoding="async" width="600" height="839" src="https://www.microsoft.com/en-us/security/blog/wp-content/uploads/2026/09/Fig2-ChatGPT.jpg" alt="Screenshot of a phishing email from ChatGPT encouraging readers to click on a malicious link. " class="wp-image-149361" srcset="https://www.microsoft.com/en-us/security/blog/wp-content/uploads/2026/09/Fig2-ChatGPT.jpg 600w, https://www.microsoft.com/en-us/security/blog/wp-content/uploads/2026/09/Fig2-ChatGPT-215x300.jpg 215w" sizes="auto, (max-width: 600px) 100vw, 600px" /><figcaption class="wp-element-caption">Figure 1. Snippet of the top portion of the email impersonating ChatGPT and enticing users to click on the link.</figcaption></figure>
+
+
+
+<p class="wp-block-paragraph">What ties these campaigns together is not sophistication in the traditional sense. It is patience and precision in exploiting a moment. Threat actors are capitalizing on anticipated launches and emerging trends, layering multi-stage redirection chains and disposable infrastructure to slip past both users and defenses. That has real implications for security leaders: it means these incidents cannot be evaluated one surface at a time. A single AI-themed lure can begin as an email, become a malicious link, trigger a suspicious download, and end as an identity or endpoint compromise. Organizations that assess each of those as an isolated event are always a step behind. Organizations that connect them see the full shape of the cyberattack, often early enough to stop it.</p>
+
+
+
+<h2 class="wp-block-heading" id="turning-ai-lures-into-dead-ends-with-microsoft-defender">Turning AI lures into dead ends with Microsoft Defender</h2>
+
+
+
+<p class="wp-block-paragraph">In practice, protection starts before the user ever engages with the lure. <a href="https://www.microsoft.com/en-us/security/business/microsoft-defender" target="_blank" rel="noreferrer noopener">Microsoft Defender&#8217;s</a> anti-phishing policies can help detect spoofing and impersonation attempts, including user and domain impersonation, first-contact messages, mailbox intelligence signals, and other suspicious sender characteristics. For an AI-themed lure, that might look like a fake “Copilot policy update,” a spoofed support notice, or a lookalike domain designed to make a credential collection page feel legitimate.</p>
+
+
+
+<p class="wp-block-paragraph">If the campaign relies on links, Defender&#8217;s Safe Links provides URL scanning and detonation during mail flow, plus time-of-click verification when a user selects a link in email, Microsoft Teams, or supported Microsoft 365 apps. That is important when cyberattackers use redirect chains, delayed activation, or links that appear benign at delivery but later resolve to phishing infrastructure, fake sign-in pages, or malicious downloads.</p>
+
+
+
+<p class="wp-block-paragraph">For campaigns that use fake installers, malicious downloads, or weaponized attachments, Safe Attachments adds another layer by detonating attachments in a virtual environment before delivery when policies are configured. For example, if a message promotes a “new AI plugin” but includes a harmful attachment, Safe Attachments can analyze the file for malware, ransomware, or phishing behavior before it reaches the user. If a cyberthreat is identified after delivery, Defender’s post-delivery filtering capabilities help remove malicious content from mailboxes and reduce the window of exposure.</p>
+
+
+<figure data-wp-context="{&quot;imageId&quot;:&quot;6ab5039a449c1&quot;}" data-wp-interactive="core/image" data-wp-key="6ab5039a449c1" class="wp-block-image size-full wp-lightbox-container"><img decoding="async" data-wp-class--hide="state.isContentHidden" data-wp-class--show="state.isContentVisible" data-wp-init="callbacks.setButtonStyles" data-wp-on--click="actions.showLightbox" data-wp-on--load="callbacks.setButtonStyles" data-wp-on-window--resize="callbacks.setButtonStyles" src="https://www.microsoft.com/en-us/security/blog/wp-content/uploads/2026/09/Picture3.webp" alt="Graphic showing the Microsoft Defender protection stack showing how it uses AI-powered filtering before delivery and ongoing assessment of mail after delivery. " class="wp-image-149332 webp-format" srcset="" data-orig-src="https://www.microsoft.com/en-us/security/blog/wp-content/uploads/2026/09/Picture3.webp"><button
+			class="lightbox-trigger"
+			type="button"
+			aria-haspopup="dialog"
+			aria-label="Enlarge"
+			data-wp-init="callbacks.initTriggerButton"
+			data-wp-on--click="actions.showLightbox"
+			data-wp-style--right="state.imageButtonRight"
+			data-wp-style--top="state.imageButtonTop"
+		>
+			<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" fill="none" viewBox="0 0 12 12">
+				<path fill="#fff" d="M2 0a2 2 0 0 0-2 2v2h1.5V2a.5.5 0 0 1 .5-.5h2V0H2Zm2 10.5H2a.5.5 0 0 1-.5-.5V8H0v2a2 2 0 0 0 2 2h2v-1.5ZM8 12v-1.5h2a.5.5 0 0 0 .5-.5V8H12v2a2 2 0 0 1-2 2H8Zm2-12a2 2 0 0 1 2 2v2h-1.5V2a.5.5 0 0 0-.5-.5H8V0h2Z" />
+			</svg>
+		</button><figcaption class="wp-element-caption">Figure 2. Simplified Defender email detection stack with pre-delivery and post-delivery protections.</figcaption></figure>
+
+
+
+<h2 class="wp-block-heading" id="protect-against-multi-stage-attacks-with-attack-disruption"><strong>Protect against multi-stage attacks with attack disruption</strong></h2>
+
+
+
+<p class="wp-block-paragraph">But AI-powered attacks don&#8217;t stop at email. Their objective is to gain the highest level of access possible, using compromised accounts as a foothold to move across identities, devices, and data. When a cyberattack moves beyond the inbox, Defender helps connect the evidence. Signals from email and collaboration tools, endpoints, identities, and software as a service (SaaS) apps are correlated into an attack story so analysts can see whether the same lure led to a clicked link, a downloaded payload, risky sign-in behavior, or endpoint activity.</p>
+
+
+
+<p class="wp-block-paragraph">As cyberattackers expand beyond email to gain broader access across the environment, Defender moves from detection to disruption. For multi-stage, multi-domain attacks like business email compromise or AiTM, Defender’s powerful, built-in response capability, <a href="https://aka.ms/disrupt-ebook" target="_blank" rel="noreferrer noopener">attack disruption</a>, will contain the compromised asset during the attack to prevent further lateral movement while security teams investigate and remediate. Attack disruption contains more than 81,000 compromised user accounts monthly and is now disrupting more than 45,000 AiTM attacks each month.</p>
+
+
+<figure class="wp-block-image size-full"><img decoding="async" src="https://www.microsoft.com/en-us/security/blog/wp-content/uploads/2026/09/Picture4.webp" alt="Graphic showing that 81,000 users are saved per month because of Microsoft Defender attack disruption features and 45,000 adversary-in-the-middle attacks disrupted monthly. " class="wp-image-149338 webp-format" srcset="" data-orig-src="https://www.microsoft.com/en-us/security/blog/wp-content/uploads/2026/09/Picture4.webp"><figcaption class="wp-element-caption">Figure 3. Recent attack disruption statistics. (<em>Source: Internal Microsoft Research</em>, <em>September 2026</em>)</figcaption></figure>
+
+
+
+<p class="wp-block-paragraph">In a recent case study, Defender disrupted a business email compromise attack within four minutes of the initial activity (Figure 4). While response times may vary by scenario, this case shows the impact of attack disruption on a real cyberthreat. The cyberattacker used a convincing document-sharing lure to trick a user to start a legitimate Microsoft device code sign-in flow, which avoided traditional credential theft techniques. Defender recognized the resulting device code authentication and follow-on activity as suspicious, correlated signals across identity and email telemetry, and <strong>disrupted the attack within four minutes before the attacker could establish persistence, create inbox rules, or execute payroll fraud</strong>.</p>
+
+
+
+<figure data-wp-context="{&quot;imageId&quot;:&quot;6ab5039a4762e&quot;}" data-wp-interactive="core/image" data-wp-key="6ab5039a4762e" class="wp-block-image size-full wp-lightbox-container"><img loading="lazy" decoding="async" width="1280" height="720" data-wp-class--hide="state.isContentHidden" data-wp-class--show="state.isContentVisible" data-wp-init="callbacks.setButtonStyles" data-wp-on--click="actions.showLightbox" data-wp-on--load="callbacks.setButtonStyles" data-wp-on-window--resize="callbacks.setButtonStyles" src="https://www.microsoft.com/en-us/security/blog/wp-content/uploads/2026/09/Picture5.jpg" alt="A graphic illustrating a case study of how a business email compromise attack was disrupted." class="wp-image-149339" srcset="https://www.microsoft.com/en-us/security/blog/wp-content/uploads/2026/09/Picture5.jpg 1280w, https://www.microsoft.com/en-us/security/blog/wp-content/uploads/2026/09/Picture5-300x169.jpg 300w, https://www.microsoft.com/en-us/security/blog/wp-content/uploads/2026/09/Picture5-1024x576.jpg 1024w, https://www.microsoft.com/en-us/security/blog/wp-content/uploads/2026/09/Picture5-768x432.jpg 768w, https://www.microsoft.com/en-us/security/blog/wp-content/uploads/2026/09/Picture5-809x455.jpg 809w" sizes="auto, (max-width: 1280px) 100vw, 1280px" /><button
+			class="lightbox-trigger"
+			type="button"
+			aria-haspopup="dialog"
+			aria-label="Enlarge"
+			data-wp-init="callbacks.initTriggerButton"
+			data-wp-on--click="actions.showLightbox"
+			data-wp-style--right="state.imageButtonRight"
+			data-wp-style--top="state.imageButtonTop"
+		>
+			<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" fill="none" viewBox="0 0 12 12">
+				<path fill="#fff" d="M2 0a2 2 0 0 0-2 2v2h1.5V2a.5.5 0 0 1 .5-.5h2V0H2Zm2 10.5H2a.5.5 0 0 1-.5-.5V8H0v2a2 2 0 0 0 2 2h2v-1.5ZM8 12v-1.5h2a.5.5 0 0 0 .5-.5V8H12v2a2 2 0 0 1-2 2H8Zm2-12a2 2 0 0 1 2 2v2h-1.5V2a.5.5 0 0 0-.5-.5H8V0h2Z" />
+			</svg>
+		</button><figcaption class="wp-element-caption">Figure 4. Business email compromise attack through OAuth device code phishing.</figcaption></figure>
+
+
+
+<h2 class="wp-block-heading" id="the-takeaway">The takeaway</h2>
+
+
+
+<p class="wp-block-paragraph">AI brands are the new bait, but the underlying lesson is bigger than any single campaign. As cyberattackers continue to exploit the momentum around AI, organizations should expect social engineering to become more targeted, more believable, and more difficult to evaluate in isolation.</p>
+
+
+
+<p class="wp-block-paragraph">The answer is not to treat every new lure as a brand-new category of risk. It is to build a protection model that makes trust harder to exploit across the full attack chain. <a href="https://www.microsoft.com/en-us/security/business/microsoft-defender" target="_blank" rel="noopener noreferrer">Microsoft Defender</a> helps organizations do that by connecting prevention, detection, investigation, and response across the attack path, so AI-themed lures are harder to deliver, harder to trust, and harder to turn into broader compromise.</p>
+
+
+
+<div class="wp-block-buttons is-content-justification-center is-layout-flex wp-container-core-buttons-is-layout-a89b3969 wp-block-buttons-is-layout-flex">
+<div class="wp-block-button has-custom-width wp-block-button__width-50"><a class="wp-block-button__link wp-element-button" href="https://www.microsoft.com/en-us/security/business/microsoft-defender" target="_blank" rel="noopener noreferrer">Learn more about Microsoft Defender</a></div>
+</div>
+
+
+
+<p class="wp-block-paragraph">To learn more about Microsoft Security solutions, visit our <a href="https://www.microsoft.com/en-us/security/business" target="_blank" rel="noreferrer noopener">website.</a> Bookmark the <a href="https://www.microsoft.com/security/blog/" target="_blank" rel="noreferrer noopener">Security blog</a> to keep up with our expert coverage on security matters. Also, follow us on LinkedIn (<a href="https://www.linkedin.com/showcase/microsoft-security/" target="_blank" rel="noreferrer noopener">Microsoft Security</a>) and X (<a href="https://twitter.com/@MSFTSecurity" target="_blank" rel="noreferrer noopener">@MSFTSecurity</a>) for the latest news and updates on cybersecurity.</p>
+
+
+
+<hr class="wp-block-separator has-alpha-channel-opacity"/>
+
+
+
+<p class="wp-block-paragraph"><sup>1</sup><a href="https://www.microsoft.com/en-us/security/blog/2026/06/08/ai-brands-as-bait-how-threat-actors-are-using-the-ai-hype-in-social-engineering/" target="_blank" rel="noopener noreferrer">AI brands as bait: How threat actors are using the AI hype in social engineering</a>, Microsoft Threat Intelligence. June 8, 2026.</p>
+<p>The post <a href="https://www.microsoft.com/en-us/security/blog/2026/09/10/detect-and-disrupt-ai-themed-attacks-with-microsoft-defender/">Detect and disrupt AI-themed attacks with Microsoft Defender</a> appeared first on <a href="https://www.microsoft.com/en-us/security/blog">Microsoft Security Blog</a>.</p>
+]]></content:encoded>
+					
+		
+		
+			</item>
+
+	</channel>
+</rss>

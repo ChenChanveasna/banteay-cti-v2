@@ -17,7 +17,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from banteay.db.models import Source
-from banteay.indicators import detect
+from banteay.indicators import detect, extract_iocs
 from banteay.repository import record_observation, upsert_observable
 from banteay.validation import run_checks, verify_canonical_drift
 
@@ -198,6 +198,29 @@ def test_canonical_drift_catches_a_value_layer_zero_would_now_reject(db: Session
     drift = verify_canonical_drift(db)
     assert len(drift) == 1
     assert drift[0]["current_code_would_produce"] == "url:http://evil.com/a"
+
+
+def test_canonical_drift_accepts_both_readings_of_a_tld_that_is_also_a_file_extension(db: Session) -> None:
+    """R10 (2026-09-24): `https://paste.sh/x` in a Talos post stored its host as `domain:paste.sh`
+    (right: .sh is a ccTLD), but a bare `paste.sh` detects as a file name, so the check re-derived
+    `file_name:paste.sh` and reported drift that was not there. The stored type is the reading
+    chosen from context; the check must hold it to that type's normalisation, not re-guess it."""
+    for indicator in extract_iocs("payload fetched from https://paste.sh/abc and saved as evil.sh"):
+        upsert_observable(db, indicator)
+    db.flush()
+    keys = set(db.execute(text("SELECT lookup_key FROM nodes")).scalars())
+    assert {"domain:paste.sh", "file_name:evil.sh"} <= keys
+    assert verify_canonical_drift(db) == []
+
+
+def test_canonical_drift_still_catches_an_ambiguous_domain_stored_non_canonically(db: Session) -> None:
+    node_id = db.execute(text(
+        "INSERT INTO nodes (kind, node_type, lookup_key, display_name) "
+        "VALUES ('observable', 'domain', 'domain:PASTE.SH', 'PASTE.SH') RETURNING id")).scalar()
+    db.execute(text("INSERT INTO observables (node_id, obs_type, value, value_raw) "
+                    "VALUES (:id, 'domain', 'PASTE.SH', 'PASTE.SH')"), {"id": node_id})
+    db.flush()
+    assert [d["stored"] for d in verify_canonical_drift(db)] == ["domain:PASTE.SH"]
 
 
 # ------------------------------------------------------------- meta checks

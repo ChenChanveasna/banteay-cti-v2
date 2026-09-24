@@ -202,17 +202,23 @@ def test_a_feed_report_must_carry_a_url() -> None:
         validate_feed_item("cisa", {"kind": "report", "title": "Advisory"})
 
 
-def test_a_future_publication_date_is_refused() -> None:
-    with pytest.raises(ContractError, match="future"):
-        validate_feed_item(
-            "cisa",
-            {
-                "kind": "report",
-                "title": "Advisory",
-                "url": "https://example.org/a",
-                "published_at": "2099-01-01T00:00:00Z",
-            },
-        )
+def test_a_future_publication_date_is_dropped_and_the_item_kept() -> None:
+    # Was a refusal; that lost the whole report over one bad field (RSS defect R6, 2026-09-24).
+    item = validate_feed_item(
+        "cisa",
+        {
+            "kind": "report",
+            "title": "Advisory",
+            "url": "https://example.org/a",
+            "published_at": "2099-01-01T00:00:00Z",
+        },
+    )
+    assert item.published_at is None and item.title == "Advisory"
+
+
+def test_a_report_url_that_is_not_absolute_http_is_refused() -> None:
+    with pytest.raises(ContractError, match="absolute http"):
+        validate_feed_item("cisa", {"kind": "report", "title": "Advisory", "url": "javascript:alert(1)"})
 
 
 # ------------------------------------------------- golden files still parse

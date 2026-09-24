@@ -241,7 +241,7 @@ def test_ransomlook_links_are_group_pages_so_the_guid_makes_each_victim_unique()
     assert len({i.url for i in items}) == len(items) == 6
     assert all("#" in i.url and i.url.startswith("https://www.ransomlook.io//group/") for i in items)
     naive = parse_feed(xml("ransomlook_rss_feed.xml"), {"store_text": False, "unique_by_guid": False}, slug="x")[0]
-    assert len({i.url for i in naive}) < len(naive), "without the guid, different victims would share one url and overwrite each other"
+    assert len({i.url for i in naive}) == len(naive) == 6, "without the switch, repeated links still get the guid (R5)"
 
 
 def test_cisa_advisories_parse_with_cve_ids_extractable_despite_non_breaking_hyphens():
@@ -259,9 +259,32 @@ def test_published_dates_are_parsed_from_rfc822_and_are_timezone_aware():
     assert all(i.published_at.tzinfo is not None for i in items)
 
 
-def test_rss_registry_holds_the_working_feeds_and_not_the_blocked_one():
-    assert set(RSS_FEEDS) == {"ransomware-live", "ransomlook"}
-    assert "cisa-advisories" not in RSS_FEEDS and CISA_ADVISORIES.config["url"].endswith("all.xml")
+def test_rss_registry_holds_the_feeds_reachable_from_python():
+    assert set(RSS_FEEDS) == {
+        "ransomware-live", "ransomlook", "cisa-advisories",
+        "cisco-talos", "unit-42", "microsoft-security-blog", "crowdstrike-blog", "abuse-ch-blog",
+        "bleepingcomputer", "dark-reading", "the-hacker-news", "the-record", "krebs-on-security"}
+    assert "securityweek" not in RSS_FEEDS, "403 to every client, curl included (2026-09-24)"
+    assert RSS_FEEDS["the-record"].config["url"].endswith("/feed"), "/feed/ is a 308 and the fetcher does not follow redirects"
+
+
+#: Feeds whose items carry no description at all (title + link only), measured 2026-09-24.
+TITLE_ONLY = {"ransomware-live", "ransomlook", "crowdstrike-blog", "abuse-ch-blog"}
+
+
+@pytest.mark.parametrize("slug", sorted(RSS_FEEDS))
+def test_every_registered_feed_parses_its_recorded_response(slug: str):
+    spec = RSS_FEEDS[slug]
+    fixture = next(GOLDEN.glob(f"{slug}_rss_*.xml"), None)
+    assert fixture is not None, f"record one: scripts/record_golden.py {slug} rss feed"
+    items, skipped, info = parse_feed(fixture.read_bytes(), dict(spec.config), slug=slug)
+    assert items and skipped <= 1 and info["publisher"]
+    assert len({i.url for i in items}) == len(items), "each item must have its own url, or reports overwrite each other"
+    assert all(i.title and i.url.startswith("https://") for i in items)
+    assert all(i.published_at is None or i.published_at.tzinfo is not None for i in items)
+    if slug not in TITLE_ONLY:
+        assert any(len(i.summary or "") > 100 for i in items), "a news/research feed with no text gives nothing to extract"
+        assert all("<p>" not in (i.summary or "") for i in items)
 
 
 def test_rss_http_round_trip_with_archive():
@@ -360,7 +383,8 @@ def test_items_that_break_a_contract_are_skipped_and_counted():
             b'<item><title>no link at all</title></item>'
             b'<item><title>future</title><link>https://a.example/3</link><pubDate>Sun, 20 Sep 2099 00:00:00 +0000</pubDate></item></channel></rss>')
     items, skipped, _ = parse_feed(feed, {}, slug="x")
-    assert [i.url for i in items] == ["https://a.example/1"] and skipped == 2
+    assert [i.url for i in items] == ["https://a.example/1", "https://a.example/3"] and skipped == 1
+    assert items[1].published_at is None, "an impossible date is dropped, the report is kept (R6)"
 
 
 def test_rss_statuses_carry_no_items():
@@ -420,11 +444,10 @@ def test_corrupted_nvd_never_raises(rnd, n, name):
 
 
 @FUZZ
-@given(st.randoms(use_true_random=False), st.integers(1, 12), st.sampled_from([("ransomware-live_rss_feed.xml", RANSOMWARE_LIVE),
-       ("ransomlook_rss_feed.xml", RANSOMLOOK), ("cisa-advisories_rss_all.xml", CISA_ADVISORIES)]))
-def test_corrupted_rss_never_raises(rnd, n, case):
-    name, spec = case
-    data = bytearray(xml(name))
+@given(st.randoms(use_true_random=False), st.integers(1, 12), st.sampled_from(sorted(RSS_FEEDS)))
+def test_corrupted_rss_never_raises(rnd, n, slug):
+    spec = RSS_FEEDS[slug]
+    data = bytearray(next(GOLDEN.glob(f"{slug}_rss_*.xml")).read_bytes())
     for _ in range(n):
         op = rnd.choice(["flip", "delete", "insert", "truncate", "dup"])
         pos = rnd.randrange(len(data))

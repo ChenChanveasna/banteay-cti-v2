@@ -1,0 +1,195 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- recorded from https://unit42.paloaltonetworks.com/feed/ on 2026-09-24 (HTTP 200); kept 6 of 15 <item>; review before committing -->
+<rss version="2.0"
+	xmlns:content="http://purl.org/rss/1.0/modules/content/"
+	xmlns:wfw="http://wellformedweb.org/CommentAPI/"
+	xmlns:dc="http://purl.org/dc/elements/1.1/"
+	xmlns:atom="http://www.w3.org/2005/Atom"
+	xmlns:sy="http://purl.org/rss/1.0/modules/syndication/"
+	xmlns:slash="http://purl.org/rss/1.0/modules/slash/"
+	xmlns:dcterms="http://purl.org/dc/terms/"
+>
+
+<channel>
+	<title>Unit 42</title>
+	<atom:link href="https://unit42.paloaltonetworks.com/feed/" rel="self" type="application/rss+xml" />
+	<link>https://unit42.paloaltonetworks.com/</link>
+	<description>Palo Alto Networks</description>
+	<lastBuildDate>Mon, 21 Sep 2026 15:09:52 +0000</lastBuildDate>
+	<language>en-US</language>
+	<sy:updatePeriod>
+	hourly	</sy:updatePeriod>
+	<sy:updateFrequency>
+	1	</sy:updateFrequency>
+	<generator>https://wordpress.org/?v=7.0.4</generator>
+
+<image>
+	<url>https://unit42.paloaltonetworks.com/wp-content/uploads/2024/06/icon-Unit42-180x180-1.png</url>
+	<title>Unit 42</title>
+	<link>https://unit42.paloaltonetworks.com/</link>
+	<width>32</width>
+	<height>32</height>
+</image> 
+	<item>
+		<title>From Exposure to Lockdown: How AWS Neutralizes Compromised IAM Credentials through Managed Policies</title>
+		<link>https://unit42.paloaltonetworks.com/detecting-exposed-aws-iam-credentials/</link>
+		
+		<dc:creator><![CDATA[Margaret Kelley]]></dc:creator>
+		<pubDate>Mon, 21 Sep 2026 10:00:13 +0000</pubDate>
+				<category><![CDATA[Cloud Cybersecurity Research]]></category>
+		<category><![CDATA[Threat Research]]></category>
+		<category><![CDATA[AWS]]></category>
+		<category><![CDATA[AWS CloudTrail]]></category>
+		<category><![CDATA[bedrock]]></category>
+		<category><![CDATA[cloud compute]]></category>
+		<category><![CDATA[GitHub]]></category>
+		<category><![CDATA[JSON]]></category>
+		<category><![CDATA[logging]]></category>
+		<guid isPermaLink="false">https://unit42.paloaltonetworks.com/?p=186917</guid>
+
+					<description><![CDATA[<p>We explore how AWS neutralizes exposed IAM credentials using managed policies, detailing GitHub secret scanning and CloudTrail monitoring strategies.</p>
+<p>The post <a href="https://unit42.paloaltonetworks.com/detecting-exposed-aws-iam-credentials/">From Exposure to Lockdown: How AWS Neutralizes Compromised IAM Credentials through Managed Policies</a> appeared first on <a href="https://unit42.paloaltonetworks.com">Unit 42</a>.</p>
+]]></description>
+		
+		
+		
+		<readTime>14</readTime>
+		<featuredImage>https://unit42.paloaltonetworks.com/wp-content/uploads/2026/09/04_Cloud_cybersecurity_research_Overview_1920x900-300x300.jpg</featuredImage>
+		<dcterms:extent>14</dcterms:extent>
+		<enclosure url="https://unit42.paloaltonetworks.com/wp-content/uploads/2026/09/04_Cloud_cybersecurity_research_Overview_1920x900.jpg" type="image/jpeg"  length="1339704"/>
+			</item>
+<item>
+		<title>A Vault with a Heap-View: The Uncomfortable Space Between AgentCore Harness and Identity</title>
+		<link>https://unit42.paloaltonetworks.com/securing-aws-agentcore-harness-credentials/</link>
+		
+		<dc:creator><![CDATA[Niv Rabin]]></dc:creator>
+		<pubDate>Fri, 18 Sep 2026 10:00:36 +0000</pubDate>
+				<category><![CDATA[Cloud Cybersecurity Research]]></category>
+		<category><![CDATA[Threat Research]]></category>
+		<category><![CDATA[Agentic AI]]></category>
+		<category><![CDATA[AWS]]></category>
+		<category><![CDATA[Cloud]]></category>
+		<category><![CDATA[exfiltration]]></category>
+		<category><![CDATA[IAM]]></category>
+		<category><![CDATA[Sandbox]]></category>
+		<category><![CDATA[shell tool]]></category>
+		<guid isPermaLink="false">https://unit42.paloaltonetworks.com/?p=187347</guid>
+
+					<description><![CDATA[<p>Analysis of how default configurations in AWS AgentCore Harness allow prompt injection to exfiltrate credentials, and key steps to secure your agents.</p>
+<p>The post <a href="https://unit42.paloaltonetworks.com/securing-aws-agentcore-harness-credentials/">A Vault with a Heap-View: The Uncomfortable Space Between AgentCore Harness and Identity</a> appeared first on <a href="https://unit42.paloaltonetworks.com">Unit 42</a>.</p>
+]]></description>
+		
+		
+		
+		<readTime>16</readTime>
+		<featuredImage>https://unit42.paloaltonetworks.com/wp-content/uploads/2026/09/03_Cloud_cybersecurity_research_Overview_1920x900-300x300.jpg</featuredImage>
+		<dcterms:extent>16</dcterms:extent>
+		<enclosure url="https://unit42.paloaltonetworks.com/wp-content/uploads/2026/09/03_Cloud_cybersecurity_research_Overview_1920x900.jpg" type="image/jpeg"  length="1441564"/>
+			</item>
+<item>
+		<title>Inside the Modern SOC: Defending the Cross-Environment Pivot</title>
+		<link>https://unit42.paloaltonetworks.com/soc-cross-environment-pivot/</link>
+		
+		<dc:creator><![CDATA[Sharon Maydar]]></dc:creator>
+		<pubDate>Thu, 17 Sep 2026 22:00:33 +0000</pubDate>
+				<category><![CDATA[Inside the Modern SOC]]></category>
+		<category><![CDATA[Insights]]></category>
+		<category><![CDATA[AI]]></category>
+		<category><![CDATA[attack surface]]></category>
+		<category><![CDATA[Unit 42 Incident Response Report]]></category>
+		<guid isPermaLink="false">https://unit42.paloaltonetworks.com/?p=187343</guid>
+
+					<description><![CDATA[<p>Cross-environment attacks demand a new approach to security operations. Learn how Unit 42 Managed XSIAM helps SOC teams investigate complete attack paths.</p>
+<p>The post <a href="https://unit42.paloaltonetworks.com/soc-cross-environment-pivot/">Inside the Modern SOC: Defending the Cross-Environment Pivot</a> appeared first on <a href="https://unit42.paloaltonetworks.com">Unit 42</a>.</p>
+]]></description>
+		
+		
+		
+		<readTime>3</readTime>
+		<featuredImage>https://unit42.paloaltonetworks.com/wp-content/uploads/2026/09/01_Myth-Busting_Overview_1920x900_Resized-300x300.jpg</featuredImage>
+		<dcterms:extent>3</dcterms:extent>
+		<enclosure url="https://unit42.paloaltonetworks.com/wp-content/uploads/2026/09/01_Myth-Busting_Overview_1920x900_Resized.jpg" type="image/jpeg"  length="1518417"/>
+			</item>
+<item>
+		<title>Atomic macOS (AMOS) Stealer Activity</title>
+		<link>https://unit42.paloaltonetworks.com/atomic-macos-amos-stealer-activity/</link>
+		
+		<dc:creator><![CDATA[Bradley Duncan]]></dc:creator>
+		<pubDate>Wed, 16 Sep 2026 10:00:06 +0000</pubDate>
+				<category><![CDATA[General]]></category>
+		<category><![CDATA[Insights]]></category>
+		<category><![CDATA[Malware]]></category>
+		<category><![CDATA[macOS]]></category>
+		<category><![CDATA[threat intelligence]]></category>
+		<category><![CDATA[Unit 42]]></category>
+		<guid isPermaLink="false">https://unit42.paloaltonetworks.com/?p=187032</guid>
+
+					<description><![CDATA[<p>Modern macOS malware uses deceptive setup guides to steal credentials and sensitive user data. Learn how to identify and block these threats.</p>
+<p>The post <a href="https://unit42.paloaltonetworks.com/atomic-macos-amos-stealer-activity/">Atomic macOS (AMOS) Stealer Activity</a> appeared first on <a href="https://unit42.paloaltonetworks.com">Unit 42</a>.</p>
+]]></description>
+		
+		
+		
+		<readTime>7</readTime>
+		<featuredImage>https://unit42.paloaltonetworks.com/wp-content/uploads/2026/09/04_Myth-Busting_Overview_1920x900-300x300.jpg</featuredImage>
+		<dcterms:extent>7</dcterms:extent>
+		<enclosure url="https://unit42.paloaltonetworks.com/wp-content/uploads/2026/09/04_Myth-Busting_Overview_1920x900.jpg" type="image/jpeg"  length="1173612"/>
+			</item>
+<item>
+		<title>Unmasking Cloud Identities: From Behavioral Clustering to Automated Detection</title>
+		<link>https://unit42.paloaltonetworks.com/behavioral-clustering-map-to-cloud-identities/</link>
+		
+		<dc:creator><![CDATA[Osher Jacob]]></dc:creator>
+		<pubDate>Mon, 14 Sep 2026 10:00:01 +0000</pubDate>
+				<category><![CDATA[Cloud Cybersecurity Research]]></category>
+		<category><![CDATA[Threat Research]]></category>
+		<category><![CDATA[AWS CloudTrail]]></category>
+		<category><![CDATA[cloud detection]]></category>
+		<category><![CDATA[DevOps]]></category>
+		<category><![CDATA[IAM]]></category>
+		<category><![CDATA[SQL]]></category>
+		<guid isPermaLink="false">https://unit42.paloaltonetworks.com/?p=186821</guid>
+
+					<description><![CDATA[<p>We designed a behavioral clustering model to map cloud identity roles from audit logs, enabling continuous threat detection using standard SQL queries.</p>
+<p>The post <a href="https://unit42.paloaltonetworks.com/behavioral-clustering-map-to-cloud-identities/">Unmasking Cloud Identities: From Behavioral Clustering to Automated Detection</a> appeared first on <a href="https://unit42.paloaltonetworks.com">Unit 42</a>.</p>
+]]></description>
+		
+		
+		
+		<readTime>12</readTime>
+		<featuredImage>https://unit42.paloaltonetworks.com/wp-content/uploads/2026/09/12_Cloud_cybersecurity_research_Overview_1920x900-2-300x300.jpg</featuredImage>
+		<dcterms:extent>12</dcterms:extent>
+		<enclosure url="https://unit42.paloaltonetworks.com/wp-content/uploads/2026/09/12_Cloud_cybersecurity_research_Overview_1920x900-2.jpg" type="image/jpeg"  length="1163529"/>
+			</item>
+<item>
+		<title>The Machine With Many Faces: Post-Exploitation Identity Misuse in SPIFFE/SPIRE</title>
+		<link>https://unit42.paloaltonetworks.com/kubernetes-spiffe-spire-identity-spoofing/</link>
+		
+		<dc:creator><![CDATA[Eviatar Garzi]]></dc:creator>
+		<pubDate>Thu, 10 Sep 2026 10:00:43 +0000</pubDate>
+				<category><![CDATA[Malware]]></category>
+		<category><![CDATA[Threat Research]]></category>
+		<category><![CDATA[API]]></category>
+		<category><![CDATA[cryptographic]]></category>
+		<category><![CDATA[JSON]]></category>
+		<category><![CDATA[Linux]]></category>
+		<category><![CDATA[node]]></category>
+		<category><![CDATA[SPIFFE]]></category>
+		<category><![CDATA[SPIRE]]></category>
+		<category><![CDATA[spoofing]]></category>
+		<guid isPermaLink="false">https://unit42.paloaltonetworks.com/?p=186732</guid>
+
+					<description><![CDATA[<p>Learn how root access on a compromised K8s node allows attackers to utilize SPIFFE/SPIRE metadata to spoof and harvest co-located workload identities.</p>
+<p>The post <a href="https://unit42.paloaltonetworks.com/kubernetes-spiffe-spire-identity-spoofing/">The Machine With Many Faces: Post-Exploitation Identity Misuse in SPIFFE/SPIRE</a> appeared first on <a href="https://unit42.paloaltonetworks.com">Unit 42</a>.</p>
+]]></description>
+		
+		
+		
+		<readTime>11</readTime>
+		<featuredImage>https://unit42.paloaltonetworks.com/wp-content/uploads/2026/09/12_Security-Technology_Category_1920x900-300x300.jpg</featuredImage>
+		<dcterms:extent>11</dcterms:extent>
+		<enclosure url="https://unit42.paloaltonetworks.com/wp-content/uploads/2026/09/12_Security-Technology_Category_1920x900.jpg" type="image/jpeg"  length="736161"/>
+			</item>
+
+	</channel>
+</rss>

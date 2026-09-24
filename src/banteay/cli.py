@@ -6,7 +6,7 @@
     banteay lookup <value> --refresh   query the sources again (cooled down server-side)
     banteay quota              how much of each source's request budget is spent
     banteay feed list          the feeds that can be run
-    banteay feed run <slug>    collect a feed (cisa-kev, nvd, ransomware-live, ransomlook) into the graph
+    banteay feed run <slug>    collect a feed (cisa-kev, nvd, or an RSS feed: see `banteay feed list` / GET /feeds) into the graph
     banteay batch run <file|-> look up one indicator per line as one job (resumable)
     banteay batch resume <id>  continue a paused or interrupted batch
     banteay batch show <id>    every line of a batch with its verdict (--json, --csv)
@@ -350,7 +350,7 @@ def cmd_feed(args: argparse.Namespace) -> int:
     adapters = default_feed_adapters()
     if args.action == "list":
         for slug, adapter in sorted(adapters.items()):
-            print(f"  {slug:<18} {adapter.spec.name:<18} {adapter.spec.category:<5} {adapter.spec.description[:70]}")
+            print(f"  {slug:<24} {adapter.spec.name:<24} {adapter.spec.category:<5} {adapter.spec.description[:70]}")
         return 0
     chosen = adapters.get(args.slug or "")
     if chosen is None:

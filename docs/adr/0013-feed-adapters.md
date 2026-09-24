@@ -42,6 +42,22 @@ They differ in shape, so they get their own protocol instead of bending `SourceA
   difference; `curl` gets 200): a TLS-fingerprint bot filter. The adapter parses the recorded feed
   correctly, but it is **not registered**; impersonating a browser fingerprint to defeat a bot filter
   is out of scope. Add `CISA_ADVISORIES` to `RSS_FEEDS` from a network CISA does not block.
+  **Addendum 2026-09-24:** the same code got 200 from CISA, so the block is network-dependent; CISA is
+  now registered. A 403 shows as an `error` batch for that feed only.
+* **Addendum 2026-09-24 — v1's feed list ported.** v1 had 15 RSS feeds (13 of them admin-added through
+  its UI). Each was fetched once through `RSSAdapter`; the 13 that answered are registered in code, each
+  with a recorded fixture and a parametrised parse test. Grades: CISA A; vendor research (Talos, Unit 42,
+  Microsoft, CrowdStrike, abuse.ch) B; news (BleepingComputer, Dark Reading, The Hacker News, The Record,
+  Krebs) C. Not registered: SecurityWeek (403, curl too) and hnrss.org (connection timeout, curl too).
+  The Record's URL is `/feed` because `/feed/` is a 308 and the fetcher does not follow redirects.
+  CrowdStrike and abuse.ch items carry no description, so they add titles and links only. Adding feeds
+  from the UI (v1's "admin-added") needs a sources table and admin routes: Step 5.
+* **Addendum 2026-09-24 — RSS text handling corrected.** Extraction ran on the first 4000 chars only,
+  while research posts put their IOC appendix last (Talos lost 364 of 396 indicators). Now: `body` keeps
+  the full text (≤ 100,000 chars) for extraction, `summary` is a ≤ 500-char lead, the repository stores
+  8000 as `excerpt`. Table cells are separated (glued cells invented domains). `FeedItem.url` must be
+  absolute http(s) (the UI renders it); relative links resolve against the channel link. Repeated links
+  in one document get `#guid`. An impossible date is dropped instead of the item (repair, ADR 0007).
 * Live (2026-09-20): KEV 1 request → 1716 CVEs; ransomware.live → 200 reports, 40 indicator links;
   `CVE-2024-3400 --refresh` → NVD CVSS 10.0 merged with KEV facts.
 

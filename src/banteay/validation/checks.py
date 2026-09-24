@@ -472,6 +472,23 @@ def run_checks(session: Session, *, only: str | None = None) -> list[CheckResult
     return results
 
 
+def _other_reading_of_ambiguous_name(stored_key: str, value: str) -> bool:
+    """`paste.sh` is a domain in `https://paste.sh/x` and a file name on its own: .sh, .zip, .mov,
+    .app… are both TLDs and file extensions, and bare `detect()` deliberately picks one reading.
+    A node stored as the OTHER reading was typed from context (extraction), so it is not drift,
+    provided that type's own normalisation still reproduces the stored value exactly."""
+    from ..indicators import normalise_domain
+    from ..indicators.patterns import TLD_AND_EXTENSION
+
+    kind, _, stored_value = stored_key.partition(":")
+    if stored_value != value or value.rsplit(".", 1)[-1] not in TLD_AND_EXTENSION:
+        return False
+    if kind == "domain":
+        parsed = normalise_domain(value)
+        return parsed is not None and parsed[0] == value
+    return kind == "file_name" and value == value.lower()
+
+
 def verify_canonical_drift(session: Session, *, limit: int = 5000) -> list[dict[str, Any]]:
     """Re-derive every node's lookup_key with the *current* layer 0 and report the ones
     that no longer match.
@@ -496,7 +513,7 @@ def verify_canonical_drift(session: Session, *, limit: int = 5000) -> list[dict[
     ).mappings()
     for row in observables:
         redetected = detect(row["value"])
-        if redetected.lookup_key != row["lookup_key"]:
+        if redetected.lookup_key != row["lookup_key"] and not _other_reading_of_ambiguous_name(row["lookup_key"], row["value"]):
             drifted.append({"node_id": row["id"], "stored": row["lookup_key"],
                             "current_code_would_produce": redetected.lookup_key})
 

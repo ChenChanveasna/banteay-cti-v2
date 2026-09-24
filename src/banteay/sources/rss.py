@@ -34,6 +34,7 @@ import re
 from collections.abc import Iterator
 from email.utils import parsedate_to_datetime
 from typing import Any
+from urllib.parse import urljoin
 from xml.etree.ElementTree import Element
 
 import httpx
@@ -47,7 +48,11 @@ from .parsing import to_datetime
 UTC = dt.UTC
 MAX_ITEMS = 500
 MAX_BYTES = 10_000_000
-MAX_TEXT = 4000
+#: Full text kept for extraction. Measured max 41,000 chars (Microsoft); extraction is ~13 us/char at
+#: worst, so 100,000 bounds one hostile item near 1.3 s.
+MAX_BODY = 100_000
+#: The lead shown in lists. The stored excerpt (first 8000 chars of the body) is the long form.
+MAX_SUMMARY = 500
 #: Descriptions feeds emit when they have nothing. Exact match, case-insensitive: prose that merely
 #: contains "N/A" is real prose.
 PLACEHOLDERS = frozenset({"", "n/a", "na", "none", "null", "-", "[ai generated] n/a", "data is not available now.",
@@ -75,22 +80,72 @@ RANSOMLOOK = feed_spec(
     "ransomlook", "RansomLook", "https://www.ransomlook.io/rss.xml",
     homepage="https://www.ransomlook.io", grade="C", store_text=False, unique_by_guid=True,
     description="A public tracker of ransomware group activity. Keyed on the item guid: its links are group pages.")
-#: CISA's advisory feed parses correctly (see tests/fixtures/golden/cisa-advisories_rss_all.xml) but is
-#: NOT registered: from Python, CISA's bot filter answers 403 to every request (measured: user-agent,
-#: Accept and HTTP version make no difference, curl gets 200 - it is TLS-fingerprint based). Building
-#: fingerprint impersonation to defeat a bot filter is not something this project does. To use it,
-#: add the spec below to RSS_FEEDS from a network/client CISA does not block.
+#: CISA blocked every Python request with 403 when first recorded (2026-09-20, TLS-fingerprint based;
+#: curl got 200) and answered 200 from the same code on 2026-09-24, so the block depends on the network.
+#: A 403 shows up as an `error` batch for this feed only; the other feeds are unaffected.
 CISA_ADVISORIES = feed_spec(
     "cisa-advisories", "CISA Advisories", "https://www.cisa.gov/cybersecurity-advisories/all.xml",
     homepage="https://www.cisa.gov/news-events/cybersecurity-advisories", grade="A", weight=1.0,
-    description="CISA alerts and advisories (blocked for Python clients; see the module docstring).")
+    description="CISA alerts, ICS advisories and analysis reports, often with IOCs and CVEs in the text.")
 
-#: The feeds registered by default.
-RSS_FEEDS: dict[str, SourceSpec] = {s.slug: s for s in (RANSOMWARE_LIVE, RANSOMLOOK)}
+# Vendor research blogs: first-hand analysis with indicators in the text. Grade B.
+CISCO_TALOS = feed_spec(
+    "cisco-talos", "Cisco Talos", "https://blog.talosintelligence.com/rss/",
+    homepage="https://blog.talosintelligence.com", grade="B", weight=0.9,
+    description="Cisco Talos threat research: campaigns, malware analysis, vulnerability write-ups.")
+UNIT_42 = feed_spec(
+    "unit-42", "Unit 42", "https://unit42.paloaltonetworks.com/feed/",
+    homepage="https://unit42.paloaltonetworks.com", grade="B", weight=0.9,
+    description="Palo Alto Networks Unit 42 threat research.")
+MICROSOFT_SECURITY = feed_spec(
+    "microsoft-security-blog", "Microsoft Security Blog", "https://www.microsoft.com/en-us/security/blog/feed/",
+    homepage="https://www.microsoft.com/en-us/security/blog", grade="B", weight=0.9,
+    description="Microsoft Threat Intelligence and security research posts.")
+CROWDSTRIKE = feed_spec(
+    "crowdstrike-blog", "CrowdStrike Blog", "https://www.crowdstrike.com/en-us/blog/feed",
+    homepage="https://www.crowdstrike.com/en-us/blog", grade="B", weight=0.9,
+    description="CrowdStrike blog. The feed carries titles and links only, no summary text.")
+ABUSE_CH_BLOG = feed_spec(
+    "abuse-ch-blog", "abuse.ch Blog", "https://abuse.ch/rss/",
+    homepage="https://abuse.ch/blog/", grade="B", weight=0.9,
+    description="abuse.ch (URLhaus, MalwareBazaar, ThreatFox) announcements. Titles and links only.")
+
+# Security news: second-hand reporting. Grade C.
+BLEEPINGCOMPUTER = feed_spec(
+    "bleepingcomputer", "BleepingComputer", "https://www.bleepingcomputer.com/feed/",
+    homepage="https://www.bleepingcomputer.com", grade="C",
+    description="Security news: breaches, ransomware, malware campaigns.")
+DARK_READING = feed_spec(
+    "dark-reading", "Dark Reading", "https://www.darkreading.com/rss.xml",
+    homepage="https://www.darkreading.com", grade="C",
+    description="Security news and analysis.")
+THE_HACKER_NEWS = feed_spec(
+    "the-hacker-news", "The Hacker News", "https://feeds.feedburner.com/TheHackersNews",
+    homepage="https://thehackernews.com", grade="C",
+    description="Security news: vulnerabilities, malware, threat actors.")
+THE_RECORD = feed_spec(
+    "the-record", "The Record", "https://therecord.media/feed",   # no trailing slash: /feed/ is a 308 redirect
+    homepage="https://therecord.media", grade="C",
+    description="Recorded Future News: cybersecurity journalism.")
+KREBS = feed_spec(
+    "krebs-on-security", "Krebs on Security", "https://krebsonsecurity.com/feed/",
+    homepage="https://krebsonsecurity.com", grade="C",
+    description="Investigative security journalism by Brian Krebs.")
+
+#: The feeds registered by default. Checked reachable from Python on 2026-09-24. Left out: SecurityWeek
+#: (403 bot filter, curl too) and hnrss.org (connection timed out, curl too).
+RSS_FEEDS: dict[str, SourceSpec] = {s.slug: s for s in (
+    RANSOMWARE_LIVE, RANSOMLOOK, CISA_ADVISORIES,
+    CISCO_TALOS, UNIT_42, MICROSOFT_SECURITY, CROWDSTRIKE, ABUSE_CH_BLOG,
+    BLEEPINGCOMPUTER, DARK_READING, THE_HACKER_NEWS, THE_RECORD, KREBS)}
 
 
 # ------------------------------------------------------------------ text
-_BLOCK = re.compile(r"</?(?:p|div|br|li|ul|ol|h[1-6]|tr|table|blockquote)\b[^>]*>", re.I)
+#: Tags that end a run of text. Table cells matter: IOC tables glued `<td>passkey</td><td>passkeyhelpdesk.com`
+#: into the invented domain `passkeypasskeyhelpdesk.com` (Microsoft, 2026-09-24). Inline tags (`code`, `b`)
+#: stay out, or `<code>evil</code>.com` would be split.
+_BLOCK = re.compile(r"</?(?:p|div|br|li|ul|ol|h[1-6]|tr|td|th|table|thead|tbody|blockquote|pre|dt|dd|dl|"
+                    r"section|article|header|footer|figure|figcaption|hr)\b[^>]*>", re.I)
 _SCRIPT = re.compile(r"<(script|style)\b.*?</\1\s*>", re.I | re.S)
 _TAG = re.compile(r"<[^>]{0,2000}>")
 
@@ -113,6 +168,14 @@ def html_to_text(value: str) -> str:
 
 def is_placeholder(text: str) -> bool:
     return text.strip().lower() in PLACEHOLDERS
+
+
+def lead(text: str) -> str:
+    """The first `MAX_SUMMARY` chars, cut at a word boundary: what a report list shows."""
+    if len(text) <= MAX_SUMMARY:
+        return text
+    cut = text[:MAX_SUMMARY].rsplit(None, 1)[0] if " " in text[:MAX_SUMMARY] else text[:MAX_SUMMARY]
+    return cut.rstrip(" ,;:") + "…"
 
 
 def _local(tag: Any) -> str:
@@ -163,32 +226,43 @@ def parse_feed(data: bytes, config: dict[str, Any], *, slug: str,
         raise ValueError(f"not an RSS or Atom document (root element <{kind}>)")
     entries = [c for c in (root if kind == "rdf" else channel) if _local(c.tag) in ("item", "entry")]
     publisher = _text(channel, "title")[:200]
+    home = _link(channel)                      # base for relative item links
     store_text = bool(config.get("store_text", True))
     unique_by_guid = bool(config.get("unique_by_guid", False))
     items: list[FeedItem] = []
+    seen_urls: set[str] = set()
     skipped = 0
     for entry in entries:
         if len(items) >= min(limit if limit is not None else MAX_ITEMS, MAX_ITEMS):
             break
         title = html_to_text(_text(entry, "title"))
         link = _link(entry)
+        if link and home and not link.lower().startswith(("http://", "https://", "javascript:", "data:")):
+            link = urljoin(home, link)         # `/post/1` -> the feed site's own absolute url
         guid = _text(entry, "guid", "id")
         if unique_by_guid:
             url = f"{link}#{guid}" if link and guid else ""
         else:
             url = link or (guid if guid.startswith(("http://", "https://")) else "")
+        if url in seen_urls:
+            # intel_reports.url is unique: a second item with the same link would overwrite the first.
+            if not guid or unique_by_guid:
+                skipped += 1                   # a true duplicate of an item already read
+                continue
+            url = f"{url}#{guid}"
         raw_text = _text(entry, "encoded") or _text(entry, "description", "summary", "content")
-        text = html_to_text(raw_text)[:MAX_TEXT] if store_text else ""
+        text = html_to_text(raw_text)[:MAX_BODY] if store_text else ""
         if is_placeholder(text):
             text = ""
         published = _date(_text(entry, "pubdate", "published", "updated", "date"))
         try:
             items.append(FeedItem(
                 source=slug, kind="report", title=title[:500] or (url[:200]), url=url[:2000],
-                published_at=published, summary=text[:MAX_TEXT], body="" if not store_text else text,
+                published_at=published, summary=lead(text), body=text,
                 payload={"publisher": publisher, "guid": guid[:500],
                          "categories": [html_to_text("".join(c.itertext()))[:80] for c in entry if _local(c.tag) == "category"][:10]},
             ))
+            seen_urls.add(items[-1].url)
         except ValueError:
             skipped += 1
     return items, skipped, {"publisher": publisher, "format": kind, "entries": len(entries)}

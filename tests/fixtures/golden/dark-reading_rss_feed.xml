@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- recorded from https://www.darkreading.com/rss.xml on 2026-09-24 (HTTP 200); kept 6 of 50 <item>; review before committing -->
+<rss version="2.0" xml:base="https://www.darkreading.com"
+    xmlns:dc="http://purl.org/dc/elements/1.1/"
+    xmlns:atom="http://www.w3.org/2005/Atom"
+    xmlns:media="http://search.yahoo.com/mrss/"
+    xmlns:content="http://purl.org/rss/1.0/modules/content/">
+    <channel>
+        <title>darkreading</title>
+        <link>https://www.darkreading.com</link>
+        <description>Public RSS feed</description>
+                <language>en</language>
+        <atom:link href="https://www.darkreading.com/feeds/rss.xml" rel="self" type="application/rss+xml" />
+                 <item>
+            <title><![CDATA[Ghost Service Accounts Enable M365 Data Theft in Chile]]></title>
+            <link><![CDATA[https://www.darkreading.com/cyberattacks-data-breaches/ghost-service-accounts-m365-data-theft-chile]]></link>
+                        <description><![CDATA[Even if the organization locks down employee accounts, forgotten and lost service accounts can still undo the organization's entire M365 environment.]]></description>
+                                                        <pubDate>Thu, 24 Sep 2026 13:30:00 GMT</pubDate>
+                                                                <dc:creator>Nate Nelson</dc:creator>
+                                    <guid isPermaLink="false"><![CDATA[https://www.darkreading.com/cyberattacks-data-breaches/ghost-service-accounts-m365-data-theft-chile]]></guid>
+                             
+                <media:thumbnail url="https://eu-images.contentstack.com/v3/assets/blt6d90778a997de1cd/blt616fa081889caa0c/6ab405d757365f201ef41265/Chile-Gwengoat-Getty.jpg?width=720&amp;quality=80&amp;disable=upscale" />
+                <media:content url="https://eu-images.contentstack.com/v3/assets/blt6d90778a997de1cd/blt616fa081889caa0c/6ab405d757365f201ef41265/Chile-Gwengoat-Getty.jpg?width=720&amp;quality=80&amp;disable=upscale" medium="image">
+                    <media:title type="html">Chile-Gwengoat-Getty.jpg</media:title>
+                </media:content>
+                                    </item>
+<item>
+            <title><![CDATA[Prompt-Injection Bug Hits $4B Agentic AI App 'Manus']]></title>
+            <link><![CDATA[https://www.darkreading.com/application-security/prompt-injection-bug-agentic-ai-app-manus]]></link>
+                        <description><![CDATA[AI apps that interpret external data (read: most AI apps) need exceptionally rigorous security filters, or attackers can take advantage.]]></description>
+                                                        <pubDate>Thu, 24 Sep 2026 13:00:00 GMT</pubDate>
+                                                                <dc:creator>Nate Nelson</dc:creator>
+                                    <guid isPermaLink="false"><![CDATA[https://www.darkreading.com/application-security/prompt-injection-bug-agentic-ai-app-manus]]></guid>
+                             
+                <media:thumbnail url="https://eu-images.contentstack.com/v3/assets/blt6d90778a997de1cd/blt6cc4d4a12e6b7c68/6ab0590fdb2c1e1226ff0b0f/Hand_snap-Viktar_Sarkisian-Getty.jpg?width=720&amp;quality=80&amp;disable=upscale" />
+                <media:content url="https://eu-images.contentstack.com/v3/assets/blt6d90778a997de1cd/blt6cc4d4a12e6b7c68/6ab0590fdb2c1e1226ff0b0f/Hand_snap-Viktar_Sarkisian-Getty.jpg?width=720&amp;quality=80&amp;disable=upscale" medium="image">
+                    <media:title type="html">Hand_snap-Viktar_Sarkisian-Getty.jpg</media:title>
+                </media:content>
+                                    </item>
+<item>
+            <title><![CDATA[SASE Converges Network &amp; Security Into One Cloud Solution]]></title>
+            <link><![CDATA[https://www.darkreading.com/cloud-security/sase-converges-network-security-one-cloud]]></link>
+                        <description><![CDATA[Enterprise computing is moving to the edge. Keeping it secure requires tactics far beyond putting up firewalls.]]></description>
+                                                        <pubDate>Wed, 23 Sep 2026 22:29:10 GMT</pubDate>
+                                                                <dc:creator>George V. Hulme, Contributing Writer</dc:creator>
+                                    <guid isPermaLink="false"><![CDATA[https://www.darkreading.com/cloud-security/sase-converges-network-security-one-cloud]]></guid>
+                             
+                <media:thumbnail url="https://eu-images.contentstack.com/v3/assets/blt6d90778a997de1cd/blt1aba9e4e1417374b/6ab51eee31241669d655f164/SASE-Zoonar_GmbH_via_Alamy.jpg?width=720&amp;quality=80&amp;disable=upscale" />
+                <media:content url="https://eu-images.contentstack.com/v3/assets/blt6d90778a997de1cd/blt1aba9e4e1417374b/6ab51eee31241669d655f164/SASE-Zoonar_GmbH_via_Alamy.jpg?width=720&amp;quality=80&amp;disable=upscale" medium="image">
+                    <media:title type="html">SASE-Zoonar_GmbH_via_Alamy.jpg</media:title>
+                </media:content>
+                                    </item>
+<item>
+            <title><![CDATA[EDR Evasion Stack Helps Process Injection Slip Past Defenses]]></title>
+            <link><![CDATA[https://www.darkreading.com/endpoint-security/edr-evasion-stack-helps-process-injection-slip-past-defenses]]></link>
+                        <description><![CDATA[A process parameter-poisoning technique evades EDR by injecting code into process initialization structures without using the Windows APIs that EDR tools typically watch out for.]]></description>
+                                                        <pubDate>Wed, 23 Sep 2026 21:03:01 GMT</pubDate>
+                                                                <dc:creator>Alexander Culafi</dc:creator>
+                                    <guid isPermaLink="false"><![CDATA[https://www.darkreading.com/endpoint-security/edr-evasion-stack-helps-process-injection-slip-past-defenses]]></guid>
+                             
+                <media:thumbnail url="https://eu-images.contentstack.com/v3/assets/blt6d90778a997de1cd/blt5729777b5599bc1e/6ab427662474c510d68cbd53/special_agent_dark_corridor-Kemter-GettyImages-503113022.jpg?width=720&amp;quality=80&amp;disable=upscale" />
+                <media:content url="https://eu-images.contentstack.com/v3/assets/blt6d90778a997de1cd/blt5729777b5599bc1e/6ab427662474c510d68cbd53/special_agent_dark_corridor-Kemter-GettyImages-503113022.jpg?width=720&amp;quality=80&amp;disable=upscale" medium="image">
+                    <media:title type="html">special_agent_dark_corridor-Kemter-GettyImages-503113022.jpg</media:title>
+                </media:content>
+                                    </item>
+<item>
+            <title><![CDATA[GitLab Email Addresses Can Be Weaponized for Supply Chain Attacks]]></title>
+            <link><![CDATA[https://www.darkreading.com/application-security/gitlab-email-addresses-supply-chain-attacks]]></link>
+                        <description><![CDATA[Incoming email addresses automatically assigned to each user on the platform contain highly privileged access tokens that attackers can use.]]></description>
+                                                        <pubDate>Wed, 23 Sep 2026 20:53:38 GMT</pubDate>
+                                                                <dc:creator>Rob Wright</dc:creator>
+                                    <guid isPermaLink="false"><![CDATA[https://www.darkreading.com/application-security/gitlab-email-addresses-supply-chain-attacks]]></guid>
+                             
+                <media:thumbnail url="https://eu-images.contentstack.com/v3/assets/blt6d90778a997de1cd/blt60455cbfb6e49e3c/6ab3c1c302cf7035adb7a896/email-Bussarin_Rinchumrus-Getty-2157664756.jpg?width=720&amp;quality=80&amp;disable=upscale" />
+                <media:content url="https://eu-images.contentstack.com/v3/assets/blt6d90778a997de1cd/blt60455cbfb6e49e3c/6ab3c1c302cf7035adb7a896/email-Bussarin_Rinchumrus-Getty-2157664756.jpg?width=720&amp;quality=80&amp;disable=upscale" medium="image">
+                    <media:title type="html">email-Bussarin_Rinchumrus-Getty-2157664756.jpg</media:title>
+                </media:content>
+                                    </item>
+<item>
+            <title><![CDATA[UAE, Saudi Arabia Face Onslaught of Increasingly Complex Cyberattacks]]></title>
+            <link><![CDATA[https://www.darkreading.com/threat-intelligence/uae-saudi-arabia-face-onslaught-of-increasingly-sophisticated-automated-cyberattacks]]></link>
+                        <description><![CDATA[The United Arab Emirates and Kingdom of Saudi Arabia together absorbed 50% of all cyberattacks recorded across the Gulf region in the first half of 2026.]]></description>
+                                                        <pubDate>Wed, 23 Sep 2026 16:01:00 GMT</pubDate>
+                                                                <dc:creator>Robert Lemos</dc:creator>
+                                    <guid isPermaLink="false"><![CDATA[https://www.darkreading.com/threat-intelligence/uae-saudi-arabia-face-onslaught-of-increasingly-sophisticated-automated-cyberattacks]]></guid>
+                             
+                <media:thumbnail url="https://eu-images.contentstack.com/v3/assets/blt6d90778a997de1cd/blt39d212f369d2f318/6ab3d536eb663180d5ee85fb/middleeast-200mm-Getty-168644028.jpg?width=720&amp;quality=80&amp;disable=upscale" />
+                <media:content url="https://eu-images.contentstack.com/v3/assets/blt6d90778a997de1cd/blt39d212f369d2f318/6ab3d536eb663180d5ee85fb/middleeast-200mm-Getty-168644028.jpg?width=720&amp;quality=80&amp;disable=upscale" medium="image">
+                    <media:title type="html">middleeast-200mm-Getty-168644028.jpg</media:title>
+                </media:content>
+                                    </item>
+    </channel>
+</rss>

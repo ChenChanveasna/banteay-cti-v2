@@ -120,3 +120,36 @@ def test_registry_keys_and_paths_are_not_extracted_from_prose() -> None:
     always illustrative examples, so extraction leaves them alone."""
     text = r"persistence via HKLM\Software\Microsoft\Windows\CurrentVersion\Run"
     assert not [i for i in extract_iocs(text) if i.type is IocType.REGISTRY_KEY]
+
+
+# ---------------------------------------------------- feed noise (R8, R12; 2026-09-24)
+@pytest.mark.parametrize("text", [
+    "Detection Name: W32.228C316455-95.SBX.TG",      # .tg is Togo's real TLD
+    "Detection Name: Win.Dropper.Miner::95.sbx.tg**",
+    "flagged as W64.Agent.gen and Win32.Trojan.x",
+])
+def test_antivirus_detection_names_are_not_domains(text: str) -> None:
+    assert _by_type(text, IocType.DOMAIN) == []
+
+
+def test_a_real_tg_domain_is_still_a_domain() -> None:
+    assert _by_type("C2 at update-check.tg", IocType.DOMAIN) == ["update-check.tg"]
+
+
+@pytest.mark.parametrize("platform", ["workers.dev", "vercel.app", "github.io", "pages.dev", "netlify.app",
+                                      "herokuapp.com", "azurewebsites.net", "trycloudflare.com"])
+def test_a_bare_hosting_platform_is_not_an_indicator_but_a_site_on_it_is(platform: str) -> None:
+    text = f"attackers abuse {platform}: the payload sat on evil-kit.{platform}"
+    assert _by_type(text, IocType.DOMAIN) == [f"evil-kit.{platform}"]
+
+
+def test_own_hosts_drops_a_publishers_site_with_its_links_and_addresses() -> None:
+    text = ("See https://talosintelligence.com/talos_file_reputation?s=abc and blog.talosintelligence.com, "
+            "mail intel@talosintelligence.com; C2 bad-host.net")
+    found = {i.lookup_key for i in extract_iocs(text, own_hosts=frozenset({"talosintelligence.com"}))}
+    assert found == {"domain:bad-host.net"}
+
+
+def test_the_global_stoplist_still_keeps_a_url_on_a_stoplisted_host() -> None:
+    # A repository on github.com is a real indicator even though github.com itself is not.
+    assert "url:https://github.com/evil/kit" in {i.lookup_key for i in extract_iocs("got https://github.com/evil/kit")}

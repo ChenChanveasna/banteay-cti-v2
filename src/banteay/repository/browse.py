@@ -112,11 +112,13 @@ def list_reports(session: Session, *, q: str | None = None, source: str | None =
         where.append("r.published_at < :until")
         params["until"] = until
     if has_indicators is not None:
-        where.append(("" if has_indicators else "NOT ") + "EXISTS (SELECT 1 FROM report_nodes rn WHERE rn.report_id = r.id)")
+        where.append(("" if has_indicators else "NOT ") +
+                     "EXISTS (SELECT 1 FROM report_nodes rn WHERE rn.report_id = r.id AND rn.role = 'mention')")
     items, total = _run(session, """
         SELECT r.id, r.title, r.url, r.publisher, r.published_at, r.ingested_at, r.tlp::text AS tlp,
                left(r.summary, 400) AS summary, s.slug AS source, s.name AS source_name,
-               (SELECT count(*) FROM report_nodes rn WHERE rn.report_id = r.id) AS indicator_count,
+               (SELECT count(*) FROM report_nodes rn WHERE rn.report_id = r.id AND rn.role = 'mention') AS indicator_count,
+               (SELECT count(*) FROM report_nodes rn WHERE rn.report_id = r.id AND rn.role = 'victim') AS victim_count,
                count(*) OVER () AS _total
         FROM intel_reports r JOIN sources s ON s.id = r.source_id""",
         where, _sorted(sort, _REPORT_SORT), params, limit, offset)
@@ -124,7 +126,8 @@ def list_reports(session: Session, *, q: str | None = None, source: str | None =
 
 
 def report_detail(session: Session, report_id: int) -> dict[str, Any] | None:
-    """One report with everything it mentions: each indicator/entity with its current verdict."""
+    """One report with everything it names: each indicator/entity with its current verdict, and its
+    `role` (`mention`, or `victim` for a ransomware leak-site listing)."""
     row = session.execute(text("""
         SELECT r.id, r.title, r.url, r.publisher, r.published_at, r.ingested_at, r.tlp::text AS tlp,
                r.summary, r.excerpt, r.language, r.is_verified, r.attributes,
@@ -135,7 +138,7 @@ def report_detail(session: Session, report_id: int) -> dict[str, Any] | None:
         return None
     mentions = [dict(m) for m in session.execute(text("""
         SELECT n.id AS node_id, n.lookup_key, n.node_type AS type, n.display_name,
-               o.verdict::text AS verdict, o.threat_score, rn.context, rn.confidence
+               o.verdict::text AS verdict, o.threat_score, rn.context, rn.confidence, rn.role
         FROM report_nodes rn JOIN nodes n ON n.id = rn.node_id
         LEFT JOIN observables o ON o.node_id = n.id
         WHERE rn.report_id = :id ORDER BY rn.confidence DESC, n.id LIMIT 500"""), {"id": report_id}).mappings()]

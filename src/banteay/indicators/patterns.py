@@ -165,6 +165,22 @@ DOMAIN_STOPLIST: frozenset[str] = frozenset(
     ["example.com", "example.org", "example.net", "localhost", "localdomain", "google.com", "www.google.com", "microsoft.com", "www.microsoft.com", "apple.com", "github.com", "www.github.com", "gitlab.com", "bitbucket.org", "twitter.com", "x.com", "facebook.com", "linkedin.com", "youtube.com", "t.me", "wikipedia.org", "en.wikipedia.org", "archive.org", "web.archive.org", "virustotal.com", "www.virustotal.com", "any.run", "app.any.run", "mitre.org", "attack.mitre.org", "cve.mitre.org", "nvd.nist.gov", "cisa.gov", "abuse.ch", "urlhaus.abuse.ch", "feodotracker.abuse.ch", "schema.org", "w3.org", "www.w3.org", "mozilla.org"]
 )
 
+#: Hosting platforms whose BARE name is not an indicator ("attackers abuse workers.dev") while a site
+#: on them is (`evil-kit.workers.dev`). Exact match only - unlike DOMAIN_STOPLIST, subdomains stay.
+PLATFORM_DOMAINS: frozenset[str] = frozenset(
+    ["workers.dev", "pages.dev", "vercel.app", "netlify.app", "github.io", "gitlab.io", "herokuapp.com",
+     "azurewebsites.net", "blob.core.windows.net", "web.core.windows.net", "cloudfront.net", "amazonaws.com",
+     "s3.amazonaws.com", "firebaseapp.com", "web.app", "appspot.com", "blogspot.com", "trycloudflare.com",
+     "ngrok.io", "ngrok-free.app", "glitch.me", "onrender.com", "railway.app", "up.railway.app", "railway.com",
+     "replit.app", "r2.dev"]
+)
+
+#: Antivirus detection names look like hostnames: Talos writes `W32.228C316455-95.SBX.TG` and
+#: `Win.Dropper.Miner::95.sbx.tg`, and .tg is Togo's real TLD (5 fake domains in one post, 2026-09-24).
+DETECTION_NAME_PREFIXES: tuple[str, ...] = ("w32.", "w64.", "win32.", "win64.")
+DETECTION_NAME_SUFFIXES: tuple[str, ...] = (".sbx.tg",)
+DETECTION_NAME_EXACT: frozenset[str] = frozenset(["sbx.tg"])
+
 #: Defanging substitutions, applied in order. Analysts paste indicators in
 #: defanged form so they are not clickable in chat clients and tickets;
 #: every one of these must round-trip back to the real value.

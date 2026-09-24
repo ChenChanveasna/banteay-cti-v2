@@ -22,7 +22,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
 from ..config import secret
@@ -64,6 +64,7 @@ class FeedStats:
     reports_unchanged: int = 0
     nodes_created: int = 0
     report_links: int = 0
+    report_links_removed: int = 0
     errors: int = 0
     warnings: int = 0
     messages: list[str] = field(default_factory=list)
@@ -88,6 +89,10 @@ def ensure_source(session: Session, spec: SourceSpec) -> Source:
 
     have = source_by_slug(session, spec.slug)
     if have is not None:
+        if any(have.config.get(k) != v for k, v in spec.config.items()):
+            # The row was registered by an older build: the code's settings win (as in
+            # register_sources, whose `config || spec.config` keeps hand-added keys).
+            have.config = {**have.config, **spec.config}
         return have
     with Session(bind=session.get_bind(), expire_on_commit=False) as own:
         register_sources(own, (spec,))
@@ -143,8 +148,11 @@ def write_vulnerability(session: Session, source: Source, item: FeedItem, stats:
 
 
 def write_report(session: Session, source: Source, job_id: int | None, item: FeedItem, stats: FeedStats,
-                 *, extract: bool = True) -> int:
-    """One report and the indicators it mentions. Returns the report id."""
+                 *, extract: bool = True, reextract: bool = False) -> int:
+    """One report and the indicators it mentions. Returns the report id.
+
+    A changed report (or any report, with `reextract`) is extracted again and its links REPLACED, so
+    a fix to extraction also removes what the old code linked wrongly."""
     report_id, created, changed = upsert_report(
         session, url=item.url, title=item.title, source_id=source.id, job_id=job_id,
         publisher=str(item.payload.get("publisher") or ""), published_at=item.published_at,
@@ -156,13 +164,18 @@ def write_report(session: Session, source: Source, job_id: int | None, item: Fee
         stats.reports_changed += 1
     else:
         stats.reports_unchanged += 1
-        return report_id                       # nothing changed: nothing to re-extract
+        if not reextract:
+            return report_id                   # nothing changed: nothing to re-extract
     if not extract:
         return report_id
 
     text_ = "\n".join(part for part in (item.title, item.summary, item.body) if part)
+    # The publisher's own site is navigation, not intelligence; a leak-site tracker names victims,
+    # which are linked as such (role 'victim', no sighting: the source did not see an indicator).
+    own_hosts = frozenset(str(h) for h in source.config.get("own_hosts") or ())
+    victims = bool(source.config.get("names_victims"))
     seen: set[int] = set()
-    for indicator in extract_iocs(text_)[:MAX_INDICATORS_PER_REPORT]:
+    for indicator in extract_iocs(text_, own_hosts=own_hosts)[:MAX_INDICATORS_PER_REPORT]:
         if kind_of(indicator.type) is Kind.OBSERVABLE and not indicator.is_sendable:
             continue                           # an internal name in a public report is noise, not intelligence
         if kind_of(indicator.type) is Kind.ENTITY:
@@ -173,13 +186,23 @@ def write_report(session: Session, source: Source, job_id: int | None, item: Fee
         if node_id in seen:
             continue
         seen.add(node_id)
+        if victims:
+            stats.report_links += int(link_report_node(session, report_id=report_id, node_id=node_id, role="victim",
+                                                       context="victim named in a ransomware leak-site listing",
+                                                       confidence=50))
+            continue
         stats.report_links += int(link_report_node(session, report_id=report_id, node_id=node_id,
                                                    context=f"{indicator.type.value} mentioned in the report", confidence=50))
         record_sighting(session, node_id=node_id, source_id=source.id, reference_url=item.url)
+    removed = session.execute(
+        text("DELETE FROM report_nodes WHERE report_id = :r AND NOT (node_id = ANY(:keep)) RETURNING node_id"),
+        {"r": report_id, "keep": sorted(seen)}).all()
+    stats.report_links_removed += len(removed)
     return report_id
 
 
-def _write_batch(session: Session, source: Source, job_id: int, batch: FeedBatch, stats: FeedStats) -> None:
+def _write_batch(session: Session, source: Source, job_id: int, batch: FeedBatch, stats: FeedStats,
+                 *, reextract: bool = False) -> None:
     if batch.body is not None:
         record_fetch(session, source_id=source.id, job_id=job_id, url=batch.url, http_status=batch.http_status,
                      content_type=batch.content_type, body=batch.body, byte_size=batch.body_bytes,
@@ -189,7 +212,7 @@ def _write_batch(session: Session, source: Source, job_id: int, batch: FeedBatch
         if item.kind == "vulnerability":
             write_vulnerability(session, source, item, stats)
         elif item.kind == "report":
-            write_report(session, source, job_id, item, stats)
+            write_report(session, source, job_id, item, stats, reextract=reextract)
 
 
 # ------------------------------------------------------------------ run_feed
@@ -202,6 +225,7 @@ def run_feed(
     now: dt.datetime | None = None,
     max_requests: int = 50,
     trigger: str = "manual",
+    reextract: bool = False,
 ) -> FeedRunResult:
     """Collect from `adapter` and persist. The caller owns the transaction (commit after).
 
@@ -254,7 +278,7 @@ def run_feed(
     if collected:
         lock_graph_writes(session)
     for batch in collected:
-        _write_batch(session, source, job.id, batch, stats)
+        _write_batch(session, source, job.id, batch, stats, reextract=reextract)
 
     job.items_fetched = stats.items
     job.nodes_created = stats.nodes_created

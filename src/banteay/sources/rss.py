@@ -34,7 +34,7 @@ import re
 from collections.abc import Iterator
 from email.utils import parsedate_to_datetime
 from typing import Any
-from urllib.parse import urljoin
+from urllib.parse import urljoin, urlsplit
 from xml.etree.ElementTree import Element
 
 import httpx
@@ -61,9 +61,13 @@ PLACEHOLDERS = frozenset({"", "n/a", "na", "none", "null", "-", "[ai generated] 
 
 def feed_spec(slug: str, name: str, url: str, *, homepage: str, description: str, grade: str,
               weight: float = 0.8, store_text: bool = True, unique_by_guid: bool = False,
-              every_seconds: int = 3600) -> SourceSpec:
+              every_seconds: int = 3600, own_hosts: tuple[str, ...] = (), names_victims: bool = False) -> SourceSpec:
     """A feed as a `SourceSpec`. `config` carries everything the adapter needs, so adding a feed is
-    one call to this function and one line in `RSS_FEEDS`."""
+    one call to this function and one line in `RSS_FEEDS`.
+
+    `own_hosts`: the publisher's own domains, never indicators (its homepage's domain is always one).
+    `names_victims`: the feed lists ransomware VICTIMS; what it names is linked as a victim, not an IOC."""
+    home = re.sub(r"^(www|blog)\.", "", (urlsplit(homepage).hostname or "").lower())
     return SourceSpec(
         slug=slug, name=name, category="rss", homepage=homepage, description=description,
         requires_api_key=False, api_key_env=None, reliability_grade=grade, weight=weight,
@@ -71,34 +75,35 @@ def feed_spec(slug: str, name: str, url: str, *, homepage: str, description: str
         cache_ttl_seconds=3600,
         # every_seconds: how often the scheduler collects it (pipeline/schedule.py). Hourly: a feed is
         # one request, and news/advisory feeds post a few items an hour at most.
-        config={"url": url, "store_text": store_text, "unique_by_guid": unique_by_guid, "every_seconds": every_seconds},
+        config={"url": url, "store_text": store_text, "unique_by_guid": unique_by_guid, "every_seconds": every_seconds,
+                "own_hosts": sorted({h for h in (home, *own_hosts) if h}), "names_victims": names_victims},
     )
 
 
 RANSOMWARE_LIVE = feed_spec(
     "ransomware-live", "Ransomware.live", "https://www.ransomware.live/rss.xml",
-    homepage="https://www.ransomware.live", grade="C", store_text=False,
+    homepage="https://www.ransomware.live", grade="C", store_text=False, names_victims=True,
     description="A public tracker of ransomware leak-site postings. Title and link only: victim contact details are not stored.")
 RANSOMLOOK = feed_spec(
     "ransomlook", "RansomLook", "https://www.ransomlook.io/rss.xml",
-    homepage="https://www.ransomlook.io", grade="C", store_text=False, unique_by_guid=True,
+    homepage="https://www.ransomlook.io", grade="C", store_text=False, unique_by_guid=True, names_victims=True,
     description="A public tracker of ransomware group activity. Keyed on the item guid: its links are group pages.")
 #: CISA blocked every Python request with 403 when first recorded (2026-09-20, TLS-fingerprint based;
 #: curl got 200) and answered 200 from the same code on 2026-09-24, so the block depends on the network.
 #: A 403 shows up as an `error` batch for this feed only; the other feeds are unaffected.
 CISA_ADVISORIES = feed_spec(
     "cisa-advisories", "CISA Advisories", "https://www.cisa.gov/cybersecurity-advisories/all.xml",
-    homepage="https://www.cisa.gov/news-events/cybersecurity-advisories", grade="A", weight=1.0,
+    homepage="https://www.cisa.gov/news-events/cybersecurity-advisories", grade="A", weight=1.0, own_hosts=("dhs.gov",),
     description="CISA alerts, ICS advisories and analysis reports, often with IOCs and CVEs in the text.")
 
 # Vendor research blogs: first-hand analysis with indicators in the text. Grade B.
 CISCO_TALOS = feed_spec(
     "cisco-talos", "Cisco Talos", "https://blog.talosintelligence.com/rss/",
-    homepage="https://blog.talosintelligence.com", grade="B", weight=0.9,
+    homepage="https://blog.talosintelligence.com", grade="B", weight=0.9, own_hosts=("cisco.com",),
     description="Cisco Talos threat research: campaigns, malware analysis, vulnerability write-ups.")
 UNIT_42 = feed_spec(
     "unit-42", "Unit 42", "https://unit42.paloaltonetworks.com/feed/",
-    homepage="https://unit42.paloaltonetworks.com", grade="B", weight=0.9,
+    homepage="https://unit42.paloaltonetworks.com", grade="B", weight=0.9, own_hosts=("paloaltonetworks.com",),
     description="Palo Alto Networks Unit 42 threat research.")
 MICROSOFT_SECURITY = feed_spec(
     "microsoft-security-blog", "Microsoft Security Blog", "https://www.microsoft.com/en-us/security/blog/feed/",
@@ -128,7 +133,7 @@ THE_HACKER_NEWS = feed_spec(
     description="Security news: vulnerabilities, malware, threat actors.")
 THE_RECORD = feed_spec(
     "the-record", "The Record", "https://therecord.media/feed",   # no trailing slash: /feed/ is a 308 redirect
-    homepage="https://therecord.media", grade="C",
+    homepage="https://therecord.media", grade="C", own_hosts=("recordedfuture.com",),
     description="Recorded Future News: cybersecurity journalism.")
 KREBS = feed_spec(
     "krebs-on-security", "Krebs on Security", "https://krebsonsecurity.com/feed/",

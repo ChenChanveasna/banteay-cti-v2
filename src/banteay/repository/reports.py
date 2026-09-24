@@ -68,13 +68,17 @@ def upsert_report(
     return int(existing), False, False
 
 
-def link_report_node(session: Session, *, report_id: int, node_id: int, context: str = "", confidence: int = 60) -> bool:
-    """Record that a report mentions a node. True when the link is new."""
+def link_report_node(session: Session, *, report_id: int, node_id: int, context: str = "", confidence: int = 60,
+                     role: str = "mention") -> bool:
+    """Record that a report names a node: an indicator it `mention`s, or a ransomware `victim` it
+    lists (migration 008). True when the link is new."""
+    if role not in ("mention", "victim"):
+        raise ValueError(f"unknown report link role {role!r}")
     table = ReportNode.__table__
     insert_stmt = pg_insert(table)
     row = session.execute(
         insert_stmt.values(report_id=report_id, node_id=node_id, context=clean_text(context)[:500],
-                           confidence=max(0, min(100, confidence)))
+                           confidence=max(0, min(100, confidence)), role=role)
         .on_conflict_do_update(index_elements=[table.c.report_id, table.c.node_id],
                                set_={"confidence": text("GREATEST(report_nodes.confidence, EXCLUDED.confidence)")})
         .returning(text("(xmax = 0) AS was_created"))

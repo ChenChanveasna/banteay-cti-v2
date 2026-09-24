@@ -30,6 +30,7 @@ from banteay.repository import (
     record_fetch,
     record_sighting,
     source_map,
+    upsert_observable,
     upsert_report,
 )
 from banteay.repository.graph import node_id_for
@@ -433,3 +434,62 @@ def test_a_feed_and_a_lookup_writing_related_indicators_do_not_deadlock(engine):
     finally:
         clean()
     assert errors == []
+
+
+# ============================================= what a feed links (R7, R8, R12; 2026-09-24)
+def test_a_leak_site_tracker_links_victims_not_indicators(db: Session):
+    """R7: `DOMAIN.COM By clop` names a victim. Linked with role 'victim', no sighting (the source did
+    not see an indicator), and not counted as an indicator of the report."""
+    from banteay.repository.browse import list_reports, report_detail
+    from banteay.repository.reads import reports_for_node
+
+    run_feed(db, feeds(FakeNetwork())["ransomlook"], now=at())      # recorded: `voltgames.io By unsafe`
+    roles = dict(db.execute(text("SELECT role, count(*) FROM report_nodes GROUP BY role")).all())
+    assert set(roles) == {"victim"} and roles["victim"] > 0
+    assert count(db, "node_sightings") == 0
+    page = list_reports(db, source="ransomlook", limit=50).items
+    assert all(r["indicator_count"] == 0 for r in page) and sum(r["victim_count"] for r in page) == roles["victim"]
+    report = next(r for r in page if r["victim_count"])
+    victim = report_detail(db, report["id"])["mentions"][0]
+    assert victim["role"] == "victim" and "leak-site" in victim["context"]
+    assert reports_for_node(db, victim["node_id"])[0]["role"] == "victim"
+
+
+def test_a_research_feed_links_its_indicators_but_not_its_own_site_or_detection_names(db: Session):
+    """R8/R12 on the recorded Talos feed: hashes are linked; talosintelligence.com, its
+    talos_file_reputation URLs and `W32.<hex>-95.SBX.TG` detection names are not."""
+    run_feed(db, feeds(FakeNetwork())["cisco-talos"], now=at())
+    keys = set(db.execute(text("SELECT n.lookup_key FROM report_nodes rn JOIN nodes n ON n.id = rn.node_id")).scalars())
+    assert any(k.startswith("sha256:") for k in keys)
+    assert not [k for k in keys if "talosintelligence.com" in k or "cisco.com" in k or "sbx.tg" in k]
+    assert set(db.execute(text("SELECT DISTINCT role FROM report_nodes")).scalars()) == {"mention"}
+    assert count(db, "node_sightings") > 0
+
+
+def test_an_existing_source_row_picks_up_new_feed_settings(db: Session):
+    """A row registered by an older build has no own_hosts; the code's settings win on the next run."""
+    from banteay.pipeline import ensure_source
+    from banteay.sources.rss import RSS_FEEDS
+
+    spec = RSS_FEEDS["cisco-talos"]
+    row = ensure_source(db, spec)
+    row.config = {"url": spec.config["url"], "hand_added": 1}
+    db.flush()
+    again = ensure_source(db, spec)
+    assert again.config["own_hosts"] == ["cisco.com", "talosintelligence.com"] and again.config["hand_added"] == 1
+
+
+def test_reextracting_a_report_replaces_links_the_old_code_made(db: Session):
+    """A fix to extraction must also remove what the old code linked wrongly: a link planted as if
+    by an older build disappears on `reextract`, and the real ones stay."""
+    net = FakeNetwork()
+    run_feed(db, feeds(net)["cisco-talos"], now=at())
+    report_id, real = db.execute(text("SELECT report_id, count(*) FROM report_nodes GROUP BY report_id LIMIT 1")).one()
+    stale = upsert_observable(db, detect("w32.228c316455-95.sbx.tg"))[0]
+    link_report_node(db, report_id=report_id, node_id=stale, context="domain mentioned in the report")
+    unchanged = run_feed(db, feeds(net)["cisco-talos"], now=at(10))
+    assert unchanged.stats.reports_unchanged == 6 and unchanged.stats.report_links_removed == 0, "no reextract: untouched"
+    result = run_feed(db, feeds(net)["cisco-talos"], now=at(20), reextract=True)
+    assert result.stats.report_links_removed == 1
+    kept = set(db.execute(text("SELECT node_id FROM report_nodes WHERE report_id = :r"), {"r": report_id}).scalars())
+    assert stale not in kept and len(kept) == real

@@ -71,12 +71,13 @@ def latest_lookup_job(session: Session, lookup_key: str) -> dict[str, Any] | Non
 
 
 def reports_for_node(session: Session, node_id: int, *, limit: int = 20) -> list[dict[str, Any]]:
-    """Reports that mention `node_id`, newest first, with the source that published each."""
+    """Reports that name `node_id`, newest first, with the source that published each. `role` says how:
+    `mention` (an indicator in the report) or `victim` (listed by a ransomware leak-site tracker)."""
     rows = session.execute(
         text(
             """
             SELECT r.id, r.title, r.url, r.published_at, r.publisher, r.summary, r.tlp, r.is_verified,
-                   s.slug AS source, s.name AS source_name, rn.context, rn.confidence
+                   s.slug AS source, s.name AS source_name, rn.context, rn.confidence, rn.role
             FROM report_nodes rn
             JOIN intel_reports r ON r.id = rn.report_id
             LEFT JOIN sources s ON s.id = r.source_id

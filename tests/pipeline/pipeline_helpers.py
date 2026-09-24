@@ -77,6 +77,7 @@ class FakeNetwork:
         path = request.url.path
         if request.url.path.endswith(".xml") or "rss" in request.url.path:
             xml = {"ransomware.live": "ransomware-live_rss_feed.xml", "ransomlook.io": "ransomlook_rss_feed.xml",
+                   "talosintelligence.com": "cisco-talos_rss_feed.xml",
                    "cisa.gov": "cisa-advisories_rss_all.xml"}
             for h, fixture in xml.items():
                 if h in host:

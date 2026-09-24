@@ -36,6 +36,7 @@ from .normalise import (
     normalise_hash,
     normalise_ip,
     normalise_url,
+    url_host,
 )
 from .tlds import EXTRACTABLE_TLDS
 from .types import Indicator, IocType
@@ -47,17 +48,22 @@ from .types import Indicator, IocType
 _NEVER_EXTRACTED = frozenset({IocType.KEYWORD, IocType.REGISTRY_KEY, IocType.FILE_PATH})
 
 
-def extract_iocs(text: str, *, stoplist: frozenset[str] | None = None) -> list[Indicator]:
+def extract_iocs(text: str, *, stoplist: frozenset[str] | None = None,
+                 own_hosts: frozenset[str] = frozenset()) -> list[Indicator]:
     """Every indicator in `text`, de-duplicated, in a stable order.
 
     Stable order matters more than it looks: it is what makes ingestion
     idempotent and its tests reproducible. Two runs over the same report
     must produce the same list in the same sequence.
+
+    `own_hosts` is the publisher's own site (a feed's `talosintelligence.com`): unlike the stoplist,
+    which drops only the bare host and keeps a URL on it (`github.com/evil/kit` is intelligence), an
+    own host loses its URLs and addresses too - they are the publisher's navigation, not indicators.
     """
     if not text:
         return []
 
-    stop = P.DOMAIN_STOPLIST if stoplist is None else stoplist
+    stop = (P.DOMAIN_STOPLIST if stoplist is None else stoplist) | own_hosts
     body = defang(text)
     found: list[Indicator] = []
     seen: set[str] = set()
@@ -75,7 +81,7 @@ def extract_iocs(text: str, *, stoplist: frozenset[str] | None = None) -> list[I
         # Prose punctuation clings to the end of a URL: "see http://x.com/a."
         candidate = _trim_url(match)
         normalised = normalise_url(candidate)
-        if normalised is None:
+        if normalised is None or (own_hosts and _is_stoplisted(url_host(normalised) or "", own_hosts)):
             continue
         add(Indicator(raw=candidate, type=IocType.URL, value=normalised))
         add(_host_indicator(normalised, stop))
@@ -99,7 +105,7 @@ def extract_iocs(text: str, *, stoplist: frozenset[str] | None = None) -> list[I
     for email in P.EX_EMAIL.findall(body):
         local, _, domain = email.rpartition("@")
         parsed = normalise_domain(domain)
-        if parsed is None:
+        if parsed is None or (own_hosts and _is_stoplisted(parsed[0], own_hosts)):
             continue
         add(
             Indicator(
@@ -211,8 +217,6 @@ _HASH_BY_LENGTH = {
 
 def _host_indicator(url: str, stop: frozenset[str]) -> Indicator | None:
     """The domain or IP a URL points at, as its own indicator."""
-    from .normalise import url_host
-
     host = url_host(url)
     if not host:
         return None
@@ -220,9 +224,16 @@ def _host_indicator(url: str, stop: frozenset[str]) -> Indicator | None:
     if parsed_ip is not None:
         return _ip_indicator(parsed_ip[1])
     parsed = normalise_domain(host)
-    if parsed is None or _is_stoplisted(parsed[0], stop) or _is_stoplisted(parsed[1], stop):
+    if parsed is None or _is_stoplisted(parsed[0], stop) or _is_stoplisted(parsed[1], stop) or _is_noise_name(parsed[0]):
         return None
     return Indicator(raw=host, type=IocType.DOMAIN, value=parsed[0], display=parsed[1])
+
+
+def _is_noise_name(host: str) -> bool:
+    """A bare hosting platform (`workers.dev`, but not `evil.workers.dev`), or an antivirus detection
+    name that happens to end in a real TLD (`w32.228c316455-95.sbx.tg`)."""
+    return (host in P.PLATFORM_DOMAINS or host in P.DETECTION_NAME_EXACT
+            or host.startswith(P.DETECTION_NAME_PREFIXES) or host.endswith(P.DETECTION_NAME_SUFFIXES))
 
 
 def _is_stoplisted(host: str, stop: frozenset[str]) -> bool:
@@ -283,7 +294,7 @@ def _domain_or_filename(candidate: str, stop: frozenset[str]) -> Indicator | Non
     if parsed is None:
         return None
     canonical, display = parsed
-    if _is_stoplisted(canonical, stop) or _is_stoplisted(display, stop):
+    if _is_stoplisted(canonical, stop) or _is_stoplisted(display, stop) or _is_noise_name(canonical):
         return None
 
     extension = canonical.rsplit(".", 1)[-1]

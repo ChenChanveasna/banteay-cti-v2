@@ -60,6 +60,14 @@ They differ in shape, so they get their own protocol instead of bending `SourceA
   in one document get `#guid`. An impossible date is dropped instead of the item (repair, ADR 0007).
 * Live (2026-09-20): KEV 1 request → 1716 CVEs; ransomware.live → 200 reports, 40 indicator links;
   `CVE-2024-3400 --refresh` → NVD CVSS 10.0 merged with KEV facts.
+* **Addendum 2026-09-24 — what a feed links.** Each feed has `own_hosts` (its homepage's domain plus
+  extras such as `cisco.com` for Talos, `dhs.gov` for CISA); `extract_iocs(own_hosts=…)` drops that
+  site with its URLs and addresses, unlike the global stoplist, which keeps a URL on a stoplisted host
+  (`github.com/evil/kit` is intelligence). Bare hosting platforms and antivirus detection names
+  (`W32.<hex>-95.SBX.TG`: .tg is a real TLD) are never domains. Leak-site trackers set `names_victims`:
+  what they name is linked with `report_nodes.role = 'victim'` (migration 008), records no sighting and
+  is not counted as an indicator. A changed report, or any report with `--reextract`, has its links
+  replaced, so an extraction fix also removes what the old code linked.
 
 ## Known gaps
 

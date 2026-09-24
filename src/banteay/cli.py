@@ -384,14 +384,14 @@ def cmd_feed(args: argparse.Namespace) -> int:
     if args.slug == "nvd" and args.limit is None:
         args.limit = 50   # the default window is 24 hours of modified CVEs; do not pull thousands by accident
     with session_scope() as session:
-        result = run_feed(session, adapter, limit=args.limit)
+        result = run_feed(session, adapter, limit=args.limit, reextract=args.reextract)
     st = result.stats
     print(f"  {adapter.spec.name}: {result.status}  ({st.requests} request{'s' if st.requests != 1 else ''}, {st.items} items)")
     if st.vulnerabilities:
         print(f"    vulnerabilities written: {st.vulnerabilities}")
     if st.reports_created or st.reports_changed or st.reports_unchanged:
         print(f"    reports: {st.reports_created} new, {st.reports_changed} changed, {st.reports_unchanged} unchanged; "
-              f"{st.report_links} indicator links")
+              f"{st.report_links} indicator links" + (f", {st.report_links_removed} removed" if st.report_links_removed else ""))
     print(f"    nodes created: {st.nodes_created}")
     for message in st.messages:
         print(f"    ! {message}")
@@ -644,6 +644,8 @@ def main(argv: list[str] | None = None) -> int:
                       help="schedule: when each feed last ran and is next due; run-due: one scheduler pass (cron)")
     feed.add_argument("slug", nargs="?", help="which feed to run")
     feed.add_argument("--limit", type=int, help="collect at most this many items")
+    feed.add_argument("--reextract", action="store_true",
+                      help="with run: extract every item again, even unchanged ones, and replace its links")
     feed.set_defaults(func=cmd_feed)
 
     batch = sub.add_parser("batch", help="look up many indicators as one resumable job")

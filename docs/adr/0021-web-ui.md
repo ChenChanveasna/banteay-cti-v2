@@ -39,7 +39,8 @@ are asked, the verdict), so the UI's job is to show those answers honestly.
    `POST /expand`, one request each), Indicators, Threats, Intel reports (+ one report), Vulnerabilities
    (KEV/NVD), ATT&CK matrix (heat = our data, `used_by` only in the tooltip), Bulk lookup (polls every
    3 s, resume/cancel, CSV), Search history, Administration (users, sources, feeds, audit log).
-   v1's "Schedule Run" is not there: scheduled searches are not built in v2 yet (Step 4).
+   Scheduled searches (v1's "Schedule Run") were added the same day: list, one schedule's runs, one
+   run with its new items and assessment (ADR 0022).
 8. **Nodes are drawn and named like VirusTotal Graph** (docs.virustotal.com/docs/graph-nodes, read
    2026-09-25): an IP address is its country's flag (from `ip_facts.country`; a black rectangle when
    no source gave a country), a file is a page with its type badge (EXE, DLL, RAR… from VT's
@@ -77,6 +78,5 @@ a forced Refresh answered 429 with `Retry-After` and the case file.
 ## Consequences
 
 * Long neighbourhoods are cut to 25 edges with "Show all" (APT28 has 100 `uses` edges).
-* Not built yet: choosing sources for one search (`?sources=`, ADR 0020) in the UI; scheduled
-  searches (no API); graph filters (`rel`, `type`, `source`, `min_confidence` exist in the API).
+* Not built yet: choosing sources for one search (`?sources=`, ADR 0020) in the UI; graph filters (`rel`, `type`, `source`, `min_confidence` exist in the API).
 * No automated UI tests: checks were run by hand with a headless browser, as above.

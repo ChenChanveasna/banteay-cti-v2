@@ -15,6 +15,7 @@ import AttackMatrix from './pages/AttackMatrix'
 import Batches from './pages/Batches'
 import History from './pages/History'
 import Admin from './pages/Admin'
+import Schedules from './pages/Schedules'
 
 export default function App() {
   const { user, loading } = useAuth()
@@ -43,6 +44,9 @@ export default function App() {
         <Route path="/attack" element={<AttackMatrix />} />
         <Route path="/batch" element={<Batches />} />
         <Route path="/batch/:id" element={<Batches />} />
+        <Route path="/schedules" element={<Schedules />} />
+        <Route path="/schedules/runs/:jobId" element={<Schedules />} />
+        <Route path="/schedules/:id" element={<Schedules />} />
         <Route path="/history" element={<History />} />
         <Route path="/admin" element={<Admin />} />
         <Route path="/account/password" element={<ChangePassword />} />

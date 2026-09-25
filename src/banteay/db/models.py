@@ -540,3 +540,34 @@ class SearchHistory(Base):
     status: Mapped[str] = mapped_column(Text)
     verdict: Mapped[str | None] = mapped_column(Text)
     at: Mapped[dt.datetime] = mapped_column(TS, server_default=func.now())
+
+
+class ScheduledSearch(Base):
+    """A saved query run again every `every_seconds` (migration 009, ADR 0022). Its runs are jobs of
+    kind 'scheduled' with parameters.schedule_id = id."""
+
+    __tablename__ = "scheduled_searches"
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    name: Mapped[str] = mapped_column(Text)
+    query: Mapped[str] = mapped_column(Text)
+    every_seconds: Mapped[int] = mapped_column(Integer)
+    refresh: Mapped[bool] = mapped_column(Boolean, default=True)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_by: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("users.id", ondelete="SET NULL"))
+    created_at: Mapped[dt.datetime] = mapped_column(TS, server_default=func.now())
+    updated_at: Mapped[dt.datetime] = mapped_column(TS, server_default=func.now())
+    next_run_at: Mapped[dt.datetime] = mapped_column(TS, server_default=func.now())
+
+
+class ScheduledRunHit(Base):
+    """One thing a scheduled run returned: a node or an intel report (migration 009)."""
+
+    __tablename__ = "scheduled_run_hits"
+
+    job_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("jobs.id", ondelete="CASCADE"), primary_key=True)
+    kind: Mapped[str] = mapped_column(Text, primary_key=True)
+    ref_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    label: Mapped[str] = mapped_column(Text)
+    detail: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
+    is_new: Mapped[bool] = mapped_column(Boolean, default=False)

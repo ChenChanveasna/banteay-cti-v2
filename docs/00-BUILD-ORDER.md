@@ -155,7 +155,8 @@ One lookup, end to end. See ADR 0012 for the decisions and the limits.
 | Batch jobs on the same job model (`create_batch`/`run_batch`, resumable, quota pause, `banteay batch …`) | **done** (ADR 0014) |
 | Graph write lock (deadlock between lookups of related indicators) | **done** (ADR 0014) |
 | Feed runs (`banteay feed run`) | **done** (ADR 0013) |
-| Scheduled feed collection (`pipeline/schedule.py`, thread in `banteay serve`, `feed schedule` / `feed run-due`, `PATCH /feeds/{slug}`) | **done** (ADR 0018); scheduled *searches* not started |
+| Scheduled feed collection (`pipeline/schedule.py`, thread in `banteay serve`, `feed schedule` / `feed run-due`, `PATCH /feeds/{slug}`) | **done** (ADR 0018) |
+| Scheduled searches (`pipeline/scheduled.py`, migration 009, `/schedules`, UI "Scheduled searches"): re-run a saved query, diff against the previous completed run, rule-based assessment | **done** (ADR 0022) |
 | Feed adapters (CISA KEV, NVD, RSS) writing `intel_reports` | **done** (ADR 0013) |
 | ATT&CK reference seed (`banteay attack seed`), revoked-id resolution, name search in `lookup` | **done** (ADR 0015) |
 | Graph read layer (`graph_for`, bounded neighbourhood) + saved expansion state (migration 005) | **done** (ADR 0016) |
@@ -179,11 +180,11 @@ are right this is mostly serialisation. ADR 0017.
 | Browse lists: reports (+ detail), CVEs/KEV, observables, entities (`repository/browse.py`) | **done** (24 paths in total) |
 | History (migration 007), dashboard, ATT&CK matrix | **done** |
 | AI analysis endpoint: rule-based engine for single lookups (`pipeline/analysis.py`, `GET /analysis`, `banteay analyse`) | **done** (ADR 0019); LLM engine not started |
-| Export (STIX 2.1 / Markdown), scheduled searches | not started |
+| Export (STIX 2.1 / Markdown) | not started |
 | `banteay serve`, `make serve` | **done** |
 | Admin source switches honoured by every request; per-search source choice (`?sources=`) | **done** (ADR 0020) |
 | Supabase for login | **rejected** (ADR 0017: second DB, needs internet, offline demo) |
-| UI (React + TS + Vite + MUI, `frontend/`, `make ui`): login, dashboard, lookup, graph + expand, indicators, threats, reports, CVEs, ATT&CK matrix, bulk lookup, history, admin (users, sources, feeds, audit) | **done** (ADR 0021); per-search source choice and graph filters not in the UI; scheduled searches have no API |
+| UI (React + TS + Vite + MUI, `frontend/`, `make ui`): login, dashboard, lookup, graph + expand, indicators, threats, reports, CVEs, ATT&CK matrix, bulk lookup, history, admin (users, sources, feeds, audit) | **done** (ADR 0021); per-search source choice and graph filters not in the UI |
 
 Done when: every route but health/login refuses an anonymous caller; each role is refused what it
 may not do, on the server; a viewer never spends quota; the API tests run the real routes against

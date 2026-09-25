@@ -142,8 +142,9 @@ def _run_one(session: Session, adapter: FeedAdapter, *, key_for: KeyFor, now: dt
 
 
 class FeedScheduler:
-    """A daemon thread that runs a tick every `tick_seconds`, the first one at start. Used by
-    `banteay serve`; `banteay feed run-due` runs a single tick instead (for cron)."""
+    """A daemon thread that runs a tick every `tick_seconds`, the first one at start: due feeds, then
+    due scheduled searches (ADR 0022). Used by `banteay serve`; `banteay feed run-due` runs a single
+    feed tick instead (for cron)."""
 
     def __init__(self, adapters: Callable[[], Mapping[str, FeedAdapter]], *, tick_seconds: float = 60,
                  session_factory: Callable[[], Session] = get_session, key_for: KeyFor = secret,
@@ -169,6 +170,11 @@ class FeedScheduler:
                 ran = run_due_feeds(session, self._adapters(), key_for=self._key_for, clock=self._clock)
                 for r in ran or ():
                     log.info("scheduled feed %s: %s", r.source, r.status)
+                # then the analysts' scheduled searches (ADR 0022), under their own lock
+                from .scheduled import run_due_schedules
+
+                for job in run_due_schedules(session, key_for=self._key_for, clock=self._clock) or ():
+                    log.info("scheduled search job %s: %s", job.id, job.status)
             except Exception:
                 log.exception("scheduler tick failed; retrying next tick")
                 session.rollback()

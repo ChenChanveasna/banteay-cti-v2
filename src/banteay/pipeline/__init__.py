@@ -8,6 +8,7 @@
     aggregate()       several sources' opinions -> one verdict, with its reasons
     reserve()         spend from a source's request budget before making the request
     run_due_feeds()   one scheduler tick: collect every feed whose interval has passed (FeedScheduler loops it)
+    run_schedule()    one run of a scheduled search, diffed against the previous run (run_due_schedules() ticks)
 
 Layer 4 may import layers 0-3. The threading rule (ADR 0002) is what shapes it: adapters run
 on worker threads and see only plain data; every database write happens on the calling thread.
@@ -48,6 +49,8 @@ from .lookup import (
 from .quota import QuotaDecision, peek, refund, reserve, usage
 from .registry import default_adapters, default_feed_adapters
 from .schedule import FeedSchedule, FeedScheduler, feed_schedule, run_due_feeds
+from .scheduled import assess as assess_schedule_run
+from .scheduled import run_due_schedules, run_schedule
 
 __all__ = [
     "Aggregate",
@@ -69,6 +72,7 @@ __all__ = [
     "RefreshState",
     "SourceSelectionError",
     "aggregate",
+    "assess_schedule_run",
     "attack_status",
     "batch_report",
     "build_casefile",
@@ -93,7 +97,9 @@ __all__ = [
     "resolve_attack_id",
     "run_batch",
     "run_due_feeds",
+    "run_due_schedules",
     "run_feed",
+    "run_schedule",
     "seed_attack",
     "sync_cve",
     "usage",

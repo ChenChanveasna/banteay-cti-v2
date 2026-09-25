@@ -60,6 +60,18 @@ migrate: setup  ## apply every pending SQL migration
 serve: setup  ## run the HTTP API on 127.0.0.1:8000 (docs at /api/docs)
 	$(PY) -m banteay.cli serve --reload
 
+frontend/node_modules: frontend/package.json
+	cd frontend && npm install
+	@touch frontend/node_modules
+
+.PHONY: ui
+ui: frontend/node_modules  ## run the UI dev server on http://localhost:5173 (needs `make serve` running)
+	cd frontend && npm run dev
+
+.PHONY: ui-build
+ui-build: frontend/node_modules  ## type-check and build the UI into frontend/dist
+	cd frontend && npm run build
+
 .PHONY: check
 check: setup  ## run the data-integrity checks against the live database
 	$(PY) -m banteay.cli check

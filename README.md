@@ -24,7 +24,7 @@ everything else is rebuilt on top in dependency order.
 | — | `validation` — contracts + integrity checks | **done**, 40 tests |
 | 3 | `sources` — one adapter per external source | **done** — VirusTotal, AbuseIPDB, OTX |
 | 4 | `pipeline` — jobs, fan-out, scoring | **started** — lookup, expand, quota, aggregate, case file, CLI |
-| 5 | `api` — HTTP surface | not started |
+| 5 | `api` — HTTP surface, then the web UI (`frontend/`) | API **done**; UI **done** — every API route has a screen |
 
 958 tests passing (incl. property-based fuzz tests, `-m fuzz`); 12 opt-in live tests (`-m network`). See `docs/00-BUILD-ORDER.md` for the plan and what is
 next.
@@ -40,6 +40,8 @@ make migrate    # apply db/migrations/*.sql
 make test       # fast tier: pure functions, no database
 make test-all   # everything, including the database integrity suite
 make check      # run the data-integrity checks against the live database
+make serve      # the HTTP API on 127.0.0.1:8000
+make ui         # the web UI on http://localhost:5173 (Node.js + npm needed)
 ```
 
 `make help` lists every target.

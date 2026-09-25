@@ -1,0 +1,290 @@
+/**
+ * The lookup page: one indicator or name in, everything we know out (the case file, ADR 0012).
+ *
+ * The server decides everything (DB first, cooldown, which sources, the verdict); this page only
+ * shows the answer. Three things it must never hide:
+ *  - "Last analysis date" is when WE last pulled the data (`last_analysed_at`), not the source's date;
+ *  - a source that did not answer is listed as such, never shown as clean;
+ *  - Refresh is refused by the server during the cooldown (429). The body still carries the case file,
+ *    so the page keeps showing it and counts down to when Refresh is allowed again.
+ */
+import { useEffect, useRef, useState } from 'react'
+import { Alert, Box, Button, Chip, CircularProgress, Link as MuiLink, List, ListItemButton, ListItemText, Paper,
+  Stack, Table, TableBody, TableCell, TableHead, TableRow, Tooltip, Typography } from '@mui/material'
+import HubIcon from '@mui/icons-material/HubOutlined'
+import RefreshIcon from '@mui/icons-material/Refresh'
+import { Link, useSearchParams } from 'react-router-dom'
+import { ApiError, request, safeUrl } from '../api'
+import type { Assessment, CaseFile, LookupResult } from '../api'
+import { useAuth } from '../auth'
+import { typeColor } from '../theme'
+import { Section, VerdictChip, ago, graphLink, lookupLink, plain } from '../ui'
+import { Flag, countryName, isIp, typeText } from '../vt'
+
+const EDGES_SHOWN = 25
+const EXAMPLES = ['facaai3.com', '154.23.182.117', 'CVE-2021-44228', 'T1059', 'APT28', 'lockbit']
+
+/** "2026-05-22T10:15:06+00:00" -> "2026-05-22 10:15 UTC"; anything else unchanged. */
+const when = (v: string) => v.replace(/^(\d{4}-\d\d-\d\d)T(\d\d:\d\d)[\d:.]*\+00:00$/, '$1 $2 UTC')
+
+export default function Lookup() {
+  const [params] = useSearchParams()
+  const q = (params.get('q') ?? '').trim()
+  const { can } = useAuth()
+  const [result, setResult] = useState<LookupResult | null>(null)
+  const [assessment, setAssessment] = useState<Assessment | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [cooldown, setCooldown] = useState(0)
+  const latest = useRef(0)   // answers to an older query that arrive late are dropped
+
+  const run = async (refresh: boolean) => {
+    const id = ++latest.current
+    setBusy(true); setError(null); setNotice(null)
+    if (!refresh) { setResult(null); setAssessment(null) }
+    let res: LookupResult | null = null
+    try {
+      res = await request<LookupResult>(`/lookup?q=${encodeURIComponent(q)}${refresh ? '&refresh=true' : ''}`)
+    } catch (err) {
+      if (id !== latest.current) return
+      if (err instanceof ApiError && err.status === 429 && err.body) {
+        res = err.body as LookupResult   // cooled down: the body still holds the case file
+        setNotice(err.message || res.message)
+      } else {
+        setError((err as Error).message)
+      }
+    }
+    if (id !== latest.current) return
+    setBusy(false)
+    if (!res) return
+    setResult(res)
+    setCooldown(res.casefile?.refresh.retry_after_seconds ?? res.retry_after_seconds ?? 0)
+    const key = res.casefile?.indicator.lookup_key
+    if (key) {
+      // The written assessment (ADR 0019) reads the database only; a failure hides the panel, nothing else.
+      request<Assessment>(`/analysis?q=${encodeURIComponent(key)}`)
+        .then((a) => { if (id === latest.current) setAssessment(a) })
+        .catch(() => { if (id === latest.current) setAssessment(null) })
+    }
+  }
+
+  useEffect(() => { if (q) void run(false); else { setResult(null); setError(null) } }, [q]) // eslint-disable-line
+
+  useEffect(() => {
+    if (cooldown <= 0) return
+    const t = setTimeout(() => setCooldown((c) => c - 1), 1000)
+    return () => clearTimeout(t)
+  }, [cooldown])
+
+  if (!q) {
+    return <Paper sx={{ p: 3, maxWidth: 760 }}>
+      <Typography variant="h5" sx={{ mb: 1 }}>Look something up</Typography>
+      <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+        Type an IP, domain, URL, file hash, CVE, ATT&CK id, or an actor or malware name in the search bar.
+        What is already in the database is shown straight away; something new is sent to the sources.
+      </Typography>
+      <Stack direction="row" sx={{ flexWrap: 'wrap', gap: 1 }}>
+        {EXAMPLES.map((e) => <Chip key={e} label={e} component={Link} to={lookupLink(e)} clickable />)}
+      </Stack>
+    </Paper>
+  }
+
+  const c = result?.casefile ?? null
+  return (
+    <Stack spacing={2} sx={{ maxWidth: 1200 }}>
+      {busy && !result && <Stack direction="row" spacing={1.5} alignItems="center">
+        <CircularProgress size={20} /><Typography>Looking up {q}… (a new indicator can take up to 45 s)</Typography>
+      </Stack>}
+      {error && <Alert severity="error">{error}</Alert>}
+      {notice && <Alert severity="info">{notice}</Alert>}
+      {result && !c && <Alert severity={result.status === 'not_found' ? 'warning' : 'info'}>{result.message}</Alert>}
+
+      {result?.matches && result.matches.length > 0 && !c && (
+        <Section title={`Matches for "${q}"`}>
+          <List dense disablePadding>
+            {result.matches.map((m) => (
+              <ListItemButton key={m.node_id} component={Link} to={lookupLink(m.lookup_key)}>
+                <ListItemText primary={<>{m.name} {m.external_id && <Chip size="small" label={m.external_id} sx={{ ml: 1 }} />}
+                  <Chip size="small" label={m.ent_type} sx={{ ml: 1, color: typeColor(m.ent_type) }} /></>}
+                  secondary={m.description ? plain(m.description).slice(0, 200) : m.aliases.join(', ')} />
+              </ListItemButton>
+            ))}
+          </List>
+        </Section>
+      )}
+
+      {c && result?.matches && result.matches.length > 1 && <Stack direction="row" sx={{ flexWrap: 'wrap', gap: 1 }}
+        alignItems="center">
+        <Typography variant="body2" color="text.secondary">Other matches:</Typography>
+        {result.matches.filter((m) => m.lookup_key !== c.indicator.lookup_key).map((m) =>
+          <Chip key={m.node_id} size="small" label={m.name} component={Link} to={lookupLink(m.lookup_key)} clickable
+            sx={{ color: typeColor(m.ent_type) }} />)}
+      </Stack>}
+
+      {c && <CaseFileView c={c} message={result!.message} busy={busy} cooldown={cooldown}
+        canRefresh={can('lookup:fetch')} onRefresh={() => void run(true)} assessment={assessment} />}
+    </Stack>
+  )
+}
+
+function CaseFileView({ c, message, busy, cooldown, canRefresh, onRefresh, assessment }: {
+  c: CaseFile; message: string; busy: boolean; cooldown: number; canRefresh: boolean
+  onRefresh: () => void; assessment: Assessment | null
+}) {
+  const ind = c.indicator
+  const agg = c.aggregate
+  const facts = Object.entries(c.facts ?? {}).filter(([k, v]) =>
+    !['field_sources', 'updated_at'].includes(k) && v != null && !(Array.isArray(v) && v.length === 0))
+  const [allEdges, setAllEdges] = useState(false)
+  const problems = (c.last_job?.events ?? []).filter((e) => e.level !== 'info')
+
+  return (
+    <>
+      <Paper sx={{ p: 2.5 }}>
+        <Stack direction={{ xs: 'column', md: 'row' }} spacing={2} justifyContent="space-between">
+          <Box sx={{ minWidth: 0 }}>
+            <Stack direction="row" spacing={1} alignItems="center" sx={{ flexWrap: 'wrap', gap: 1 }}>
+              <Chip size="small" label={typeText(ind.type)} sx={{ color: typeColor(ind.type) }} />
+              {c.entity?.ent_type == null && <VerdictChip verdict={agg.verdict} score={agg.score} />}
+              {agg.disagreement && <Tooltip title="Sources with an opinion disagree; see the table below">
+                <Chip size="small" color="warning" label="SOURCES DISAGREE" /></Tooltip>}
+              {agg.benign_context && <Chip size="small" color="success" variant="outlined" label="KNOWN BENIGN INFRASTRUCTURE" />}
+            </Stack>
+            <Typography variant="h5" sx={{ mt: 1, overflowWrap: 'anywhere' }}>
+              {isIp(ind.type) && <><Flag country={c.facts?.country as string | undefined} height={20} />{' '}</>}
+              {c.entity?.name ?? ind.display}</Typography>
+            {c.entity && <Typography variant="body2" color="text.secondary">{ind.display}</Typography>}
+            <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>{message}</Typography>
+            {!ind.sendable && ind.block_reason && <Alert severity="info" sx={{ mt: 1 }}>
+              Never sent to a third party: {ind.block_reason}</Alert>}
+            {ind.notes.map((n) => <Typography key={n} variant="caption" color="text.secondary" component="div">{n}</Typography>)}
+          </Box>
+          <Box sx={{ textAlign: { md: 'right' }, flexShrink: 0 }}>
+            {c.entity?.ent_type == null && <Typography variant="body2">
+              Confidence <b>{agg.confidence}%</b></Typography>}
+            {(c.last_analysed_at || c.sources.length > 0) && <Tooltip title={c.last_analysed_at ? new Date(c.last_analysed_at).toLocaleString() : ''}>
+              <Typography variant="body2" color={c.stale ? 'warning.main' : 'text.secondary'}>
+                Last analysis date: {c.last_analysed_at ? new Date(c.last_analysed_at).toLocaleDateString() : 'never'}
+                {' '}({ago(c.last_analysed_at)}){c.stale && ' · data may be out of date'}
+              </Typography>
+            </Tooltip>}
+            <Button sx={{ mt: 1, mr: 1 }} variant="outlined" startIcon={<HubIcon />} component={Link}
+              to={graphLink(ind.lookup_key)}>Graph</Button>
+            {canRefresh && ind.sendable && (
+              <Button sx={{ mt: 1 }} variant="outlined" startIcon={busy ? <CircularProgress size={14} /> : <RefreshIcon />}
+                disabled={busy || cooldown > 0} onClick={onRefresh}>
+                {busy ? 'Refreshing…' : cooldown > 0
+                  ? `Refresh in ${Math.floor(cooldown / 60)}:${String(cooldown % 60).padStart(2, '0')}` : 'Refresh'}
+              </Button>
+            )}
+          </Box>
+        </Stack>
+      </Paper>
+
+      {problems.length > 0 && <Alert severity="warning">
+        {problems.map((e, i) => <div key={i}>{e.message}</div>)}
+      </Alert>}
+
+      {c.entity && <Section title="About">
+        {c.entity.external_id && <Typography variant="body2" sx={{ mb: 1 }}>
+          {safeUrl(c.entity.external_url)
+            ? <MuiLink href={safeUrl(c.entity.external_url)} target="_blank" rel="noopener noreferrer">{c.entity.external_id}</MuiLink>
+            : c.entity.external_id}
+        </Typography>}
+        {c.entity.aliases.length > 0 && <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+          Also known as: {c.entity.aliases.join(', ')}</Typography>}
+        {c.entity.description && <Typography variant="body2" sx={{ whiteSpace: 'pre-line' }}>{plain(c.entity.description)}</Typography>}
+      </Section>}
+
+      {assessment && <Section title={`Assessment · ${assessment.engine}`}>
+        <Typography variant="body2" sx={{ mb: 1 }}>{plain(assessment.summary)}</Typography>
+        <Typography variant="caption" color="text.secondary">Confidence: {assessment.confidence_label}</Typography>
+        {assessment.findings.length > 0 && <ul style={{ margin: '8px 0', paddingLeft: 20 }}>
+          {assessment.findings.map((f, i) => <li key={i}><Typography variant="body2">{plain(f.text)}</Typography></li>)}
+        </ul>}
+        {assessment.recommendations.length > 0 && <>
+          <Typography variant="subtitle2" sx={{ mt: 1 }}>Recommended</Typography>
+          <ul style={{ margin: '4px 0', paddingLeft: 20 }}>
+            {assessment.recommendations.map((r, i) => <li key={i}><Typography variant="body2">
+              <b>{r.action}</b> — {r.why}</Typography></li>)}
+          </ul>
+        </>}
+      </Section>}
+
+      {c.sources.length > 0 && <Section title="Sources">
+        <Table size="small">
+          <TableHead><TableRow>
+            <TableCell>Source</TableCell><TableCell>Answer</TableCell><TableCell>Summary</TableCell><TableCell>Pulled</TableCell>
+          </TableRow></TableHead>
+          <TableBody>
+            {c.sources.map((s) => (
+              <TableRow key={s.source}>
+                <TableCell>
+                  {safeUrl(s.evidence_url)
+                    ? <MuiLink href={safeUrl(s.evidence_url)} target="_blank" rel="noopener noreferrer">{s.name}</MuiLink> : s.name}
+                  <Typography variant="caption" color="text.secondary"> grade {s.grade}</Typography>
+                  {!s.enabled && <Chip size="small" label="switched off" sx={{ ml: 1 }} />}
+                </TableCell>
+                <TableCell>{s.status === 'ok' && s.verdict !== 'unknown'
+                  ? <VerdictChip verdict={s.verdict} score={s.score} />
+                  : <Chip size="small" variant="outlined" label={s.status === 'ok' ? 'no opinion' : s.status.replace('_', ' ')} />}
+                </TableCell>
+                <TableCell sx={{ maxWidth: 520 }}>{s.summary}</TableCell>
+                <TableCell sx={{ whiteSpace: 'nowrap' }}>
+                  <Tooltip title={s.checked_at ? new Date(s.checked_at).toLocaleString() : ''}><span>{ago(s.checked_at)}</span></Tooltip>
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+        {agg.rationale.length > 0 && <Box sx={{ mt: 1.5 }}>
+          {agg.rationale.map((r) => <Typography key={r} variant="caption" color="text.secondary" component="div">{r}</Typography>)}
+        </Box>}
+      </Section>}
+
+      {facts.length > 0 && <Section title="Facts">
+        <Table size="small"><TableBody>
+          {facts.map(([k, v]) => {
+            const from = c.facts?.field_sources?.[k]
+            return <TableRow key={k}>
+              <TableCell sx={{ width: 200, color: 'text.secondary' }}>{k.replace(/_/g, ' ')}</TableCell>
+              <TableCell sx={{ overflowWrap: 'anywhere' }}>{k === 'country' && typeof v === 'string' ? <><Flag country={v} /> {countryName(v)} ({v})</>
+                : Array.isArray(v) ? v.join(', ') : when(String(v))}</TableCell>
+              <TableCell sx={{ width: 160 }}>{from && <Typography variant="caption" color="text.secondary">
+                {from.source} ({from.grade})</Typography>}</TableCell>
+            </TableRow>
+          })}
+        </TableBody></Table>
+      </Section>}
+
+      {c.edges.length > 0 && <Section title={`Relationships (${c.edges.length})`}>
+        {c.edges.length > 0 && <Table size="small">
+          <TableHead><TableRow><TableCell>Relation</TableCell><TableCell>Other end</TableCell>
+            <TableCell>Said by</TableCell><TableCell>Last seen</TableCell></TableRow></TableHead>
+          <TableBody>
+            {(allEdges ? c.edges : c.edges.slice(0, EDGES_SHOWN)).map((e) => <TableRow key={e.id}>
+              <TableCell>{e.direction === 'out' ? `${e.rel_type} →` : `← ${e.rel_type}`}</TableCell>
+              <TableCell sx={{ overflowWrap: 'anywhere' }}>
+                <Chip size="small" label={typeText(e.other_type)} sx={{ mr: 1, color: typeColor(e.other_type) }} />
+                <MuiLink component={Link} to={lookupLink(e.other_key)}>{e.other_name}</MuiLink>
+              </TableCell>
+              <TableCell>{e.sources.join(', ')}</TableCell>
+              <TableCell>{ago(e.last_seen)}</TableCell>
+            </TableRow>)}
+          </TableBody>
+        </Table>}
+        {c.edges.length > EDGES_SHOWN && <Button sx={{ mt: 1 }} onClick={() => setAllEdges(!allEdges)}>
+          {allEdges ? 'Show fewer' : `Show all ${c.edges.length}`}</Button>}
+      </Section>}
+
+      {c.reports.length > 0 && <Section title={`Mentioned in ${c.report_count} report${c.report_count === 1 ? '' : 's'}`}>
+        <List dense disablePadding>
+          {c.reports.map((r) => <ListItemText key={r.id} sx={{ mb: 1 }}
+            primary={safeUrl(r.url) ? <MuiLink href={safeUrl(r.url)} target="_blank" rel="noopener noreferrer">{r.title}</MuiLink> : r.title}
+            secondary={`${r.source_name}${r.published_at ? ' · ' + new Date(r.published_at).toLocaleDateString() : ''}${r.role === 'victim' ? ' · named as a victim' : ''}`} />)}
+        </List>
+      </Section>}
+    </>
+  )
+}

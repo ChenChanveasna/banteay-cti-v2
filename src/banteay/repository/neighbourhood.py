@@ -106,8 +106,10 @@ _NODES = text(
            o.verdict, o.threat_score, o.confidence AS verdict_confidence, o.assessed_at,
            e.external_id, e.severity, left(e.description, 200) AS description,
            COALESCE(o.is_synthetic, e.is_synthetic, false) AS is_synthetic,
-           (SELECT count(*) FROM relationships r WHERE r.source_node_id = n.id OR r.target_node_id = n.id) AS degree
+           (SELECT count(*) FROM relationships r WHERE r.source_node_id = n.id OR r.target_node_id = n.id) AS degree,
+           ipf.country, ff.file_type, ff.names[1] AS file_name
     FROM nodes n LEFT JOIN observables o ON o.node_id = n.id LEFT JOIN entities e ON e.node_id = n.id
+         LEFT JOIN ip_facts ipf ON ipf.node_id = n.id LEFT JOIN file_facts ff ON ff.node_id = n.id
     WHERE n.id = ANY(CAST(:ids AS bigint[]))
     """
 )
@@ -231,6 +233,9 @@ def neighbourhood(
             "score": d.threat_score if scored else None,
             "external_id": d.external_id, "severity": d.severity, "description": d.description or "",
             "is_synthetic": bool(d.is_synthetic), "degree": int(d.degree), "hidden": int(d.degree) - shown.get(nid, 0),
+            # what the UI draws the node with, VirusTotal-style (ADR 0021): an IP as its country's flag,
+            # a file as its type icon and name. None when no source has said.
+            "country": d.country, "file_type": d.file_type, "file_name": d.file_name,
         })
     return Subgraph(root_id, depth, nodes, edges, truncated,
                     {"max_nodes": max_nodes, "per_node": per_node, "max_edges": max_edges},

@@ -166,7 +166,7 @@ Refresh is cooled down; a failed source never destroys a good answer. **Met** - 
 tests over recorded responses, including two real connections racing) and live (`facaai3.com` and
 `154.23.182.117` through the real APIs into the real database).
 
-## ▶ Step 5 — API, then UI — API DONE, UI NOT STARTED
+## ▶ Step 5 — API, then UI — API DONE, UI DONE (first version)
 
 FastAPI over the repository. Nothing new conceptually — if the layers below
 are right this is mostly serialisation. ADR 0017.
@@ -183,7 +183,7 @@ are right this is mostly serialisation. ADR 0017.
 | `banteay serve`, `make serve` | **done** |
 | Admin source switches honoured by every request; per-search source choice (`?sources=`) | **done** (ADR 0020) |
 | Supabase for login | **rejected** (ADR 0017: second DB, needs internet, offline demo) |
-| UI (React + TS + Vite, v1 is the reference) | not started |
+| UI (React + TS + Vite + MUI, `frontend/`, `make ui`): login, dashboard, lookup, graph + expand, indicators, threats, reports, CVEs, ATT&CK matrix, bulk lookup, history, admin (users, sources, feeds, audit) | **done** (ADR 0021); per-search source choice and graph filters not in the UI; scheduled searches have no API |
 
 Done when: every route but health/login refuses an anonymous caller; each role is refused what it
 may not do, on the server; a viewer never spends quota; the API tests run the real routes against

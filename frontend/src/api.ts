@@ -1,0 +1,121 @@
+/**
+ * The one place the UI talks to the API (`banteay serve`, /api/v1, ADR 0017).
+ *
+ * Every error from the API has one shape, {"error": {"code", "message"}}; `request` turns it into an
+ * ApiError whose message is written for people, so a page can show `err.message` as it is. A 401 means
+ * the token is gone or revoked: it is forgotten and the app goes back to the login page.
+ *
+ * The token lives in sessionStorage, not localStorage: it disappears when the tab is closed, so a
+ * shared lab machine does not stay logged in (ADR 0021).
+ */
+
+const BASE = '/api/v1'
+const TOKEN_KEY = 'banteay.token'
+
+export const token = {
+  get: () => sessionStorage.getItem(TOKEN_KEY),
+  set: (t: string) => sessionStorage.setItem(TOKEN_KEY, t),
+  clear: () => sessionStorage.removeItem(TOKEN_KEY),
+}
+
+export class ApiError extends Error {
+  constructor(public status: number, public code: string, message: string, public body?: unknown) {
+    super(message)
+  }
+}
+
+let onUnauthorized: () => void = () => {}
+export const setUnauthorizedHandler = (fn: () => void) => { onUnauthorized = fn }
+
+export async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const headers = new Headers(init.headers)
+  const t = token.get()
+  if (t) headers.set('Authorization', `Bearer ${t}`)
+  if (init.body) headers.set('Content-Type', 'application/json')
+  let res: Response
+  try {
+    res = await fetch(BASE + path, { ...init, headers })
+  } catch {
+    throw new ApiError(0, 'network', 'The server cannot be reached. Is `banteay serve` running?')
+  }
+  // Read as text first: a 204 (e.g. DELETE) says "application/json" but has no body, and res.json() throws on that.
+  const text = await res.text()
+  const body = text && (res.headers.get('content-type') ?? '').includes('application/json') ? JSON.parse(text) : null
+  if (res.status === 401 && t) {
+    token.clear()
+    onUnauthorized()
+  }
+  if (!res.ok) {
+    const err = body?.error
+    throw new ApiError(res.status, err?.code ?? 'http_error', err?.message ?? `${res.status} ${res.statusText}`, body)
+  }
+  return body as T
+}
+
+/** Only http(s) links are ever rendered: a feed or source could hand us `javascript:`. */
+export const safeUrl = (u?: string | null) => (u && /^https?:\/\//i.test(u) ? u : undefined)
+
+// ------------------------------------------------------------------ shapes the pages use
+export interface User {
+  id: number
+  username: string
+  display_name: string | null
+  email: string | null
+  role: 'viewer' | 'analyst' | 'admin'
+  permissions: string[]
+  must_change_password: boolean
+}
+
+export interface TokenResponse { access_token: string; user: User }
+
+export interface Opinion {
+  source: string; name: string; grade: string; status: string
+  verdict: string | null; score: number | null; summary: string | null
+}
+
+export interface SourceRow extends Opinion {
+  checked_at: string | null; stale: boolean; evidence_url: string | null; enabled: boolean
+}
+
+export interface Edge {
+  id: number; rel_type: string; confidence: number; direction: 'in' | 'out'
+  first_seen: string; last_seen: string; other_type: string; other_key: string; other_name: string
+  sources: string[]
+}
+
+export interface CaseFile {
+  indicator: { type: string; value: string; display: string; lookup_key: string; sendable: boolean
+               block_reason: string | null; notes: string[] }
+  aggregate: { verdict: string; score: number | null; confidence: number; disagreement: boolean
+               benign_context: boolean; opinions: Opinion[]; silent: Opinion[]; rationale: string[] }
+  sources: SourceRow[]
+  facts: Record<string, unknown> & { field_sources?: Record<string, { source: string; grade: string }> } | null
+  edges: Edge[]
+  entities: { type: string; name: string; node_id: number; rel_type: string; sources: string[] }[]
+  reports: { id: number; title: string; url: string; published_at: string | null; source_name: string
+             role: string }[]
+  report_count: number
+  last_analysed_at: string | null
+  stale: boolean
+  refresh: { available: boolean; retry_after_seconds: number; cooldown_seconds: number }
+  last_job: { events: { level: string; source: string; message: string }[] } | null
+  entity: { ent_type: string; name: string; aliases: string[]; description: string | null
+            external_id: string | null; external_url: string | null } | null
+}
+
+export interface Match {
+  node_id: number; lookup_key: string; ent_type: string; name: string; external_id: string | null
+  aliases: string[]; description: string | null; match: string
+}
+
+export interface LookupResult {
+  status: string; message: string; retry_after_seconds: number
+  matches: Match[] | null; casefile: CaseFile | null
+}
+
+export interface Assessment {
+  verdict: string; score: number | null; confidence: number; confidence_label: string; summary: string
+  findings: { kind: string; text: string; evidence: string[] }[]
+  recommendations: { action: string; why: string }[]
+  engine: string
+}

@@ -309,3 +309,18 @@ def test_relation_spellings_are_one_type(db: Session):
     ids = build(db, 2, [(0, 1, 0, 80, False, [0])])
     for spelling in ("resolves-to", "Resolves_To", " RESOLVES-TO "):
         assert len(neighbourhood(db, ids[0], rel_types=[spelling]).edges) == 1
+
+
+def test_nodes_carry_what_the_graph_draws_them_with(db: Session):
+    """VirusTotal-style drawing (ADR 0021): an IP is its country's flag, a file is its type icon and
+    name. Those come from the fact tables; a node with no facts gets None, never a guess."""
+    ids = build(db, 4, [(0, 1, 0, 80, False, [0]), (0, 2, 1, 80, False, [0]), (0, 3, 1, 80, False, [0])])
+    # ids[0] an IP with a known country, ids[1] a domain, ids[2] a file (sha256) with facts, ids[3] a CVE
+    db.execute(text("INSERT INTO ip_facts (node_id, country) VALUES (:n, 'HK')"), {"n": ids[0]})
+    db.execute(text("INSERT INTO file_facts (node_id, file_type, names) VALUES (:n, 'Win32 EXE', '{a.exe,b.exe}')"),
+               {"n": ids[2]})
+    got = {x["id"]: x for x in neighbourhood(db, ids[0], depth=1).nodes}
+    assert (got[ids[0]]["country"], got[ids[0]]["file_type"]) == ("HK", None)
+    assert (got[ids[1]]["country"], got[ids[1]]["file_type"], got[ids[1]]["file_name"]) == (None, None, None)
+    assert (got[ids[2]]["file_type"], got[ids[2]]["file_name"]) == ("Win32 EXE", "a.exe")
+    assert (got[ids[3]]["file_type"], got[ids[3]]["file_name"]) == (None, None)

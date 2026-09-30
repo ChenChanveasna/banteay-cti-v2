@@ -458,3 +458,25 @@ def test_the_other_groups_work_anonymously(group, fixture, value):
     rec = replying(200, golden(fixture))
     page = OTXAdapter(rec.client).fetch_relations(detect(value), group)
     assert page.status == "ok" and len(rec.requests) == 1 and "x-otx-api-key" not in rec.requests[0].headers
+
+
+def test_otx_waits_longer_than_the_default_http_timeout():
+    """OTX `general` took 24.8 s for facaai3.com (measured 2026-09-30); the 15 s default cut it."""
+    import httpx
+
+    from banteay.config import settings
+    from banteay.sources.base import fetch_json
+    from banteay.sources.otx import SPEC
+
+    seen: list[dict] = []
+
+    def slow(request: httpx.Request) -> httpx.Response:
+        seen.append(request.extensions["timeout"])
+        raise httpx.ReadTimeout("slow", request=request)
+
+    with httpx.Client(transport=httpx.MockTransport(slow)) as client:
+        result = fetch_json(SPEC, client, "https://otx.alienvault.com/api/v1/x", headers={})
+    assert SPEC.timeout_seconds > settings.http_timeout_seconds
+    assert SPEC.timeout_seconds < settings.lookup_timeout_seconds, "the lookup must not give up first"
+    assert seen[0]["read"] == SPEC.timeout_seconds
+    assert result.status == "error" and f"within {SPEC.timeout_seconds:g}s" in result.summary

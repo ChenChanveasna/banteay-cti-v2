@@ -50,6 +50,10 @@ def _paging(limit: int, offset: int) -> tuple[int, int]:
     return max(1, min(int(limit), MAX_LIMIT)), max(0, int(offset))
 
 
+#: A term safe to hand to `to_tsquery` as a prefix (no operators, no spaces).
+_ONE_WORD = re.compile(r"[A-Za-z0-9]{2,64}")
+
+
 def _term(q: str | None) -> str | None:
     q = re.sub(r"\s+", " ", (q or "").replace("\x00", "")).strip()[:MAX_TERM]
     return q or None
@@ -94,13 +98,18 @@ def list_reports(session: Session, *, q: str | None = None, source: str | None =
                  since: dt.datetime | None = None, until: dt.datetime | None = None,
                  has_indicators: bool | None = None, sort: str = "newest",
                  limit: int = 50, offset: int = 0) -> Page:
-    """Feed reports (RSS posts, advisories), newest first. `q` searches title and summary by words."""
+    """Feed reports (RSS posts, advisories), newest first. `q` searches title and summary by words.
+
+    A single plain word also matches as a word PREFIX: ransomware trackers name groups `Lockbit5`,
+    which full-text search treats as a different word from `lockbit`, so "LockBit" found nothing."""
     limit, offset = _paging(limit, offset)
     where: list[str] = []
     params: dict[str, Any] = {}
     if (term := _term(q)) is not None:
         # the exact expression of idx_report_fts, so the index is used
-        where.append("to_tsvector('english', r.title || ' ' || r.summary) @@ websearch_to_tsquery('english', :q)")
+        query = ("to_tsquery('english', :q || ':*')" if _ONE_WORD.fullmatch(term)
+                 else "websearch_to_tsquery('english', :q)")
+        where.append(f"to_tsvector('english', r.title || ' ' || r.summary) @@ {query}")
         params["q"] = term
     if source:
         where.append("s.slug = :source")

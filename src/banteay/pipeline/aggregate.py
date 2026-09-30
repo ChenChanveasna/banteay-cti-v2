@@ -24,6 +24,11 @@ Rules (all constants below; this file is pure - no I/O, no clock, no database):
    weight of the opinions and `agreement` is the weight share within 25 points of the
    mean score. One grade-A source alone is 50; two agreeing sources ~60; a conflict falls
    to the low 20s. It is a statement about the evidence, not the threat.
+6. **Reports corroborate, they do not vote.** A grade A/B publisher (Talos, CISA, Microsoft...)
+   naming the indicator in a report adds `REPORT_WEIGHT_SHARE` of its weight to W for the
+   confidence, at most `MAX_REPORT_PUBLISHERS` of them - but only when sources already flag it
+   and do not disagree. A report never moves the score or the verdict: the extractor finds
+   every indicator in a post, including a legitimate site the post only mentions.
 """
 
 from __future__ import annotations
@@ -39,6 +44,12 @@ CONFIDENCE_HALF_WEIGHT = 1.5
 AGREEMENT_BAND = 25
 #: Fallback score when a source gave a verdict but no number.
 DEFAULT_SCORE = {"malicious": 90, "suspicious": 50, "benign": 0}
+#: A report counts for this share of its publisher's weight (a report is not an analysis of it).
+REPORT_WEIGHT_SHARE = 0.5
+#: At most this many distinct publishers corroborate; news re-reporting one post adds nothing new.
+MAX_REPORT_PUBLISHERS = 2
+#: Only these grades corroborate (C = news sites and trackers).
+CORROBORATING_GRADES = ("A", "B")
 
 
 @dataclass(frozen=True, slots=True)
@@ -74,6 +85,8 @@ class Aggregate:
     #: Sources that answered without an opinion, or did not answer at all.
     silent: tuple[Opinion, ...] = ()
     rationale: tuple[str, ...] = field(default_factory=tuple)
+    #: Report publishers that raised the confidence (names), per rule 6.
+    corroborated_by: tuple[str, ...] = ()
 
     def as_dict(self) -> dict[str, Any]:
         def line(o: Opinion) -> dict[str, Any]:
@@ -83,15 +96,17 @@ class Aggregate:
         return {"verdict": self.verdict, "score": self.score, "confidence": self.confidence,
                 "disagreement": self.disagreement, "benign_context": self.benign_context,
                 "opinions": [line(o) for o in self.opinions], "silent": [line(o) for o in self.silent],
-                "rationale": list(self.rationale)}
+                "rationale": list(self.rationale), "corroborated_by": list(self.corroborated_by)}
 
 
 def _score_of(o: Opinion) -> int:
     return o.score if o.score is not None else DEFAULT_SCORE[o.verdict]
 
 
-def aggregate(opinions: list[Opinion]) -> Aggregate:
-    """The one verdict, with its reasons. See the module docstring for the rules."""
+def aggregate(opinions: list[Opinion], publishers: list[dict[str, Any]] | None = None) -> Aggregate:
+    """The one verdict, with its reasons. See the module docstring for the rules.
+
+    `publishers`: the sources whose reports name this indicator (`source`, `name`, `grade`, `weight`)."""
     voting = sorted((o for o in opinions if o.has_opinion), key=lambda o: (-o.weight, o.source))
     silent = tuple(sorted((o for o in opinions if not o.has_opinion), key=lambda o: o.source))
     silent_note = _silent_note(silent)
@@ -111,7 +126,11 @@ def aggregate(opinions: list[Opinion]) -> Aggregate:
 
     agreeing = sum(o.weight for o in voting if abs(_score_of(o) - mean) <= AGREEMENT_BAND)
     agreement = agreeing / total if total > 0 else 0.0
-    confidence = round(100 * (total / (total + CONFIDENCE_HALF_WEIGHT)) * (0.4 + 0.6 * agreement))
+    corroborating = [] if verdict == "benign" or disagreement else sorted(
+        (p for p in publishers or [] if p.get("grade") in CORROBORATING_GRADES),
+        key=lambda p: (-float(p["weight"]), p["source"]))[:MAX_REPORT_PUBLISHERS]
+    evidence = total + sum(REPORT_WEIGHT_SHARE * float(p["weight"]) for p in corroborating)
+    confidence = round(100 * (evidence / (evidence + CONFIDENCE_HALF_WEIGHT)) * (0.4 + 0.6 * agreement))
 
     rationale = [
         f"{o.name} (grade {o.grade}, weight {o.weight:g}): {o.verdict}"
@@ -127,10 +146,12 @@ def aggregate(opinions: list[Opinion]) -> Aggregate:
         rationale.append(silent_note)
     rationale.append(
         f"Confidence {confidence}%: {len(voting)} source{'s' if len(voting) != 1 else ''} with an opinion "
-        f"(total weight {total:g}), {round(agreement * 100)}% of that weight agreeing with the mean score.")
+        f"(total weight {total:g}), {round(agreement * 100)}% of that weight agreeing with the mean score"
+        + (f"; corroborated by reports from {', '.join(p['name'] for p in corroborating)} "
+           f"(raises the confidence, not the score)" if corroborating else "") + ".")
 
     return Aggregate(verdict, score, confidence, disagreement, any(o.benign_context for o in voting),
-                     tuple(voting), silent, tuple(rationale))
+                     tuple(voting), silent, tuple(rationale), tuple(p["name"] for p in corroborating))
 
 
 def _silent_note(silent: tuple[Opinion, ...]) -> str:

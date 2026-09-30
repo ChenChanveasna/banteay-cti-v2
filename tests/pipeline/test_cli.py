@@ -134,3 +134,25 @@ def test_the_graph_renders_as_a_tree_with_directions_sources_and_the_expand_menu
     assert "otx         malware              not fetched yet" in out
     missing = render_graph(graph_for(db, "nowhere.example.org"), colour=False)
     assert missing.startswith("NOT_FOUND:")
+
+
+def test_a_value_that_is_never_sent_does_not_claim_a_live_answer(db: Session):
+    """10.0.0.5 said "served live from the sources" beside "Not sent to any source"."""
+    net = FakeNetwork()
+    text = render_lookup(go(db, "10.0.0.5", net), colour=False)
+    assert net.requests == [] and "live from the sources" not in text
+    assert "nothing sent (never leaves the platform)" in text and "refresh     not applicable" in text
+
+
+def test_a_kev_cve_profile_shows_its_cvss_and_exploitation(db: Session):
+    """The CVE profile printed only the name and description; the stored CVSS and KEV facts were hidden."""
+    text = render_lookup(go(db, "CVE-2021-44228", FakeNetwork()), colour=False)
+    assert "cvss        10.0 CRITICAL" in text and "KNOWN EXPLOITED (CISA KEV)" in text
+
+
+def test_a_free_text_lookup_lists_the_reports_that_name_it(db: Session):
+    from banteay.pipeline import default_feed_adapters, run_feed
+
+    run_feed(db, default_feed_adapters(FakeNetwork().client)["ransomware-live"], now=dt.datetime.now(dt.UTC))
+    text = render_lookup(go(db, "Nightspire", FakeNetwork()), colour=False)
+    assert "mention it, newest first:" in text and "Nightspire has just published" in text

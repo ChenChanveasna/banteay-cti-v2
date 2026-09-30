@@ -25,7 +25,8 @@ from sqlalchemy.orm import Session
 
 from ..config import settings
 from ..db.jsonsafe import json_safe
-from ..indicators import EntityType, Indicator
+from ..indicators import EntityType, Indicator, IocType, detect
+from ..indicators.normalise import url_host
 from ..repository import source_map
 from ..repository.facts import get_facts
 from ..repository.graph import node_id_for
@@ -36,6 +37,7 @@ from ..repository.reads import (
     latest_lookup_job,
     observable_row,
     report_count,
+    report_publishers,
     reports_for_node,
 )
 from .aggregate import Aggregate, Opinion, aggregate, benign_context_from
@@ -90,6 +92,8 @@ class CaseFile:
     generated_at: dt.datetime = field(default_factory=lambda: dt.datetime.now(UTC))
     #: For an entity node (ATT&CK object, CVE, actor): its name, aliases, description, attributes.
     entity: dict[str, Any] | None = None
+    #: For a URL: its host's stored verdict, shown beside the URL's own (never counted in it).
+    host: dict[str, Any] | None = None
 
     def as_dict(self) -> dict[str, Any]:
         """A JSON-safe dict (datetimes -> ISO strings): what an API would return."""
@@ -100,21 +104,13 @@ class CaseFile:
             "report_count": self.report_count,
             "last_analysed_at": self.last_analysed_at, "data_age_seconds": self.data_age_seconds,
             "stale": self.stale, "refresh": self.refresh.as_dict(), "last_job": self.last_job,
-            "generated_at": self.generated_at, "entity": self.entity,
+            "generated_at": self.generated_at, "entity": self.entity, "host": self.host,
         })
 
 
-def build_casefile(
-    session: Session, indicator: Indicator, *, served_from: str = "database",
-    now: dt.datetime | None = None, cooldown_seconds: int | None = None, max_edges: int = 100,
-) -> CaseFile | None:
-    """The case file for `indicator`, or None if the platform has never seen it."""
-    now = now or dt.datetime.now(UTC)
-    node_id = node_id_for(session, indicator)
-    if node_id is None:
-        return None
-
-    by_id = {s.id: s for s in source_map(session).values()}
+def _opinions(session: Session, node_id: int, by_id: dict[int, Any],
+              now: dt.datetime) -> tuple[list[Opinion], list[dict[str, Any]]]:
+    """Each source's current answer for a node: as an `Opinion` for the aggregate, and as a line."""
     answers = sorted(answered_observations(session, node_id=node_id), key=lambda o: by_id[o.source_id].slug)
     lines: list[dict[str, Any]] = []
     opinions: list[Opinion] = []
@@ -132,6 +128,43 @@ def build_casefile(
             # switched off by an admin: this stored answer stays, but the source is no longer asked
             "enabled": src.is_enabled,
         })
+    return opinions, lines
+
+
+def _host_context(session: Session, indicator: Indicator, by_id: dict[int, Any],
+                  now: dt.datetime) -> dict[str, Any] | None:
+    """For a URL: what is already stored about its host, from the database only.
+
+    A new URL on a known-malicious domain is otherwise shown as a bare "unknown". The host's verdict
+    is shown BESIDE the URL's, never counted in it: a malicious host can serve clean pages (a
+    compromised popular site), and a clean host can serve a phishing path."""
+    if indicator.type is not IocType.URL:
+        return None
+    host = url_host(indicator.value)
+    host_ind = detect(host) if host else None
+    host_id = node_id_for(session, host_ind) if host_ind is not None else None
+    if host_ind is None or host_id is None:
+        return None
+    opinions, _ = _opinions(session, host_id, by_id, now)
+    if not opinions:
+        return None
+    agg = aggregate(opinions, report_publishers(session, host_id))
+    return {"value": host_ind.value, "type": host_ind.type.value, "lookup_key": host_ind.lookup_key,
+            "verdict": agg.verdict, "score": agg.score, "confidence": agg.confidence}
+
+
+def build_casefile(
+    session: Session, indicator: Indicator, *, served_from: str = "database",
+    now: dt.datetime | None = None, cooldown_seconds: int | None = None, max_edges: int = 100,
+) -> CaseFile | None:
+    """The case file for `indicator`, or None if the platform has never seen it."""
+    now = now or dt.datetime.now(UTC)
+    node_id = node_id_for(session, indicator)
+    if node_id is None:
+        return None
+
+    by_id = {s.id: s for s in source_map(session).values()}
+    opinions, lines = _opinions(session, node_id, by_id, now)
 
     latest = last_analysed_at(session, node_id=node_id)
     edges = edges_of(session, node_id, limit=max_edges)
@@ -150,7 +183,8 @@ def build_casefile(
                    "display": indicator.display or indicator.value, "lookup_key": indicator.lookup_key,
                    "sendable": indicator.is_sendable, "block_reason": indicator.outbound_block_reason,
                    "notes": list(indicator.notes), "first_seen": (observable or {}).get("first_seen")},
-        node_id=node_id, served_from=served_from, aggregate=aggregate(opinions), sources=lines,
+        node_id=node_id, served_from=served_from,
+        aggregate=aggregate(opinions, report_publishers(session, node_id)), sources=lines,
         facts=get_facts(session, node_id=node_id, ioc_type=indicator.type.value), edges=edges, entities=entities,
         reports=reports_for_node(session, node_id, limit=10), report_count=report_count(session, node_id),
         last_analysed_at=latest,
@@ -169,4 +203,5 @@ def build_casefile(
                         "status": (e.get("detail") or {}).get("status")}
                        for e in (job["events"] or [])][-30:]},
         generated_at=now,
+        host=_host_context(session, indicator, by_id, now),
     )

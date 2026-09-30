@@ -33,6 +33,7 @@ from banteay.repository import (
     upsert_observable,
     upsert_report,
 )
+from banteay.repository.browse import list_reports
 from banteay.repository.graph import node_id_for
 from banteay.sources import NVDAdapter, RSSAdapter
 from banteay.sources.rss import CISA_ADVISORIES, RANSOMLOOK, RANSOMWARE_LIVE
@@ -74,6 +75,18 @@ def test_a_kev_run_writes_entities_and_typed_exploitation_facts(db: Session):
     assert (facts.kev_date_added, facts.kev_due_date) == (dt.date(2021, 12, 10), dt.date(2021, 12, 24))
     assert facts.field_sources["in_kev"]["source"] == "cisa-kev"
     assert facts.description is None, "KEV does not supply the description"
+
+
+def test_a_cve_that_only_kev_has_filled_is_still_fetched_from_nvd_for_its_score(db: Session):
+    """KEV writes vendor and due dates but no CVSS. Counting that row as "has facts" meant every KEV
+    CVE was served from the database and NVD was never asked (1724 of 1726 live CVEs had no score)."""
+    net = FakeNetwork()
+    run_feed(db, feeds(net)["cisa-kev"], now=at())
+    assert cve(db).cvss_v31_score is None
+    r = nvd_lookup(db, net)
+    assert r.status == "fetched" and float(cve(db).cvss_v31_score) == 10.0 and cve(db).in_kev is True
+    again = nvd_lookup(db, net, now=at(5))
+    assert again.status == "served", "once NVD has answered, the CVE is served from the database"
 
 
 def test_a_cve_entity_is_findable_by_its_own_indicator_and_named_after_the_advisory(db: Session):
@@ -122,7 +135,7 @@ def test_sightings_record_which_source_saw_which_cve(db: Session):
 def test_nvd_adds_cvss_and_the_full_description_without_disturbing_kev(db: Session):
     net = FakeNetwork()
     run_feed(db, feeds(net)["cisa-kev"], now=at())
-    assert nvd_lookup(db, net).status == "served", "KEV already gave the CVE facts, so no NVD request is needed"
+    assert nvd_lookup(db, net).status == "fetched", "KEV gives no CVSS, so NVD is still asked"
     net2 = FakeNetwork()
     r = nvd_lookup(db, net2, now=at(COOLDOWN + 10), refresh=True)
     assert r.status == "fetched"
@@ -493,3 +506,19 @@ def test_reextracting_a_report_replaces_links_the_old_code_made(db: Session):
     assert result.stats.report_links_removed == 1
     kept = set(db.execute(text("SELECT node_id FROM report_nodes WHERE report_id = :r"), {"r": report_id}).scalars())
     assert stale not in kept and len(kept) == real
+
+
+def test_a_free_text_lookup_also_finds_the_reports_that_name_it(db: Session):
+    """"LockBit" found only ATT&CK software: tracker posts name the group (`Lockbit5`) in report
+    titles, which the name search never looked at."""
+    run_feed(db, feeds(FakeNetwork())["ransomware-live"], now=at())
+    r = lookup(db, "Nightspire", adapters=[], key_for=keys(), now=at())
+    assert r.status == "keyword" and r.report_total >= 1
+    assert "Nightspire" in r.reports[0]["title"] and "report" in r.message
+
+
+def test_a_one_word_report_search_matches_a_word_prefix(db: Session):
+    """Full-text search treats `Lockbit5` as another word than `lockbit`; one plain word is a prefix."""
+    run_feed(db, feeds(FakeNetwork())["ransomware-live"], now=at())
+    assert list_reports(db, q="Nightspi").total >= 1
+    assert list_reports(db, q="Nightspi -x").total == 0, "several words keep the web-search syntax"

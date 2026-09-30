@@ -62,6 +62,9 @@ SPEC = SourceSpec(
     weight=0.8,
     rate_limit_per_min=60,   # [assumed] no rate-limit headers are returned, keyed or not
     rate_limit_per_day=None,
+    # Measured 2026-09-30, `general` keyless: 8.8.8.8 3.3 s, an md5 6.3 s, facaai3.com 24.8 s, a
+    # Talos-cited sha256 > 60 s. The 15 s default cut the domain; 40 s stays under the 45 s lookup cap.
+    timeout_seconds=40,
 )
 
 SUPPORTED: frozenset[IocType] = frozenset({

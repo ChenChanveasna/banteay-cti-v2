@@ -28,7 +28,8 @@ from __future__ import annotations
 
 import argparse
 import sys
-from typing import TYPE_CHECKING
+from collections.abc import Callable
+from typing import TYPE_CHECKING, Any
 
 from .db.session import session_scope
 from .sources.attack import ATTRIBUTION as ATTACK_ATTRIBUTION
@@ -100,6 +101,23 @@ def _plain(description: str) -> str:
     return " ".join(text_out.split())
 
 
+def _cve_lines(f: dict[str, Any], paint: Callable[[str, str], str]) -> list[str]:
+    """The CVE facts block (CVSS, KEV, weakness, product, description), shared by both renderings."""
+    lines: list[str] = []
+    if f.get("cvss_v31_score") is not None:
+        lines.append(f"  cvss        {f['cvss_v31_score']} {f.get('cvss_v31_severity') or ''}   {f.get('cvss_v31_vector') or ''}".rstrip())
+    if f.get("in_kev"):
+        lines.append("  " + paint("KNOWN EXPLOITED (CISA KEV)", _RED) + f"   added {f.get('kev_date_added')}, "
+                     f"federal due date {f.get('kev_due_date')}, ransomware use: {f.get('kev_ransomware_use') or 'unknown'}")
+    if f.get("cwe_ids"):
+        lines.append("  weakness    " + ", ".join(f["cwe_ids"]))
+    if f.get("vendor") or f.get("product"):
+        lines.append(f"  affects     {f.get('vendor') or ''} {f.get('product') or ''}".rstrip())
+    if f.get("description"):
+        lines.append(f"  description {str(f['description'])[:220]}{'...' if len(str(f['description'])) > 220 else ''}")
+    return lines
+
+
 def render_lookup(result: object, *, colour: bool = True) -> str:
     """A `LookupResult` as text. Pure: no database, no clock, so it is testable and reusable."""
     from .pipeline.lookup import LookupResult
@@ -119,6 +137,13 @@ def render_lookup(result: object, *, colour: bool = True) -> str:
             out.append(f"  {ident:<12} {m['name'][:40]:<40} {m['ent_type']:<16} [{m['match']}]"
                        + (f"  aka {', '.join(aliases)}" if aliases else ""))
         out.append("")
+    reports = getattr(result, "reports", [])
+    if reports:
+        total = getattr(result, "report_total", len(reports))
+        out.append(f"{total} report{'s' if total != 1 else ''} mention it, newest first:")
+        for r in reports:
+            out.append(f"  {str(r.get('published_at') or '')[:10]:<10}  {r['title'][:80]}  [{r['source_name']}]")
+        out.append("")
     if case is None:
         return "\n".join([*out, f"{result.status.upper()}: {result.message}", *footer])
 
@@ -135,6 +160,8 @@ def render_lookup(result: object, *, colour: bool = True) -> str:
             if attrs.get(key):
                 value = attrs[key]
                 out.append(f"  {label:<11} " + (", ".join(value) if isinstance(value, list) else str(value)))
+        if ind["type"] == "cve" and case.facts:
+            out.extend(ln for ln in _cve_lines(case.facts, paint) if not ln.startswith("  description"))
         if ent["external_url"]:
             out.append(f"  reference   {ent['external_url']}")
         if ent["description"]:
@@ -155,28 +182,24 @@ def render_lookup(result: object, *, colour: bool = True) -> str:
                + f"   confidence {agg.confidence}%"
                + ("   " + paint("SOURCES DISAGREE", _YELLOW) if agg.disagreement else "")
                + ("   known benign infrastructure" if agg.benign_context else ""))
-    out.append(f"  served      {'from the database (no API call)' if case.served_from == 'database' else 'live from the sources'}"
+    served = ("nothing sent (never leaves the platform)" if result.status == "unsupported"
+              else "from the database (no API call)" if case.served_from == "database" else "live from the sources")
+    out.append(f"  served      {served}"
                f"   last analysed {_fmt_age(case.data_age_seconds)}"
                + (paint("   stale", _YELLOW) if case.stale else ""))
+    if case.host:
+        h = case.host
+        out.append(f"  host        {h['value']} is {paint(h['verdict'].upper(), _VERDICT_COLOUR[h['verdict']])}"
+                   + (f" {h['score']}/100" if h["score"] is not None else "")
+                   + "   (its own lookup; not counted in this verdict)")
     r = case.refresh
-    out.append("  refresh     " + ("available" if r.available else f"available in {r.retry_after_seconds}s (cooldown {r.cooldown_seconds}s)"))
+    out.append("  refresh     " + ("not applicable" if not ind.get("sendable", True) else "available" if r.available else f"available in {r.retry_after_seconds}s (cooldown {r.cooldown_seconds}s)"))
     out.append("")
     out.append("  why:")
     out.extend(f"    - {line}" for line in agg.rationale)
     if case.facts and ind["type"] == "cve":
-        f = case.facts
         out.append("")
-        if f.get("cvss_v31_score") is not None:
-            out.append(f"  cvss        {f['cvss_v31_score']} {f.get('cvss_v31_severity') or ''}   {f.get('cvss_v31_vector') or ''}".rstrip())
-        if f.get("in_kev"):
-            out.append("  " + paint("KNOWN EXPLOITED (CISA KEV)", _RED) + f"   added {f.get('kev_date_added')}, "
-                       f"federal due date {f.get('kev_due_date')}, ransomware use: {f.get('kev_ransomware_use') or 'unknown'}")
-        if f.get("cwe_ids"):
-            out.append("  weakness    " + ", ".join(f["cwe_ids"]))
-        if f.get("vendor") or f.get("product"):
-            out.append(f"  affects     {f.get('vendor') or ''} {f.get('product') or ''}".rstrip())
-        if f.get("description"):
-            out.append(f"  description {str(f['description'])[:220]}{'...' if len(str(f['description'])) > 220 else ''}")
+        out.extend(_cve_lines(case.facts, paint))
     elif case.facts:
         shown = {k: v for k, v in case.facts.items() if k not in ("field_sources", "updated_at") and v not in (None, [], "")}
         out.append("")

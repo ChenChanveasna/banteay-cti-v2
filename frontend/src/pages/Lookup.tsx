@@ -114,6 +114,20 @@ export default function Lookup() {
         </Section>
       )}
 
+      {result?.reports && result.reports.length > 0 && (
+        <Section title={`${result.report_total} report${result.report_total === 1 ? '' : 's'} mention "${q}"`}>
+          <List dense disablePadding>
+            {result.reports.map((r) => (
+              <ListItemButton key={r.id} component={Link} to={`/reports/${r.id}`}>
+                <ListItemText primary={r.title} secondary={`${r.source_name} · ${r.published_at ? new Date(r.published_at).toLocaleDateString() : 'undated'}`} />
+              </ListItemButton>
+            ))}
+          </List>
+          {(result.report_total ?? 0) > result.reports.length &&
+            <Button component={Link} to={`/reports?q=${encodeURIComponent(q)}`} size="small">All reports</Button>}
+        </Section>
+      )}
+
       {c && result?.matches && result.matches.length > 1 && <Stack direction="row" sx={{ flexWrap: 'wrap', gap: 1 }}
         alignItems="center">
         <Typography variant="body2" color="text.secondary">Other matches:</Typography>
@@ -156,6 +170,12 @@ function CaseFileView({ c, message, busy, cooldown, canRefresh, onRefresh, asses
               {c.entity?.name ?? ind.display}</Typography>
             {c.entity && <Typography variant="body2" color="text.secondary">{ind.display}</Typography>}
             <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>{message}</Typography>
+            {c.host && <Stack direction="row" spacing={1} alignItems="center" sx={{ mt: 1, flexWrap: 'wrap', gap: 1 }}>
+              <Typography variant="body2">Host{' '}
+                <MuiLink component={Link} to={lookupLink(c.host.value)}>{c.host.value}</MuiLink></Typography>
+              <VerdictChip verdict={c.host.verdict} score={c.host.score} />
+              <Typography variant="caption" color="text.secondary">its own lookup; not counted in this verdict</Typography>
+            </Stack>}
             {!ind.sendable && ind.block_reason && <Alert severity="info" sx={{ mt: 1 }}>
               Never sent to a third party: {ind.block_reason}</Alert>}
             {ind.notes.map((n) => <Typography key={n} variant="caption" color="text.secondary" component="div">{n}</Typography>)}

@@ -165,6 +165,23 @@ def test_a_source_that_says_a_revoked_id_lands_on_the_current_technique(db: Sess
     assert target == "attack_technique:T1685.001"
 
 
+def test_a_report_that_cites_a_revoked_id_links_the_current_technique(db: Session, small: AttackCatalogue):
+    """Microsoft cited revoked T1656; the feed writer made a nameless stub that `make check` warned about."""
+    from banteay.db.models import Source
+    from banteay.pipeline.feeds import FeedStats, write_report
+    from banteay.validation.contracts import FeedItem
+
+    seed_attack(db, small)
+    source = db.query(Source).filter_by(slug="mitre-attack").one()
+    item = FeedItem(source="mitre-attack", kind="report", title="Impairing defences",
+                    url="https://blog.example/post", body="The actor used T1562 to disable logging.")
+    report_id = write_report(db, source, None, item, FeedStats())
+    linked = db.execute(text("select n.lookup_key from report_nodes rn join nodes n on n.id = rn.node_id "
+                             "where rn.report_id = :r"), {"r": report_id}).scalars().all()
+    assert linked == ["attack_technique:T1685"]
+    assert db.query(Node).filter_by(lookup_key="attack_technique:T1562").count() == 0, "no stub for a revoked id"
+
+
 def test_a_stub_for_a_revoked_id_made_before_the_seed_is_flagged(db: Session, small: AttackCatalogue):
     upsert_indicator(db, detect("T1562"), provenance="vendor-report")
     seed_attack(db, small)

@@ -101,6 +101,7 @@ def lookup_route(request: Request, q: str = Query(..., max_length=MAX_QUERY + 64
         body = json_safe({
             "status": result.status, "message": result.message, "job_id": result.job_id,
             "retry_after_seconds": result.retry_after_seconds, "plan": result.plan, "matches": result.matches,
+            "reports": result.reports, "report_total": result.report_total,
             "casefile": result.casefile.as_dict() if result.casefile else None})
     if result.status == "cooldown":
         return JSONResponse(body, status_code=429, headers={"Retry-After": str(max(1, result.retry_after_seconds))})

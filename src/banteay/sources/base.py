@@ -64,6 +64,10 @@ class SourceSpec:
     rate_limit_per_day: int | None
     cache_ttl_seconds: int = 21_600
     config: dict[str, Any] = field(default_factory=dict)
+    #: Per-request timeout for this source, when it needs longer than `BANTEAY_HTTP_TIMEOUT`.
+    #: Code-only (not a `sources` column). Keep it under `BANTEAY_LOOKUP_TIMEOUT` (45 s), or the
+    #: lookup gives up on the source before the request does.
+    timeout_seconds: float | None = None
 
     def as_fields(self) -> dict[str, Any]:
         """The keyword arguments `repository.upsert_source` takes (minus slug/name/category)."""
@@ -190,11 +194,12 @@ def _send(
     arrived (timeout, connection failure). Never raises and never logs the headers."""
     started = time.perf_counter()
     owned = client is None
-    active = client or httpx.Client(timeout=settings.http_timeout_seconds)
+    timeout = spec.timeout_seconds or settings.http_timeout_seconds
+    active = client or httpx.Client(timeout=timeout)
     try:
-        response = active.get(url, headers=headers, params=params, timeout=settings.http_timeout_seconds)
+        response = active.get(url, headers=headers, params=params, timeout=timeout)
     except httpx.TimeoutException:
-        return non_answer(spec, "error", f"{spec.name} did not answer within {settings.http_timeout_seconds:g}s.",
+        return non_answer(spec, "error", f"{spec.name} did not answer within {timeout:g}s.",
                           latency_ms=int((time.perf_counter() - started) * 1000), is_live=True)
     except httpx.HTTPError as exc:
         return non_answer(spec, "error", f"Could not reach {spec.name}: {type(exc).__name__}.",

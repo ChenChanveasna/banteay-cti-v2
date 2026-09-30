@@ -168,6 +168,7 @@ def _assess_observable(case: dict[str, Any]) -> Assessment:
     findings += _tor_exit(case, flagged)
     findings += _domain_age(case)
     findings += _infrastructure(case)
+    findings += _host_findings(case)
     attribution = _attribution(case)
     findings += attribution
     findings += _report_findings(case)
@@ -191,7 +192,10 @@ def _confidence_finding(agg: dict[str, Any]) -> Finding:
         text = f"{pct}: {len(opinions)} sources answered but do not agree, which lowers confidence whatever their number."
     elif len(opinions) == 1:
         o = opinions[0]
-        text = f"{pct}: it rests on one source ({o['name']}, grade {o['grade']}) with nothing to corroborate it."
+        backing = agg.get("corroborated_by") or []
+        text = (f"{pct}: it rests on one source ({o['name']}, grade {o['grade']})"
+                + (f", corroborated by a report from {', '.join(backing)}." if backing
+                   else " with nothing to corroborate it."))
     elif len(strong) >= 2:
         text = f"{pct}: {len(strong)} independent grade A/B sources agree ({_names(strong)})."
     else:
@@ -246,6 +250,18 @@ def _infrastructure(case: dict[str, Any]) -> list[Finding]:
             out.append(Finding("fact", f"{phrase} {names} (according to {', '.join(sources) or 'the graph'}).",
                                tuple(f"edge:{e['id']}" for e in edges[:5])))
     return out
+
+
+def _host_findings(case: dict[str, Any]) -> list[Finding]:
+    """A URL's host, as already stored. Stated beside the URL's verdict, never merged into it."""
+    host = case.get("host")
+    if not host or host["verdict"] not in ("malicious", "suspicious"):
+        return []
+    return [Finding(
+        "judgment",
+        f"Its host {host['value']} is itself assessed {host['verdict']} (score {host['score']}, confidence "
+        f"{host['confidence']}%). This URL's own verdict does not include that: treat the URL as suspect "
+        f"until a source has checked it.", (f"host:{host['lookup_key']}",))]
 
 
 def _attribution(case: dict[str, Any]) -> list[Finding]:
@@ -448,6 +464,7 @@ def validate(assessment: Assessment | dict[str, Any], case: dict[str, Any]) -> l
     known |= {f"entity:{e['node_id']}" for e in case.get("entities", [])}
     known |= {f"edge:{e['id']}" for e in case.get("edges", [])}
     known |= {f"report:{r['id']}" for r in case.get("reports", [])}
+    known |= {f"host:{case['host']['lookup_key']}"} if case.get("host") else set()
     known |= {f"source:{e['source']}" for e in (case.get("last_job") or {}).get("events") or [] if e.get("source")}
     problems = [f"finding cites {ref}, which is not in the case file"
                 for f in a["findings"] for ref in f["evidence"] if ref not in known]

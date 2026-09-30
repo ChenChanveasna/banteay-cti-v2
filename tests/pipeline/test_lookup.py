@@ -384,3 +384,25 @@ def test_an_attack_technique_the_graph_lacks_is_not_found_without_network(db: Se
 def test_a_kind_of_value_no_source_covers_is_unsupported(db: Session):
     r = run(db, "AS15169", FakeNetwork())
     assert r.status == "unsupported" and "asn" in r.message and db.execute(text("select count(*) from nodes")).scalar() == 0
+
+
+# ================================================================ a URL beside its host
+def test_a_url_shows_its_hosts_stored_verdict_beside_its_own(db: Session):
+    """A new URL on a known-malicious domain was a bare UNKNOWN. The host's verdict is now shown
+    next to it, from the database only, and never counted in the URL's own verdict."""
+    from banteay.pipeline.analysis import assess, validate
+
+    net = FakeNetwork()
+    run(db, "facaai3.com", net)
+    r = run(db, "hxxp://facaai3[.]com/some/path", net)
+    case = r.casefile.as_dict()
+    assert case["host"]["lookup_key"] == "domain:facaai3.com" and case["host"]["verdict"] == "malicious"
+    assert case["aggregate"]["verdict"] == "unknown", "the host's verdict is context, not a vote"
+    assessment = assess(case)
+    assert any(f.evidence == ("host:domain:facaai3.com",) for f in assessment.findings)
+    assert validate(assessment, case) == []
+
+
+def test_a_url_whose_host_was_never_looked_up_has_no_host_context(db: Session):
+    r = run(db, "http://never-seen.example.org/x", FakeNetwork(), key_for=keys())
+    assert r.casefile.host is None

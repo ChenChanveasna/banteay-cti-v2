@@ -169,6 +169,8 @@ def write_report(session: Session, source: Source, job_id: int | None, item: Fee
     if not extract:
         return report_id
 
+    from .attack import resolve_attack_id  # attack.py imports this module
+
     text_ = "\n".join(part for part in (item.title, item.summary, item.body) if part)
     # The publisher's own site is navigation, not intelligence; a leak-site tracker names victims,
     # which are linked as such (role 'victim', no sighting: the source did not see an indicator).
@@ -179,6 +181,9 @@ def write_report(session: Session, source: Source, job_id: int | None, item: Fee
         if kind_of(indicator.type) is Kind.OBSERVABLE and not indicator.is_sendable:
             continue                           # an internal name in a public report is noise, not intelligence
         if kind_of(indicator.type) is Kind.ENTITY:
+            # a post citing a revoked ATT&CK id (T1656, now T1684.001) links the current object,
+            # not a nameless stub that `make check` then warns about
+            indicator, _ = resolve_attack_id(session, indicator)
             node_id, made = upsert_indicator(session, indicator, provenance="open-feed")
         else:
             node_id, made = upsert_observable(session, indicator, provenance="open-feed")

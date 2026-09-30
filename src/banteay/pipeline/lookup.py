@@ -43,6 +43,7 @@ from ..repository import (
     start_job,
     upsert_observable,
 )
+from ..repository.browse import list_reports
 from ..repository.expansions import expansion_rows, record_expansion, stored_cursor
 from ..repository.facts import get_facts
 from ..repository.graph import lock_graph_writes, node_id_for
@@ -82,6 +83,9 @@ class LookupResult:
     retry_after_seconds: int = 0
     plan: dict[str, str] = field(default_factory=dict)   # source slug -> what happened
     matches: list[dict[str, Any]] = field(default_factory=list)   # name search results (status `keyword`)
+    #: Free text: the newest feed reports whose title or summary contain the words, and how many in all.
+    reports: list[dict[str, Any]] = field(default_factory=list)
+    report_total: int = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -233,7 +237,7 @@ def planned_requests(
 
     sources = ensure_sources(session)
     if indicator.type is IocType.CVE:
-        has_facts = node_id is not None and get_facts(session, node_id=node_id, ioc_type="cve") is not None
+        has_facts = _has_nvd_facts(session, node_id)
         nvd_on = "nvd" not in sources or sources["nvd"].is_enabled
         return [] if (has_facts and not refresh) or cooled_down() or not nvd_on else ["nvd"]
     if indicator.kind is Kind.ENTITY:
@@ -367,24 +371,34 @@ def lookup(
                         message=f"Queried {len(tasks)} source{'s' if len(tasks) != 1 else ''}.", plan=plan)
 
 
+#: How many matching reports a free-text lookup returns (the Reports page has the rest).
+REPORTS_PER_SEARCH = 5
+
+
 def _search(session: Session, query: str, common: dict[str, Any]) -> LookupResult:
     """Free text: search entity names, aliases and descriptions (repository/search.py)."""
     matches = search_entities(session, query)
+    # Reports too: a ransomware group with no ATT&CK id ("LockBit") is named in tracker and news
+    # titles, and searching only entities hid all of them.
+    reports = list_reports(session, q=query, limit=REPORTS_PER_SEARCH)
+    found: dict[str, Any] = {"reports": reports.items, "report_total": reports.total}
+    in_reports = (f" {reports.total} report{'s' if reports.total != 1 else ''} mention it."
+                  if reports.total else "")
     if not matches:
         loaded = bool(attack_status(session)["versions"])
-        return LookupResult("keyword", None, message=(
+        return LookupResult("keyword", None, **found, message=(
             f"Nothing named {query.strip()[:80]!r} is in the graph." if loaded else
             f"{query.strip()[:80]!r} is free text and nothing matches it. The ATT&CK reference data "
-            f"(groups, software, techniques) is not loaded: banteay attack seed"))
+            f"(groups, software, techniques) is not loaded: banteay attack seed") + in_reports)
     exact = {m["node_id"]: m for m in matches if m["match"] in ("id", "name", "alias")}
     case = None
     if len(exact) == 1:
         only = _catalogue_indicator(next(iter(exact.values())))
         case = build_casefile(session, only, **common) if only is not None else None
     kinds = "exact" if exact else ("similar" if matches[0]["match"] == "similar" else "text")
-    return LookupResult("keyword", case, matches=matches, message=(
+    return LookupResult("keyword", case, matches=matches, **found, message=(
         f"{len(matches)} {kinds} match{'es' if len(matches) != 1 else ''} for {query.strip()[:80]!r}."
-        + (" Showing the only exact match." if case is not None else "")))
+        + (" Showing the only exact match." if case is not None else "") + in_reports))
 
 
 def _catalogue_indicator(match: dict[str, Any]) -> Indicator | None:
@@ -394,14 +408,23 @@ def _catalogue_indicator(match: dict[str, Any]) -> Indicator | None:
     return ind if ind is not None and ind.lookup_key == match["lookup_key"] else None
 
 
+def _has_nvd_facts(session: Session, node_id: int | None) -> bool:
+    """Whether NVD itself has filled this CVE's facts. A row written only by the KEV feed (vendor,
+    due date, no CVSS) is not enough: without this, every KEV CVE was served from the database and
+    NVD was never asked for its score."""
+    facts = get_facts(session, node_id=node_id, ioc_type="cve") if node_id is not None else None
+    return facts is not None and any(
+        isinstance(p, dict) and p.get("source") == "nvd" for p in (facts.get("field_sources") or {}).values())
+
+
 def _lookup_cve(session: Session, indicator: Indicator, node_id: int | None, *, refresh: bool, nvd_adapter: Any,
                 key_for: KeyFor, now: dt.datetime, common: dict[str, Any]) -> LookupResult:
-    """A CVE: served from the graph if it has typed facts, otherwise fetched from NVD once.
+    """A CVE: served from the graph if NVD has filled its facts, otherwise fetched from NVD once.
 
-    A CVE node that exists only because a report mentioned it has no facts, so it is fetched too. The
+    A CVE node that exists only because a report mentioned it, or that only the KEV feed has filled, is fetched too. The
     same Refresh cooldown that protects an indicator protects a CVE (the NVD keyless limit is 5
     requests per 30 s)."""
-    has_facts = node_id is not None and get_facts(session, node_id=node_id, ioc_type="cve") is not None
+    has_facts = _has_nvd_facts(session, node_id)
     if has_facts and not refresh:
         return LookupResult("served", build_casefile(session, indicator, **common),
                             message="Served from the database; NVD was not queried.")

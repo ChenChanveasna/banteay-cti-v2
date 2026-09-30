@@ -101,6 +101,9 @@ export interface CaseFile {
   last_job: { events: { level: string; source: string; message: string }[] } | null
   entity: { ent_type: string; name: string; aliases: string[]; description: string | null
             external_id: string | null; external_url: string | null } | null
+  /** For a URL: its host's stored verdict, shown beside the URL's own (never counted in it). */
+  host?: { value: string; type: string; lookup_key: string; verdict: string; score: number | null
+           confidence: number } | null
 }
 
 export interface Match {
@@ -111,6 +114,9 @@ export interface Match {
 export interface LookupResult {
   status: string; message: string; retry_after_seconds: number
   matches: Match[] | null; casefile: CaseFile | null
+  /** Free text: the newest feed reports whose title or summary contain the words. */
+  reports?: { id: number; title: string; published_at: string | null; source_name: string }[]
+  report_total?: number
 }
 
 export interface Assessment {

@@ -152,3 +152,33 @@ def test_adding_silence_never_changes_the_verdict(opinions):
     base = aggregate(opinions)
     with_silence = aggregate([*opinions, op(AB, "unknown", None), op(OTX, "unknown", None, status="no_key")])
     assert (with_silence.verdict, with_silence.score, with_silence.confidence) == (base.verdict, base.score, base.confidence)
+
+
+# ---- rule 6: reports corroborate, they do not vote
+TALOS = {"source": "cisco-talos", "name": "Cisco Talos", "grade": "B", "weight": 0.9}
+CISA = {"source": "cisa-advisories", "name": "CISA Advisories", "grade": "A", "weight": 1.0}
+MSFT = {"source": "microsoft-security-blog", "name": "Microsoft Security Blog", "grade": "B", "weight": 0.9}
+NEWS = {"source": "the-hacker-news", "name": "The Hacker News", "grade": "C", "weight": 0.8}
+
+
+def test_a_report_raises_confidence_but_never_the_score_or_verdict():
+    alone = aggregate([op(VT, "malicious", 100)])
+    backed = aggregate([op(VT, "malicious", 100)], [TALOS])
+    assert (backed.verdict, backed.score) == (alone.verdict, alone.score)
+    assert backed.confidence > alone.confidence and backed.corroborated_by == ("Cisco Talos",)
+    assert "corroborated by reports from Cisco Talos" in backed.rationale[-1]
+
+
+def test_a_report_cannot_create_a_verdict_or_back_a_benign_or_disputed_one():
+    assert aggregate([], [TALOS]).verdict == "unknown"
+    assert aggregate([op(VT, "benign", 0)], [TALOS]).corroborated_by == ()
+    split = [op(VT, "malicious", 100), op(OTX, "benign", 0)]
+    assert aggregate(split, [TALOS]).confidence == aggregate(split).confidence
+
+
+def test_only_graded_publishers_count_and_at_most_two():
+    base = [op(VT, "malicious", 100)]
+    assert aggregate(base, [NEWS]).confidence == aggregate(base).confidence, "grade C news does not corroborate"
+    two = aggregate(base, [CISA, TALOS])
+    assert aggregate(base, [CISA, TALOS, MSFT]).confidence == two.confidence
+    assert two.confidence < 100

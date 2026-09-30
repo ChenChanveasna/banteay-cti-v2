@@ -91,5 +91,23 @@ def reports_for_node(session: Session, node_id: int, *, limit: int = 20) -> list
     return [dict(r) for r in rows]
 
 
+def report_publishers(session: Session, node_id: int) -> list[dict[str, Any]]:
+    """Each distinct source whose reports name `node_id` as an indicator (`mention`, not `victim`)."""
+    rows = session.execute(
+        text(
+            """
+            SELECT DISTINCT s.slug AS source, s.name, s.reliability_grade AS grade, s.weight
+            FROM report_nodes rn
+            JOIN intel_reports r ON r.id = rn.report_id
+            JOIN sources s ON s.id = r.source_id
+            WHERE rn.node_id = :n AND rn.role = 'mention'
+            ORDER BY s.slug
+            """
+        ),
+        {"n": node_id},
+    ).mappings()
+    return [{**dict(r), "weight": float(r["weight"])} for r in rows]
+
+
 def report_count(session: Session, node_id: int) -> int:
     return int(session.execute(text("SELECT count(*) FROM report_nodes WHERE node_id = :n"), {"n": node_id}).scalar() or 0)

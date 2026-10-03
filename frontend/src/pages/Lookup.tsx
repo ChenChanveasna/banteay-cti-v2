@@ -174,6 +174,10 @@ function CaseFileView({ c, message, busy, cooldown, canRefresh, onRefresh, asses
               {agg.disagreement && <Tooltip title="Sources with an opinion disagree; see the table below">
                 <Chip size="small" color="warning" label="SOURCES DISAGREE" /></Tooltip>}
               {agg.benign_context && <Chip size="small" color="success" variant="outlined" label="KNOWN BENIGN INFRASTRUCTURE" />}
+              {c.analyst?.verdict && <Tooltip title={`${c.analyst.verdict.username || 'a deleted account'}: ${c.analyst.verdict.reason}`}>
+                <Chip size="small" color={c.analyst.verdict.verdict === 'benign' ? 'success' : c.analyst.verdict.verdict === 'malicious' ? 'error' : 'warning'}
+                  label={`ANALYST: ${c.analyst.verdict.verdict === 'benign' && ['malicious', 'suspicious'].includes(agg.verdict)
+                    ? 'FALSE POSITIVE' : (c.analyst.verdict.verdict ?? '').toUpperCase()}`} /></Tooltip>}
             </Stack>
             <Typography variant="h5" sx={{ mt: 1, overflowWrap: 'anywhere' }}>
               {isIp(ind.type) && <><Flag country={c.facts?.country as string | undefined} height={20} />{' '}</>}

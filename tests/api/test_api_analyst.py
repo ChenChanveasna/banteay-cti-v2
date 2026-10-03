@@ -172,3 +172,42 @@ def test_a_filter_that_matches_nothing_is_an_empty_page_not_an_error(team: Api):
     for params in ({"tag": "no-such-tag"}, {"analyst_verdict": "malicious"}, {"q": "zzz-nothing"}):
         r = team.as_("vic").get("/api/v1/observables", params=params)
         assert r.status_code == 200 and r.json()["total"] == 0 and r.json()["items"] == [], params
+
+
+def test_the_decisions_list_shows_current_verdicts_beside_the_sources(team: Api):
+    domain = case(team, "facaai3.com")["node_id"]
+    ip = case(team, "154.23.182.117")["node_id"]
+    team.as_("ana").post(f"/api/v1/nodes/{domain}/verdict", json={"verdict": "benign", "reason": "ours"})
+    team.clock.advance(60)
+    team.as_("bob").post(f"/api/v1/nodes/{ip}/verdict", json={"verdict": "malicious", "reason": "C2"})
+    team.clock.advance(60)
+    team.as_("bob").post(f"/api/v1/nodes/{ip}/verdict", json={"verdict": None, "reason": "unsure now"})
+
+    every = team.as_("vic").get("/api/v1/analyst/decisions").json()
+    assert every["total"] == 1, "a withdrawn verdict is not a decision"
+    assert [(i["value"], i["verdict"], i["source_verdict"], i["username"]) for i in every["items"]] == [
+        ("facaai3.com", "benign", "malicious", "ana")]
+    team.as_("bob").post(f"/api/v1/nodes/{ip}/verdict", json={"verdict": "malicious", "reason": "confirmed"})
+    every = team.as_("vic").get("/api/v1/analyst/decisions").json()["items"]
+    assert [i["value"] for i in every] == ["154.23.182.117", "facaai3.com"], "most recently decided first"
+    false_positives = team.as_("vic").get("/api/v1/analyst/decisions", params={"disagreeing": "true"}).json()
+    assert [i["value"] for i in false_positives["items"]] == ["facaai3.com"]
+    past_end = team.as_("vic").get("/api/v1/analyst/decisions", params={"offset": 50}).json()
+    assert (past_end["items"], past_end["total"]) == ([], 2)
+    assert team.as_("vic").get("/api/v1/analyst/decisions", params={"verdict": "unknown"}).status_code == 422
+
+
+def test_the_activity_feed_lists_verdict_changes_and_notes_newest_first(team: Api):
+    node = case(team, "facaai3.com")["node_id"]
+    team.as_("ana").post(f"/api/v1/nodes/{node}/verdict", json={"verdict": "benign", "reason": "ours"})
+    team.clock.advance(60)
+    team.as_("bob").post(f"/api/v1/nodes/{node}/notes", json={"body": "agree, IT confirmed"})
+    team.clock.advance(60)
+    team.as_("ana").post(f"/api/v1/nodes/{node}/verdict", json={"verdict": None, "reason": "drill over"})
+    feed = team.as_("vic").get("/api/v1/analyst/activity").json()
+    assert feed["total"] == 3
+    assert [(i["kind"], i["verdict"], i["text"], i["username"]) for i in feed["items"]] == [
+        ("verdict", None, "drill over", "ana"), ("note", None, "agree, IT confirmed", "bob"),
+        ("verdict", "benign", "ours", "ana")]
+    assert all(i["lookup_key"] == "domain:facaai3.com" for i in feed["items"])
+    assert team.as_(None).get("/api/v1/analyst/activity").status_code == 401

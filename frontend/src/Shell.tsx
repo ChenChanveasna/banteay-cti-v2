@@ -17,6 +17,7 @@ import GridOnIcon from '@mui/icons-material/GridOnOutlined'
 import PlaylistAddCheckIcon from '@mui/icons-material/PlaylistAddCheckOutlined'
 import HistoryIcon from '@mui/icons-material/HistoryOutlined'
 import ScheduleIcon from '@mui/icons-material/ScheduleOutlined'
+import GavelIcon from '@mui/icons-material/GavelOutlined'
 import AdminIcon from '@mui/icons-material/ShieldOutlined'
 import { useAuth } from './auth'
 
@@ -32,6 +33,7 @@ const NAV = [
   { to: '/attack', label: 'ATT&CK matrix', icon: GridOnIcon, perm: 'intel:read' },
   { to: '/batch', label: 'Bulk lookup', icon: PlaylistAddCheckIcon, perm: 'intel:read' },
   { to: '/schedules', label: 'Scheduled searches', icon: ScheduleIcon, perm: 'intel:read' },
+  { to: '/analyst', label: 'Analyst decisions', icon: GavelIcon, perm: 'intel:read' },
   { to: '/history', label: 'Search history', icon: HistoryIcon, perm: 'intel:read' },
   { to: '/admin', label: 'Administration', icon: AdminIcon, perm: 'user:admin' },
 ]

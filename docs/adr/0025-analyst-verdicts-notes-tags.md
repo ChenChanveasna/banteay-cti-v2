@@ -43,8 +43,19 @@ and an edited answer would make every later score untraceable.
    `PUT|DELETE /nodes/{id}/tags/{tag}`, `GET /tags`. Nodes are addressed by id (`casefile.node_id`),
    never by a free-text query. `GET /observables` gains `analyst_verdict` (`none` = not decided) and
    `tag` filters and returns both per row.
+   `GET /analyst/decisions` (current verdicts beside the sources' verdict; `verdict`, `disagreeing`
+   filters) and `GET /analyst/activity` (every verdict change and note, newest first) feed the
+   **Analyst decisions** page.
 8. **Feed prune keeps annotated nodes.** A verdict, note or tag is a person's work; a feed indicator
    that loses its last report link is no longer deleted when it carries one.
+
+9. **UI.** On an indicator's page: an "Analyst" panel under the header (verdict, history, tags,
+   notes; forms only for `annotation:write`) and an `ANALYST: …` chip in the header beside the
+   sources' verdict. A separate **Analyst decisions** page (`/analyst`) lists current verdicts (with
+   a "disagree with the sources" switch that finds false positives) and an activity feed. Decisions
+   are made on the indicator's page, never on the list, so each one is made with the evidence in view.
+   Checked in a real browser (headless Chromium, 2026-10-03): set, withdraw, history, tag, note,
+   delete note, viewer read-only, both list filters, both tabs; no console errors.
 
 ## Consequences
 

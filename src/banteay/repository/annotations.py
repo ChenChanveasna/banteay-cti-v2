@@ -151,3 +151,46 @@ def annotations_for(session: Session, node_id: int) -> dict[str, Any]:
         "notes": [{"id": n.id, "body": n.body, "username": n.username, "created_at": n.created_at} for n in notes],
         "tags": [{"tag": t.tag, "username": t.username, "created_at": t.created_at} for t in tags],
     }
+
+
+# ------------------------------------------------------------------ the Analyst page
+def list_decisions(session: Session, *, verdict: str | None = None, disagreeing: bool = False,
+                   limit: int = 50, offset: int = 0) -> tuple[list[dict[str, Any]], int]:
+    """Every indicator with a CURRENT analyst verdict, most recently decided first, beside the sources'
+    own verdict. `disagreeing`: only where the two differ (a benign verdict on a flagged indicator is a
+    false positive). Returns (rows, total)."""
+    where = ["cur.verdict IS NOT NULL"]
+    params: dict[str, Any] = {"limit": limit, "offset": offset}
+    if verdict:
+        where.append("cur.verdict = :verdict")
+        params["verdict"] = verdict
+    if disagreeing:
+        where.append("cur.verdict <> o.verdict::text")
+    body = f"""
+        FROM (SELECT DISTINCT ON (node_id) id, node_id, verdict, reason, username, created_at
+              FROM analyst_verdicts ORDER BY node_id, created_at DESC, id DESC) cur
+        JOIN nodes n ON n.id = cur.node_id JOIN observables o ON o.node_id = n.id
+        WHERE {" AND ".join(where)}"""
+    rows = session.execute(text(f"""
+        SELECT cur.id, n.id AS node_id, n.lookup_key, o.obs_type AS type, o.value,
+               o.verdict::text AS source_verdict, o.threat_score AS score,
+               cur.verdict, cur.reason, cur.username, cur.created_at {body}
+        ORDER BY cur.created_at DESC, cur.id DESC LIMIT :limit OFFSET :offset"""), params).mappings()
+    return [dict(r) for r in rows], int(session.execute(text(f"SELECT count(*) {body}"), params).scalar() or 0)
+
+
+def list_activity(session: Session, *, limit: int = 50, offset: int = 0) -> tuple[list[dict[str, Any]], int]:
+    """Every verdict change and note, newest first: what the team has been doing. Returns (rows, total).
+    A deleted note is gone from here; the audit log keeps it."""
+    params: dict[str, Any] = {"limit": limit, "offset": offset}
+    events = """
+        SELECT 'verdict' AS kind, v.id, v.node_id, v.verdict, v.reason AS text, v.username, v.created_at
+          FROM analyst_verdicts v
+        UNION ALL
+        SELECT 'note', a.id, a.node_id, NULL, a.body, a.username, a.created_at FROM analyst_notes a"""
+    rows = [dict(r) for r in session.execute(text(f"""
+        SELECT e.kind, e.id, e.node_id, n.lookup_key, e.verdict, e.text, e.username, e.created_at
+        FROM ({events}) e JOIN nodes n ON n.id = e.node_id
+        ORDER BY e.created_at DESC, e.kind, e.id DESC LIMIT :limit OFFSET :offset"""), params).mappings()]
+    total = session.execute(text(f"SELECT count(*) FROM ({events}) e")).scalar() or 0
+    return rows, int(total)

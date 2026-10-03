@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from typing import Any, Literal
 
-from fastapi import APIRouter, Depends, Request, Response
+from fastapi import APIRouter, Depends, Query, Request, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import text
 
@@ -28,6 +28,8 @@ from ...repository.annotations import (
     current_verdict,
     delete_note,
     get_note,
+    list_activity,
+    list_decisions,
     normalise_tag,
     remove_tag,
     set_verdict,
@@ -139,3 +141,22 @@ def remove_tag_route(node_id: int, tag: str, request: Request, user: CurrentUser
 def tags_route(user: CurrentUser = Depends(require("intel:read")), ctx: ApiContext = Depends(get_ctx)) -> dict[str, Any]:
     with ctx.session_scope() as session:
         return {"tags": all_tags(session)}
+
+
+@router.get("/analyst/decisions", summary="Every indicator the team has decided, newest first")
+def decisions_route(verdict: Literal["malicious", "suspicious", "benign"] | None = None, disagreeing: bool = False,
+                    limit: int = Query(50, ge=1, le=200), offset: int = Query(0, ge=0, le=1_000_000),
+                    user: CurrentUser = Depends(require("intel:read")), ctx: ApiContext = Depends(get_ctx)) -> dict[str, Any]:
+    """`disagreeing=true`: only where the analyst and the sources differ (false positives, confirmed
+    threats the sources missed)."""
+    with ctx.session_scope() as session:
+        items, total = list_decisions(session, verdict=verdict, disagreeing=disagreeing, limit=limit, offset=offset)
+    return json_safe({"items": items, "total": total, "limit": limit, "offset": offset})
+
+
+@router.get("/analyst/activity", summary="Every verdict change and note, newest first")
+def activity_route(limit: int = Query(50, ge=1, le=200), offset: int = Query(0, ge=0, le=1_000_000),
+                   user: CurrentUser = Depends(require("intel:read")), ctx: ApiContext = Depends(get_ctx)) -> dict[str, Any]:
+    with ctx.session_scope() as session:
+        items, total = list_activity(session, limit=limit, offset=offset)
+    return json_safe({"items": items, "total": total, "limit": limit, "offset": offset})

@@ -16,6 +16,7 @@ import Batches from './pages/Batches'
 import History from './pages/History'
 import Admin from './pages/Admin'
 import Schedules from './pages/Schedules'
+import Analyst from './pages/Analyst'
 
 export default function App() {
   const { user, loading } = useAuth()
@@ -47,6 +48,7 @@ export default function App() {
         <Route path="/schedules" element={<Schedules />} />
         <Route path="/schedules/runs/:jobId" element={<Schedules />} />
         <Route path="/schedules/:id" element={<Schedules />} />
+        <Route path="/analyst" element={<Analyst />} />
         <Route path="/history" element={<History />} />
         <Route path="/admin" element={<Admin />} />
         <Route path="/account/password" element={<ChangePassword />} />

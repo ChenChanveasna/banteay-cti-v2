@@ -476,6 +476,21 @@ CHECKS: tuple[Check, ...] = (
             GROUP BY j.id, j.status LIMIT 20
         """,
     ),
+    # ----------------------------------------------------------- analyst annotations (ADR 0025)
+    Check(
+        name="analyst_verdicts_are_on_indicators",
+        severity="error",
+        description=(
+            "An analyst verdict is attached to something that is not an indicator (a CVE, an ATT&CK "
+            "object, an actor). Those are never malicious or benign, so no page shows the verdict and "
+            "the analyst believes a decision was recorded that nobody will see. "
+            "repository.annotations refuses this; a row here was written another way."
+        ),
+        sql="""
+            SELECT v.id, v.node_id, n.lookup_key FROM analyst_verdicts v JOIN nodes n ON n.id = v.node_id
+            WHERE NOT EXISTS (SELECT 1 FROM observables o WHERE o.node_id = v.node_id) LIMIT 20
+        """,
+    ),
     # ----------------------------------------------------------- accounts (ADR 0017)
     Check(
         name="accounts_have_an_active_admin",

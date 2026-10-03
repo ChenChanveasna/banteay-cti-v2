@@ -372,3 +372,40 @@ def test_detects_accounts_with_no_active_admin(db: Session) -> None:
     _account(db, "root", "admin", active=False)
     _account(db, "ana", "analyst")
     assert not _result(db, "accounts_have_an_active_admin").passed
+
+
+# ----------------------------------------------------------- analyst annotations (ADR 0025)
+def test_analyst_verdicts_are_on_indicators_passes_for_a_verdict_on_an_indicator(db: Session) -> None:
+    from banteay.repository.annotations import set_verdict
+
+    node_id, _ = upsert_observable(db, detect("203.0.113.44"))
+    set_verdict(db, node_id, verdict="benign", reason="our scanner")
+    assert _result(db, "analyst_verdicts_are_on_indicators").passed
+
+
+def test_analyst_verdicts_are_on_indicators_fires_on_a_verdict_on_a_cve(db: Session) -> None:
+    from banteay.repository.annotations import AnnotationError, set_verdict
+    from banteay.repository.graph import upsert_indicator
+
+    cve, _ = upsert_indicator(db, detect("CVE-2021-44228"))
+    with pytest.raises(AnnotationError):                    # the write path refuses it...
+        set_verdict(db, cve, verdict="malicious", reason="bad")
+    db.execute(text("INSERT INTO analyst_verdicts (node_id, verdict, reason) VALUES (:n, 'malicious', 'x')"),
+               {"n": cve})                                  # ...so corruption arrives another way
+    assert not _result(db, "analyst_verdicts_are_on_indicators").passed
+
+
+def test_prune_keeps_a_feed_node_an_analyst_has_annotated(db: Session) -> None:
+    """A verdict, a note or a tag is a person's work: losing every report link must not delete it."""
+    from banteay.repository import prune_unlinked_feed_nodes
+    from banteay.repository.annotations import add_note, add_tag, set_verdict
+
+    judged, _ = upsert_observable(db, detect("judged.net"), provenance="open-feed")
+    noted, _ = upsert_observable(db, detect("noted.net"), provenance="open-feed")
+    tagged, _ = upsert_observable(db, detect("tagged.net"), provenance="open-feed")
+    upsert_observable(db, detect("orphan.net"), provenance="open-feed")
+    set_verdict(db, judged, verdict="benign", reason="ours")
+    add_note(db, noted, body="seen in the 2 Oct wave")
+    add_tag(db, tagged, "campaign-x")
+    db.flush()
+    assert prune_unlinked_feed_nodes(db) == ["domain:orphan.net"]

@@ -7,7 +7,8 @@ the check runs on the server (invariant 13).
 Roles are fixed in code, not rows in a table. Three roles cover the product:
 
     viewer   read what is already in the database - never spends a source's quota
-    analyst  + look indicators up at the sources, Refresh, expand the graph, run batches
+    analyst  + look indicators up at the sources, Refresh, expand the graph, run batches,
+               give an indicator a verdict, write notes and tags
     admin    + manage accounts, run the feeds, read the audit log
 
 Tokens are short-lived signed JWTs (HS256) carrying the user id and the account's
@@ -33,8 +34,9 @@ log = logging.getLogger(__name__)
 
 PERMISSIONS: dict[str, frozenset[str]] = {
     "viewer": frozenset({"intel:read"}),
-    "analyst": frozenset({"intel:read", "lookup:fetch", "graph:expand", "batch:write", "schedule:write"}),
-    "admin": frozenset({"intel:read", "lookup:fetch", "graph:expand", "batch:write", "schedule:write",
+    "analyst": frozenset({"intel:read", "lookup:fetch", "graph:expand", "batch:write", "schedule:write",
+                          "annotation:write"}),
+    "admin": frozenset({"intel:read", "lookup:fetch", "graph:expand", "batch:write", "schedule:write", "annotation:write",
                         "feed:run", "source:admin", "user:admin", "audit:read"}),
 }
 ALL_PERMISSIONS = frozenset().union(*PERMISSIONS.values())

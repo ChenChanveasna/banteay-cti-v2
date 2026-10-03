@@ -84,6 +84,7 @@ export interface Edge {
 }
 
 export interface CaseFile {
+  node_id: number
   indicator: { type: string; value: string; display: string; lookup_key: string; sendable: boolean
                block_reason: string | null; notes: string[] }
   aggregate: { verdict: string; score: number | null; confidence: number; disagreement: boolean
@@ -107,6 +108,16 @@ export interface CaseFile {
   /** MISP warninglists it is on (local match). `benign`/`scanner` weigh against blocking; `context` is shown only. */
   warninglists?: { name: string; title: string; kind: 'benign' | 'scanner' | 'context'; note: string
                    matched: string; via_host: boolean }[]
+  /** The team's own verdict, notes and tags (ADR 0025); beside the aggregate, never mixed into it. */
+  analyst?: Analyst
+}
+
+export interface AnalystVerdict { id: number; verdict: string | null; reason: string; username: string; created_at: string }
+export interface Analyst {
+  verdict: AnalystVerdict | null
+  history: AnalystVerdict[]
+  notes: { id: number; body: string; username: string; created_at: string }[]
+  tags: { tag: string; username: string; created_at: string }[]
 }
 
 export interface Match {

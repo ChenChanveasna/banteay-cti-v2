@@ -571,3 +571,43 @@ class ScheduledRunHit(Base):
     label: Mapped[str] = mapped_column(Text)
     detail: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
     is_new: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
+class AnalystVerdict(Base):
+    """An analyst's verdict on a node, append-only; the newest row is current, NULL verdict =
+    withdrawn (migration 010, ADR 0025)."""
+
+    __tablename__ = "analyst_verdicts"
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    node_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("nodes.id", ondelete="CASCADE"))
+    verdict: Mapped[str | None] = mapped_column(Text)
+    reason: Mapped[str] = mapped_column(Text)
+    user_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("users.id", ondelete="SET NULL"))
+    username: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[dt.datetime] = mapped_column(TS, server_default=func.now())
+
+
+class AnalystNote(Base):
+    """A free-text note on a node for colleagues (migration 010)."""
+
+    __tablename__ = "analyst_notes"
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    node_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("nodes.id", ondelete="CASCADE"))
+    body: Mapped[str] = mapped_column(Text)
+    user_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("users.id", ondelete="SET NULL"))
+    username: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[dt.datetime] = mapped_column(TS, server_default=func.now())
+
+
+class NodeTag(Base):
+    """A team label on a node (migration 010)."""
+
+    __tablename__ = "node_tags"
+
+    node_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("nodes.id", ondelete="CASCADE"), primary_key=True)
+    tag: Mapped[str] = mapped_column(Text, primary_key=True)
+    user_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("users.id", ondelete="SET NULL"))
+    username: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[dt.datetime] = mapped_column(TS, server_default=func.now())

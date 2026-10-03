@@ -177,6 +177,11 @@ def render_lookup(result: object, *, colour: bool = True) -> str:
         out.append(f"  {result.message}")
         return "\n".join([*out, *footer])
     out.append(f"{ind['display']}  [{ind['type']}]")
+    if (mine := case.analyst.get("verdict")) is not None:
+        out.append(f"  analyst     {paint(mine['verdict'].upper(), _VERDICT_COLOUR[mine['verdict']])}"
+                   f"   by {mine['username'] or '(deleted account)'} on {str(mine['created_at'])[:10]}: {mine['reason']}")
+    if case.analyst.get("tags"):
+        out.append("  tags        " + ", ".join(t["tag"] for t in case.analyst["tags"]))
     out.append(f"  verdict     {paint(agg.verdict.upper(), _VERDICT_COLOUR[agg.verdict])}"
                + (f"   score {agg.score}/100" if agg.score is not None else "")
                + f"   confidence {agg.confidence}%"

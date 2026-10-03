@@ -149,6 +149,9 @@ UNLINKED_FEED_NODES_SQL = """
       AND NOT EXISTS (SELECT 1 FROM ip_facts x WHERE x.node_id = n.id)
       AND NOT EXISTS (SELECT 1 FROM domain_facts x WHERE x.node_id = n.id)
       AND NOT EXISTS (SELECT 1 FROM file_facts x WHERE x.node_id = n.id)
+      AND NOT EXISTS (SELECT 1 FROM analyst_verdicts x WHERE x.node_id = n.id)
+      AND NOT EXISTS (SELECT 1 FROM analyst_notes x WHERE x.node_id = n.id)
+      AND NOT EXISTS (SELECT 1 FROM node_tags x WHERE x.node_id = n.id)
 """
 
 

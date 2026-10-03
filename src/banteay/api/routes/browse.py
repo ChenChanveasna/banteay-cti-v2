@@ -101,13 +101,17 @@ def cves_route(q: str | None = Term, kev: bool | None = None, ransomware: bool |
 def observables_route(q: str | None = Term, type: ObsType | None = None, verdict: Verdict | None = None,
                       min_score: int | None = Query(None, ge=0, le=100), include_synthetic: bool = True,
                       sort: Literal["last_seen", "score", "first_seen", "value"] = "last_seen",
+                      analyst_verdict: Literal["malicious", "suspicious", "benign", "none"] | None = None,
+                      tag: str | None = Query(None, max_length=50),
                       limit: int = Limit, offset: int = Offset,
                       user: CurrentUser = Depends(require("intel:read")),
                       ctx: ApiContext = Depends(get_ctx)) -> dict[str, Any]:
     """`q` is any part of the value (`154.23`, `.cn`). The verdict is the latest aggregate; an
-    indicator that was never scored is `unknown`, never "clean"."""
+    indicator that was never scored is `unknown`, never "clean". `analyst_verdict` filters on the team's
+    own verdict (`none`: not decided yet); `tag` on a team tag."""
     return _page(list_observables, ctx, q=q, obs_type=type.value if type else None, verdict=verdict,
-                 min_score=min_score, include_synthetic=include_synthetic, sort=sort, limit=limit, offset=offset)
+                 min_score=min_score, include_synthetic=include_synthetic, sort=sort,
+                 analyst_verdict=analyst_verdict, tag=tag.strip().lower() if tag else None, limit=limit, offset=offset)
 
 
 @router.get("/entities", summary="Named things: threat actors, malware, ATT&CK groups/software/techniques, CVEs")

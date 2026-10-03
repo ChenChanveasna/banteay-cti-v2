@@ -23,7 +23,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from .. import __version__
 from ..config import settings
 from .deps import ApiContext, ApiError
-from .routes import admin, auth, batches, browse, intel, schedules
+from .routes import admin, analyst, auth, batches, browse, intel, schedules
 from .security import TokenSigner
 
 log = logging.getLogger(__name__)
@@ -87,6 +87,6 @@ def create_app(ctx: ApiContext | None = None) -> FastAPI:
         return JSONResponse({"status": "ok" if database == "ok" else "degraded", "database": database,
                              "version": __version__}, status_code=200 if database == "ok" else 503)
 
-    for module in (auth, intel, browse, batches, schedules, admin):
+    for module in (auth, intel, browse, batches, schedules, analyst, admin):
         app.include_router(module.router, prefix=PREFIX)
     return app

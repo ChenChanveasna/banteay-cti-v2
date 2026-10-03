@@ -12,7 +12,7 @@ The method is the one v1 settled on (ICD 203 style), made checkable:
   it), `judgment` (our conclusion from facts) or `caveat` (a limit on what can be concluded).
 * **Every finding cites its evidence** as ids that exist in the case file: `source:<slug>`,
   `fact:<field>`, `entity:<node id>`, `edge:<relationship id>`, `report:<id>`, `host:<lookup key>`,
-  `warninglist:<list name>`. `validate()` checks
+  `warninglist:<list name>`, `analyst:<verdict id>`. `validate()` checks
   them - the same check an LLM's output will have to pass (invariant 12).
 * **The confidence number is explained,** never stated bare: source count, reliability grades,
   agreement.
@@ -135,7 +135,7 @@ def _assess_observable(case: dict[str, Any]) -> Assessment:
     flagged = [o for o in opinions if o["verdict"] in ("malicious", "suspicious")]
     cleared = [o for o in opinions if o["verdict"] == "benign"]
     label = confidence_label(agg["confidence"], has_opinion=bool(opinions))
-    findings: list[Finding] = []
+    findings: list[Finding] = _analyst_findings(case)
 
     # ---- facts: what each source said, strongest first; then who stayed silent and why
     for o in opinions:
@@ -181,7 +181,8 @@ def _assess_observable(case: dict[str, Any]) -> Assessment:
 
     return Assessment(
         subject=ind["lookup_key"], verdict=agg["verdict"], score=agg["score"], confidence=agg["confidence"],
-        confidence_label=label, summary=_summary(case, label, flagged, cleared, attribution),
+        confidence_label=label,
+        summary=" ".join(filter(None, [_analyst_sentence(case), _summary(case, label, flagged, cleared, attribution)])),
         findings=findings, recommendations=_recommendations(case, kind, flagged))
 
 
@@ -221,6 +222,35 @@ def _tor_exit(case: dict[str, Any], flagged: list[dict[str, Any]]) -> list[Findi
         out.append(Finding("judgment", "Traffic from a Tor exit is relayed for many anonymous users, so its abuse "
                                        "reports describe what Tor users did, not the operator. It is not attacker "
                                        "infrastructure in the usual sense.", cite))
+    return out
+
+
+def _analyst_label(case: dict[str, Any]) -> str:
+    v, flagged = case["analyst"]["verdict"]["verdict"], case["aggregate"]["verdict"] in ("malicious", "suspicious")
+    return "BENIGN (a false positive)" if v == "benign" and flagged else "MALICIOUS (confirmed)" if v == "malicious" \
+        else v.upper()
+
+
+def _analyst_sentence(case: dict[str, Any]) -> str:
+    v = (case.get("analyst") or {}).get("verdict")
+    if not v:
+        return ""
+    return (f"An analyst ({v['username'] or 'a deleted account'}) marked it {_analyst_label(case)} on "
+            f"{str(v['created_at'])[:10]}: {v['reason']} The sources' own assessment follows.")
+
+
+def _analyst_findings(case: dict[str, Any]) -> list[Finding]:
+    """The team's verdict comes first; a caveat when the sources changed their answer after it."""
+    v = (case.get("analyst") or {}).get("verdict")
+    if not v:
+        return []
+    cite = (f"analyst:{v['id']}",)
+    out = [Finding("fact", f"Analyst {v['username'] or '(deleted account)'} marked it {_analyst_label(case)} on "
+                           f"{str(v['created_at'])[:10]}. Reason: {v['reason']}", cite)]
+    decided, checked, now = _date(v["created_at"]), _date(case.get("last_analysed_at")), case["aggregate"]["verdict"]
+    if decided and checked and checked > decided and now not in ("unknown", v["verdict"]):
+        out.append(Finding("caveat", f"The sources were checked again after the analyst's verdict and now say "
+                                     f"{now.upper()}. Review whether the verdict still holds.", cite))
     return out
 
 
@@ -367,6 +397,22 @@ def _recommendations(case: dict[str, Any], kind: str, flagged: list[dict[str, An
     agg = case["aggregate"]
     verdict, conf = agg["verdict"], agg["confidence"]
     recs: list[Recommendation] = []
+    analyst = (case.get("analyst") or {}).get("verdict")
+    if analyst:
+        # A person on the team has decided; the actions follow their decision, not the sources'.
+        why = f"Analyst {analyst['username'] or '(deleted account)'}: {analyst['reason']}"
+        if analyst["verdict"] == "malicious":
+            recs += [Recommendation(a, why) for a in _CONTAIN.get(kind, [])]
+        elif analyst["verdict"] == "suspicious":
+            recs.append(Recommendation("Monitor it; do not block yet.", why))
+        else:
+            recs.append(Recommendation("No action needed; do not block it.", why))
+            if flagged:
+                recs.append(Recommendation(f"Report the false positive to {_names(flagged)}.",
+                                           "Their detection will keep flagging it for everyone else."))
+        if case.get("stale"):
+            recs.append(Recommendation("Press Refresh before acting.", "The stored answers are out of date."))
+        return recs
     corroborated = len(flagged) >= 2 and not agg["disagreement"] and conf >= MODERATE_CONFIDENCE
     tor = bool((case.get("facts") or {}).get("is_tor_exit"))
     if verdict in ("malicious", "suspicious") and tor:
@@ -486,6 +532,7 @@ def validate(assessment: Assessment | dict[str, Any], case: dict[str, Any]) -> l
     known |= {f"report:{r['id']}" for r in case.get("reports", [])}
     known |= {f"host:{case['host']['lookup_key']}"} if case.get("host") else set()
     known |= {f"warninglist:{w['name']}" for w in case.get("warninglists", [])}
+    known |= {f"analyst:{v['id']}"} if (v := (case.get("analyst") or {}).get("verdict")) else set()
     known |= {f"source:{e['source']}" for e in (case.get("last_job") or {}).get("events") or [] if e.get("source")}
     problems = [f"finding cites {ref}, which is not in the case file"
                 for f in a["findings"] for ref in f["evidence"] if ref not in known]

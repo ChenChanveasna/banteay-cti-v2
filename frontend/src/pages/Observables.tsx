@@ -10,7 +10,7 @@ import type { Page } from '../ui'
 interface Observable {
   node_id: number; lookup_key: string; type: string; value: string; verdict: string; score: number
   confidence: number; assessed_at: string | null; first_seen: string; last_seen: string; is_synthetic: boolean
-  provenance: string
+  provenance: string; analyst_verdict: string | null; tags: string[]
 }
 
 const TYPES = ['ipv4', 'ipv6', 'cidr', 'domain', 'url', 'email', 'md5', 'sha1', 'sha256', 'sha512', 'file_name',
@@ -20,6 +20,7 @@ export default function Observables() {
   const { get, set, page, rows, offset } = useFilters()
   const { data, error, loading } = useApi<Page<Observable>>('/observables' + qs({
     q: get('q'), type: get('type'), verdict: get('verdict'), sort: get('sort') || 'last_seen',
+    analyst_verdict: get('analyst_verdict'), tag: get('tag'),
     limit: rows, offset }))
 
   return (
@@ -38,6 +39,13 @@ export default function Observables() {
             <MenuItem value="">Any</MenuItem>
             {['malicious', 'suspicious', 'benign', 'unknown'].map((v) => <MenuItem key={v} value={v}>{v}</MenuItem>)}
           </TextField>
+          <TextField select label="Analyst" value={get('analyst_verdict')}
+            onChange={(e) => set('analyst_verdict', e.target.value)} sx={{ minWidth: 150 }}>
+            <MenuItem value="">Any</MenuItem><MenuItem value="none">Not decided</MenuItem>
+            {['malicious', 'suspicious', 'benign'].map((v) => <MenuItem key={v} value={v}>{v}</MenuItem>)}
+          </TextField>
+          <TextField label="Tag" defaultValue={get('tag')} key={get('tag')} sx={{ minWidth: 150 }}
+            onKeyDown={(e) => { if (e.key === 'Enter') set('tag', (e.target as HTMLInputElement).value.trim().toLowerCase()) }} />
           <TextField select label="Sort" value={get('sort') || 'last_seen'} onChange={(e) => set('sort', e.target.value)} sx={{ minWidth: 150 }}>
             <MenuItem value="last_seen">Last seen</MenuItem><MenuItem value="score">Score</MenuItem>
             <MenuItem value="first_seen">First seen</MenuItem><MenuItem value="value">Value</MenuItem>
@@ -48,15 +56,18 @@ export default function Observables() {
       {data && <Paper>
         <Table size="small">
           <TableHead><TableRow><TableCell>Indicator</TableCell><TableCell>Type</TableCell><TableCell>Verdict</TableCell>
-            <TableCell>Confidence</TableCell><TableCell>From</TableCell><TableCell>Last seen</TableCell></TableRow></TableHead>
+            <TableCell>Analyst</TableCell><TableCell>Confidence</TableCell><TableCell>From</TableCell><TableCell>Last seen</TableCell></TableRow></TableHead>
           <TableBody>
             {data.items.map((o) => <TableRow key={o.node_id} hover>
               <TableCell sx={{ overflowWrap: 'anywhere' }}>
                 <MuiLink component={Link} to={lookupLink(o.lookup_key)}>{o.value}</MuiLink>
                 {o.is_synthetic && <Chip size="small" label="DEMO" sx={{ ml: 1 }} />}
+                {o.tags.map((t) => <Chip key={t} size="small" variant="outlined" label={t} sx={{ ml: 1 }}
+                  onClick={() => set('tag', t)} />)}
               </TableCell>
               <TableCell><Chip size="small" label={typeText(o.type)} sx={{ color: typeColor(o.type) }} /></TableCell>
               <TableCell><VerdictChip verdict={o.verdict} score={o.score} /></TableCell>
+              <TableCell>{o.analyst_verdict ? <VerdictChip verdict={o.analyst_verdict} /> : '—'}</TableCell>
               <TableCell>{o.assessed_at ? `${o.confidence}%` : '—'}</TableCell>
               <TableCell>{o.provenance}</TableCell>
               <TableCell>{ago(o.last_seen)}</TableCell>

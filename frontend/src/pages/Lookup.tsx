@@ -15,7 +15,8 @@ import HubIcon from '@mui/icons-material/HubOutlined'
 import RefreshIcon from '@mui/icons-material/Refresh'
 import { Link, useSearchParams } from 'react-router-dom'
 import { ApiError, request, safeUrl } from '../api'
-import type { Assessment, CaseFile, LookupResult } from '../api'
+import type { Analyst, Assessment, CaseFile, LookupResult } from '../api'
+import AnalystPanel from './AnalystPanel'
 import { useAuth } from '../auth'
 import { typeColor } from '../theme'
 import { Section, VerdictChip, ago, graphLink, lookupLink, plain } from '../ui'
@@ -61,12 +62,21 @@ export default function Lookup() {
     setResult(res)
     setCooldown(res.casefile?.refresh.retry_after_seconds ?? res.retry_after_seconds ?? 0)
     const key = res.casefile?.indicator.lookup_key
-    if (key) {
-      // The written assessment (ADR 0019) reads the database only; a failure hides the panel, nothing else.
-      request<Assessment>(`/analysis?q=${encodeURIComponent(key)}`)
-        .then((a) => { if (id === latest.current) setAssessment(a) })
-        .catch(() => { if (id === latest.current) setAssessment(null) })
-    }
+    if (key) loadAssessment(key, id)
+  }
+
+  // The written assessment (ADR 0019) reads the database only; a failure hides the panel, nothing else.
+  const loadAssessment = (key: string, id: number) => {
+    request<Assessment>(`/analysis?q=${encodeURIComponent(key)}`)
+      .then((a) => { if (id === latest.current) setAssessment(a) })
+      .catch(() => { if (id === latest.current) setAssessment(null) })
+  }
+
+  // An analyst changed the verdict, a note or a tag: update the page and re-read the assessment, which leads with it.
+  const onAnalyst = (analyst: Analyst) => {
+    setResult((r) => (r?.casefile ? { ...r, casefile: { ...r.casefile, analyst } } : r))
+    const key = result?.casefile?.indicator.lookup_key
+    if (key) loadAssessment(key, latest.current)
   }
 
   useEffect(() => { if (q) void run(false); else { setResult(null); setError(null) } }, [q]) // eslint-disable-line
@@ -137,14 +147,14 @@ export default function Lookup() {
       </Stack>}
 
       {c && <CaseFileView c={c} message={result!.message} busy={busy} cooldown={cooldown}
-        canRefresh={can('lookup:fetch')} onRefresh={() => void run(true)} assessment={assessment} />}
+        canRefresh={can('lookup:fetch')} onRefresh={() => void run(true)} assessment={assessment} onAnalyst={onAnalyst} />}
     </Stack>
   )
 }
 
-function CaseFileView({ c, message, busy, cooldown, canRefresh, onRefresh, assessment }: {
+function CaseFileView({ c, message, busy, cooldown, canRefresh, onRefresh, assessment, onAnalyst }: {
   c: CaseFile; message: string; busy: boolean; cooldown: number; canRefresh: boolean
-  onRefresh: () => void; assessment: Assessment | null
+  onRefresh: () => void; assessment: Assessment | null; onAnalyst: (a: Analyst) => void
 }) {
   const ind = c.indicator
   const agg = c.aggregate
@@ -207,6 +217,10 @@ function CaseFileView({ c, message, busy, cooldown, canRefresh, onRefresh, asses
           </Box>
         </Stack>
       </Paper>
+
+      {c.analyst && <AnalystPanel nodeId={c.node_id} analyst={c.analyst} onChange={onAnalyst}
+        canJudge={c.entity == null && ind.type !== 'cve'}
+        flagged={agg.verdict === 'malicious' || agg.verdict === 'suspicious'} />}
 
       {problems.length > 0 && <Alert severity="warning">
         {problems.map((e, i) => <div key={i}>{e.message}</div>)}

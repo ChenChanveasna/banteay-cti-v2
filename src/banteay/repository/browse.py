@@ -80,7 +80,8 @@ def _run(session: Session, select_sql: str, where: list[str], order: str, params
         text(f"{select_sql} {filters} ORDER BY {order} LIMIT :limit OFFSET :offset"),
         {**params, "limit": limit, "offset": offset}).mappings()]
     if not rows:
-        from_clause = select_sql[select_sql.rindex("FROM "):]
+        # the last FROM that starts a line: a subquery's FROM sits inside a line (LATERAL, ARRAY(...))
+        from_clause = select_sql[[m.start() for m in re.finditer(r"(?m)^\s*FROM ", select_sql)][-1]:]
         return [], int(session.execute(text(f"SELECT count(*) {from_clause} {filters}"), params).scalar() or 0)
     total = int(rows[0]["_total"])
     for r in rows:
@@ -210,8 +211,10 @@ _OBS_SORT = {"last_seen": "o.last_seen DESC, n.id DESC",
 def list_observables(session: Session, *, q: str | None = None, obs_type: str | None = None,
                      verdict: str | None = None, min_score: int | None = None,
                      include_synthetic: bool = True, sort: str = "last_seen",
+                     analyst_verdict: str | None = None, tag: str | None = None,
                      limit: int = 50, offset: int = 0) -> Page:
-    """Indicators in the database (IPs, domains, URLs, hashes...). `q` is a substring of the value."""
+    """Indicators in the database (IPs, domains, URLs, hashes...). `q` is a substring of the value.
+    `analyst_verdict`: the team's current verdict (`none` = no analyst verdict); `tag`: carries this tag."""
     limit, offset = _paging(limit, offset)
     where: list[str] = []
     params: dict[str, Any] = {}
@@ -230,12 +233,24 @@ def list_observables(session: Session, *, q: str | None = None, obs_type: str | 
         params["min_score"] = min_score
     if not include_synthetic:
         where.append("NOT o.is_synthetic")
+    if analyst_verdict == "none":
+        where.append("av.verdict IS NULL")
+    elif analyst_verdict:
+        where.append("av.verdict = :analyst_verdict")
+        params["analyst_verdict"] = analyst_verdict
+    if tag:
+        where.append("EXISTS (SELECT 1 FROM node_tags t WHERE t.node_id = n.id AND t.tag = :tag)")
+        params["tag"] = tag
     items, total = _run(session, """
         SELECT n.id AS node_id, n.lookup_key, o.obs_type AS type, o.value, o.verdict::text AS verdict,
                o.threat_score AS score, o.confidence, o.assessed_at, o.first_seen, o.last_seen,
                o.tlp::text AS tlp, o.is_synthetic, o.provenance::text AS provenance,
+               av.verdict AS analyst_verdict,
+               ARRAY(SELECT t.tag FROM node_tags t WHERE t.node_id = n.id ORDER BY t.tag) AS tags,
                count(*) OVER () AS _total
-        FROM observables o JOIN nodes n ON n.id = o.node_id""",
+        FROM observables o JOIN nodes n ON n.id = o.node_id
+        LEFT JOIN LATERAL (SELECT v.verdict FROM analyst_verdicts v WHERE v.node_id = n.id
+                           ORDER BY v.created_at DESC, v.id DESC LIMIT 1) av ON true""",
         where, _sorted(sort, _OBS_SORT), params, limit, offset)
     return Page(items, total, limit, offset)
 

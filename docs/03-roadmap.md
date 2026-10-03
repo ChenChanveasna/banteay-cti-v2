@@ -73,6 +73,9 @@ against blocking, and benign lists match exact names only.
 
 ### 2. Analyst verdict, false-positive flag, notes and tags
 
+**Done 2026-10-03 (ADR 0025, migration 010).** Table named `analyst_verdicts` (not `analyst_opinions`,
+to avoid confusion with the sources' `Opinion`); one team verdict per indicator, append-only.
+
 * **Problem:** if VirusTotal wrongly flags our own domain, it shows "malicious" forever. Nobody can
   correct it or leave a note for colleagues.
 * **Feature:** a user marks an indicator "false positive" or "confirmed malicious" with a reason,

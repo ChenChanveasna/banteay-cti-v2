@@ -16,7 +16,7 @@ pytestmark = [pytest.mark.db]
 
 CASEFILE_KEYS = {"aggregate", "data_age_seconds", "edges", "entities", "entity", "facts", "generated_at", "host",
                  "indicator", "last_analysed_at", "last_job", "node_id", "refresh", "report_count", "reports",
-                 "served_from", "sources", "stale"}
+                 "served_from", "sources", "stale", "warninglists"}
 
 
 def lookup(api: Api, q: str, **params) -> dict:

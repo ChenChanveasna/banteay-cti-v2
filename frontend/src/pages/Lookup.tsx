@@ -176,6 +176,12 @@ function CaseFileView({ c, message, busy, cooldown, canRefresh, onRefresh, asses
               <VerdictChip verdict={c.host.verdict} score={c.host.score} />
               <Typography variant="caption" color="text.secondary">its own lookup; not counted in this verdict</Typography>
             </Stack>}
+            {(c.warninglists ?? []).length > 0 && <Stack direction="row" alignItems="center" sx={{ mt: 1, flexWrap: 'wrap', gap: 1 }}>
+              <Typography variant="body2">Warninglists</Typography>
+              {(c.warninglists ?? []).map((w) => <Tooltip key={w.name} title={`${w.note} Matched ${w.matched}${w.via_host ? ' (the host)' : ''}.`}>
+                <Chip size="small" variant="outlined" label={w.title}
+                      color={w.kind === 'context' || w.via_host ? 'default' : 'success'} /></Tooltip>)}
+            </Stack>}
             {!ind.sendable && ind.block_reason && <Alert severity="info" sx={{ mt: 1 }}>
               Never sent to a third party: {ind.block_reason}</Alert>}
             {ind.notes.map((n) => <Typography key={n} variant="caption" color="text.secondary" component="div">{n}</Typography>)}

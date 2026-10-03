@@ -192,6 +192,8 @@ def render_lookup(result: object, *, colour: bool = True) -> str:
         out.append(f"  host        {h['value']} is {paint(h['verdict'].upper(), _VERDICT_COLOUR[h['verdict']])}"
                    + (f" {h['score']}/100" if h["score"] is not None else "")
                    + "   (its own lookup; not counted in this verdict)")
+    for w in case.warninglists:
+        out.append(f"  listed      {w['title']} [{w['kind']}]" + (f"  (host {w['matched']})" if w["via_host"] else ""))
     r = case.refresh
     out.append("  refresh     " + ("not applicable" if not ind.get("sendable", True) else "available" if r.available else f"available in {r.retry_after_seconds}s (cooldown {r.cooldown_seconds}s)"))
     out.append("")

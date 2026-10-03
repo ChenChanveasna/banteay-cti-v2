@@ -57,6 +57,9 @@ Suggested order: warninglists → analyst verdict → EPSS → score decay → a
 
 ### 1. Warninglists — known-benign infrastructure
 
+**Done 2026-10-03 (ADR 0024).** Lists are typed benign / scanner / context; only the first two weigh
+against blocking, and benign lists match exact names only.
+
 * **Problem:** since GreyNoise was dropped, the only "this is normal infrastructure" signals are
   AbuseIPDB's whitelist and VirusTotal popularity. Google DNS, Microsoft 365 and AWS addresses can
   look suspicious.

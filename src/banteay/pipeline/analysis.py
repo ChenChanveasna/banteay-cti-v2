@@ -11,7 +11,8 @@ The method is the one v1 settled on (ICD 203 style), made checkable:
 * **Fact is separated from judgment.** Every finding has a `kind`: `fact` (a named source reported
   it), `judgment` (our conclusion from facts) or `caveat` (a limit on what can be concluded).
 * **Every finding cites its evidence** as ids that exist in the case file: `source:<slug>`,
-  `fact:<field>`, `entity:<node id>`, `edge:<relationship id>`, `report:<id>`. `validate()` checks
+  `fact:<field>`, `entity:<node id>`, `edge:<relationship id>`, `report:<id>`, `host:<lookup key>`,
+  `warninglist:<list name>`. `validate()` checks
   them - the same check an LLM's output will have to pass (invariant 12).
 * **The confidence number is explained,** never stated bare: source count, reliability grades,
   agreement.
@@ -29,6 +30,8 @@ from __future__ import annotations
 import datetime as dt
 from dataclasses import dataclass, field
 from typing import Any
+
+from .warninglists import is_counterweight
 
 ENGINE = "rules"
 #: Bump when a rule changes what an assessment says, so a stored assessment can be told apart.
@@ -152,12 +155,13 @@ def _assess_observable(case: dict[str, Any]) -> Assessment:
             f"resolved by averaging; weigh the reliability and evidence of each side before acting.",
             tuple(f"source:{o['source']}" for o in flagged + cleared)))
     if agg["benign_context"]:
+        listed = [f"warninglist:{w['name']}" for w in case.get("warninglists", []) if is_counterweight(w)]
         findings.append(Finding(
             "judgment",
-            "At least one source recognises this as known, widely used infrastructure (a whitelist, a "
-            "popularity ranking or a CDN/resolver owner). Detections against such infrastructure are often "
+            "It is recognised as known, widely used infrastructure (a whitelist, a popularity ranking, a "
+            "CDN/resolver owner or a warninglist). Detections against such infrastructure are often "
             "false positives, or mean a compromised account on a shared platform rather than a malicious host.",
-            tuple(f"source:{o['source']}" for o in opinions)))
+            tuple(f"source:{o['source']}" for o in opinions) + tuple(listed)))
     if len(flagged) == 1 and not agg["disagreement"]:
         findings.append(Finding(
             "caveat",
@@ -166,6 +170,7 @@ def _assess_observable(case: dict[str, Any]) -> Assessment:
             (f"source:{flagged[0]['source']}",)))
 
     findings += _tor_exit(case, flagged)
+    findings += _warninglists(case, flagged)
     findings += _domain_age(case)
     findings += _infrastructure(case)
     findings += _host_findings(case)
@@ -216,6 +221,21 @@ def _tor_exit(case: dict[str, Any], flagged: list[dict[str, Any]]) -> list[Findi
         out.append(Finding("judgment", "Traffic from a Tor exit is relayed for many anonymous users, so its abuse "
                                        "reports describe what Tor users did, not the operator. It is not attacker "
                                        "infrastructure in the usual sense.", cite))
+    return out
+
+
+def _warninglists(case: dict[str, Any], flagged: list[dict[str, Any]]) -> list[Finding]:
+    """One fact per warninglist it is on; a judgment when a flagged address is a known scanner."""
+    out = []
+    for w in case.get("warninglists", []):
+        where = f"Its host {w['matched']} is" if w["via_host"] else "It is"
+        out.append(Finding("fact", f"{where} on the MISP warninglist \"{w['title']}\" ({w['kind']}). {w['note']}",
+                           (f"warninglist:{w['name']}",)))
+    scanners = [f"warninglist:{w['name']}" for w in case.get("warninglists", [])
+                if w["kind"] == "scanner" and is_counterweight(w)]
+    if scanners and flagged:
+        out.append(Finding("judgment", "A known internet-wide scanner reaches every address, so abuse reports about it "
+                                       "describe background scanning, not an attack aimed at you.", tuple(scanners)))
     return out
 
 
@@ -465,6 +485,7 @@ def validate(assessment: Assessment | dict[str, Any], case: dict[str, Any]) -> l
     known |= {f"edge:{e['id']}" for e in case.get("edges", [])}
     known |= {f"report:{r['id']}" for r in case.get("reports", [])}
     known |= {f"host:{case['host']['lookup_key']}"} if case.get("host") else set()
+    known |= {f"warninglist:{w['name']}" for w in case.get("warninglists", [])}
     known |= {f"source:{e['source']}" for e in (case.get("last_job") or {}).get("events") or [] if e.get("source")}
     problems = [f"finding cites {ref}, which is not in the case file"
                 for f in a["findings"] for ref in f["evidence"] if ref not in known]

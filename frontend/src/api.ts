@@ -104,6 +104,9 @@ export interface CaseFile {
   /** For a URL: its host's stored verdict, shown beside the URL's own (never counted in it). */
   host?: { value: string; type: string; lookup_key: string; verdict: string; score: number | null
            confidence: number } | null
+  /** MISP warninglists it is on (local match). `benign`/`scanner` weigh against blocking; `context` is shown only. */
+  warninglists?: { name: string; title: string; kind: 'benign' | 'scanner' | 'context'; note: string
+                   matched: string; via_host: boolean }[]
 }
 
 export interface Match {

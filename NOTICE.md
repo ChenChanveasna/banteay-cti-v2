@@ -28,6 +28,14 @@ reproducing this designation. Terms of use:
 The attribution is printed wherever ATT&CK data is shown (`banteay attack …`, and any lookup or
 search result that contains an ATT&CK object).
 
+### MISP warninglists
+
+`data/warninglists/warninglists.json.gz` (built by `scripts/build_warninglists.py`) is an extract of
+163 lists from <https://github.com/MISP/misp-warninglists>; the commit it was built from is recorded
+inside the file. MISP warninglists are released under CC0 1.0 Universal (public domain dedication),
+so no attribution is required; it is given here as a courtesy. The original list authors and sources
+are named in each list's title and description.
+
 ### Test fixtures
 
 `tests/fixtures/golden/` holds responses recorded from VirusTotal, AbuseIPDB, AlienVault OTX, NIST

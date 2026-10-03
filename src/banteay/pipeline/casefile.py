@@ -7,7 +7,7 @@ and "just fetched" produce the same structure, differing only in `served_from`.
 Contents: the identity, the aggregate verdict with its reasons, one line per source (what
 it said, when it was last checked, whether that is stale), the merged typed facts with
 provenance, the graph edges (with every source that asserted each), the named entities
-attributed to it, the "last analysis date" and the Refresh state.
+attributed to it, the warninglists it is on (ADR 0024), the "last analysis date" and the Refresh state.
 
 "Last analysis date" is `last_analysed_at`: when we last PULLED an answer (the newest
 `checked_at` among current answers) - not when the source analysed it, and not moved by a
@@ -41,6 +41,7 @@ from ..repository.reads import (
     reports_for_node,
 )
 from .aggregate import Aggregate, Opinion, aggregate, benign_context_from
+from .warninglists import is_counterweight, listings
 
 UTC = dt.UTC
 _ENTITY_TYPES = frozenset(t.value for t in EntityType)
@@ -94,6 +95,8 @@ class CaseFile:
     entity: dict[str, Any] | None = None
     #: For a URL: its host's stored verdict, shown beside the URL's own (never counted in it).
     host: dict[str, Any] | None = None
+    #: Warninglist matches (MISP, local): known infrastructure, scanners, hosting context.
+    warninglists: list[dict[str, Any]] = field(default_factory=list)
 
     def as_dict(self) -> dict[str, Any]:
         """A JSON-safe dict (datetimes -> ISO strings): what an API would return."""
@@ -105,6 +108,7 @@ class CaseFile:
             "last_analysed_at": self.last_analysed_at, "data_age_seconds": self.data_age_seconds,
             "stale": self.stale, "refresh": self.refresh.as_dict(), "last_job": self.last_job,
             "generated_at": self.generated_at, "entity": self.entity, "host": self.host,
+            "warninglists": self.warninglists,
         })
 
 
@@ -178,13 +182,15 @@ def build_casefile(
         "SELECT ent_type, name, aliases, description, external_id, external_url, attributes "
         "FROM entities WHERE node_id = :n"), {"n": node_id}).mappings().first()
     job = latest_lookup_job(session, indicator.lookup_key)
+    listed = listings(indicator)
     return CaseFile(
         indicator={"raw": indicator.raw, "type": indicator.type.value, "value": indicator.value,
                    "display": indicator.display or indicator.value, "lookup_key": indicator.lookup_key,
                    "sendable": indicator.is_sendable, "block_reason": indicator.outbound_block_reason,
                    "notes": list(indicator.notes), "first_seen": (observable or {}).get("first_seen")},
         node_id=node_id, served_from=served_from,
-        aggregate=aggregate(opinions, report_publishers(session, node_id)), sources=lines,
+        aggregate=aggregate(opinions, report_publishers(session, node_id), [x for x in listed if is_counterweight(x)]),
+        sources=lines, warninglists=listed,
         facts=get_facts(session, node_id=node_id, ioc_type=indicator.type.value), edges=edges, entities=entities,
         reports=reports_for_node(session, node_id, limit=10), report_count=report_count(session, node_id),
         last_analysed_at=latest,

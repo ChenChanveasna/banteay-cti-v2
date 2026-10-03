@@ -29,6 +29,9 @@ Rules (all constants below; this file is pure - no I/O, no clock, no database):
    confidence, at most `MAX_REPORT_PUBLISHERS` of them - but only when sources already flag it
    and do not disagree. A report never moves the score or the verdict: the extractor finds
    every indicator in a post, including a legitimate site the post only mentions.
+7. **Warninglists are evidence, not votes** (ADR 0024). A match on a `benign` or `scanner`
+   list sets `benign_context` and adds a line to the rationale; the score, verdict and
+   confidence never move. This works with no source at all (zero-key mode).
 """
 
 from __future__ import annotations
@@ -103,17 +106,24 @@ def _score_of(o: Opinion) -> int:
     return o.score if o.score is not None else DEFAULT_SCORE[o.verdict]
 
 
-def aggregate(opinions: list[Opinion], publishers: list[dict[str, Any]] | None = None) -> Aggregate:
+def aggregate(opinions: list[Opinion], publishers: list[dict[str, Any]] | None = None,
+              listed: list[dict[str, Any]] | None = None) -> Aggregate:
     """The one verdict, with its reasons. See the module docstring for the rules.
 
-    `publishers`: the sources whose reports name this indicator (`source`, `name`, `grade`, `weight`)."""
+    `publishers`: the sources whose reports name this indicator (`source`, `name`, `grade`, `weight`).
+    `listed`: the warninglist matches that weigh against blocking (rule 7), each with `title` and `kind`."""
+    listed = listed or []
+    listed_note = ("Listed as " + "; ".join(
+        f"{'a known internet scanner' if x['kind'] == 'scanner' else 'known benign'}: {x['title']}" for x in listed)
+        + " (MISP warninglist). Weighs against blocking; does not change the score.") if listed else ""
     voting = sorted((o for o in opinions if o.has_opinion), key=lambda o: (-o.weight, o.source))
     silent = tuple(sorted((o for o in opinions if not o.has_opinion), key=lambda o: o.source))
     silent_note = _silent_note(silent)
 
     if not voting:
-        why = ["No source has an opinion yet."] + ([silent_note] if silent_note else [])
-        return Aggregate("unknown", None, 0, False, any(o.benign_context for o in opinions), (), silent, tuple(why))
+        why = ["No source has an opinion yet."] + [n for n in (listed_note, silent_note) if n]
+        return Aggregate("unknown", None, 0, False, bool(listed) or any(o.benign_context for o in opinions),
+                         (), silent, tuple(why))
 
     total = sum(o.weight for o in voting)
     mean = sum(o.weight * _score_of(o) for o in voting) / total if total > 0 else 0.0
@@ -142,6 +152,8 @@ def aggregate(opinions: list[Opinion], publishers: list[dict[str, Any]] | None =
             "SOURCES DISAGREE: " + ", ".join(o.name for o in bad) + " say malicious while "
             + ", ".join(o.name for o in good) + " say benign. Treat as a conflict to investigate, "
             "not as a moderate threat.")
+    if listed_note:
+        rationale.append(listed_note)
     if silent_note:
         rationale.append(silent_note)
     rationale.append(
@@ -150,7 +162,7 @@ def aggregate(opinions: list[Opinion], publishers: list[dict[str, Any]] | None =
         + (f"; corroborated by reports from {', '.join(p['name'] for p in corroborating)} "
            f"(raises the confidence, not the score)" if corroborating else "") + ".")
 
-    return Aggregate(verdict, score, confidence, disagreement, any(o.benign_context for o in voting),
+    return Aggregate(verdict, score, confidence, disagreement, bool(listed) or any(o.benign_context for o in voting),
                      tuple(voting), silent, tuple(rationale), tuple(p["name"] for p in corroborating))
 
 

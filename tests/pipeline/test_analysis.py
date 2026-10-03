@@ -161,3 +161,42 @@ def test_the_validator_rejects_invented_evidence_techniques_and_verdicts(db: Ses
 def test_the_same_case_file_gives_the_same_assessment(db: Session):
     case = case_for(db, "facaai3.com")
     assert assess(case).as_dict() == assess(copy.deepcopy(case)).as_dict()
+
+
+# ================================================================ warninglists (ADR 0024)
+def test_a_known_scanner_is_said_with_no_api_key_at_all(db: Session):
+    case = case_for(db, "162.142.125.10", key_for=keys())
+    assert [w["name"] for w in case["warninglists"]] == ["censys-scanning"]
+    assert case["aggregate"]["verdict"] == "unknown" and case["aggregate"]["benign_context"]
+    a = checked(case)
+    assert any("Censys" in t and "(scanner)" in t for t in kinds(a, "fact"))
+
+
+def test_a_flagged_scanner_is_background_noise_not_a_targeted_attack(db: Session):
+    case = case_for(db, "facaai3.com")
+    case["warninglists"] = [{"name": "censys-scanning", "title": "Censys scanning", "kind": "scanner",
+                             "note": "Internet-wide research scanner.", "matched": "x", "via_host": False}]
+    a = checked(case)
+    assert any("not an attack aimed at you" in t for t in kinds(a, "judgment"))
+
+
+def test_open_resolver_and_hosting_lists_are_context_and_clear_nothing(db: Session):
+    case = case_for(db, "8.8.8.8")
+    assert [(w["name"], w["kind"]) for w in case["warninglists"]] == [("public-dns-v4", "context")]
+    a = checked(case)
+    assert any("Open DNS resolver" in t for t in kinds(a, "fact"))
+
+
+def test_a_url_on_a_listed_host_is_not_cleared_by_it(db: Session):
+    case = case_for(db, "https://docs.google.com/forms/d/x/viewform")
+    assert case["warninglists"] and all(w["via_host"] for w in case["warninglists"])
+    assert not case["aggregate"]["benign_context"]
+    a = checked(case)
+    assert any(t.startswith("Its host docs.google.com is on the MISP warninglist") for t in kinds(a, "fact"))
+
+
+def test_the_validator_rejects_an_invented_warninglist(db: Session):
+    case = case_for(db, "facaai3.com")
+    bad = assess(case).as_dict()
+    bad["findings"].append({"kind": "fact", "text": "On a list.", "evidence": ["warninglist:tranco10k"]})
+    assert validate(bad, case) == ["finding cites warninglist:tranco10k, which is not in the case file"]

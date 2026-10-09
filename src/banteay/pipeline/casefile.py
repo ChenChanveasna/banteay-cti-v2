@@ -128,7 +128,7 @@ def _opinions(session: Session, node_id: int, by_id: dict[int, Any],
         opinions.append(Opinion(
             source=src.slug, name=src.name, grade=src.reliability_grade, weight=float(src.weight),
             status=obs.status, verdict=obs.verdict, score=obs.score, summary=obs.summary,
-            benign_context=benign_context_from(src.slug, obs.evidence)))
+            benign_context=benign_context_from(src.slug, obs.evidence), checked_at=obs.checked_at))
         lines.append({
             "source": src.slug, "name": src.name, "grade": src.reliability_grade, "status": obs.status,
             "verdict": obs.verdict, "score": obs.score, "summary": obs.summary,
@@ -157,7 +157,7 @@ def _host_context(session: Session, indicator: Indicator, by_id: dict[int, Any],
     opinions, _ = _opinions(session, host_id, by_id, now)
     if not opinions:
         return None
-    agg = aggregate(opinions, report_publishers(session, host_id))
+    agg = aggregate(opinions, report_publishers(session, host_id), now=now, ioc_type=host_ind.type.value)
     return {"value": host_ind.value, "type": host_ind.type.value, "lookup_key": host_ind.lookup_key,
             "verdict": agg.verdict, "score": agg.score, "confidence": agg.confidence}
 
@@ -194,7 +194,8 @@ def build_casefile(
                    "sendable": indicator.is_sendable, "block_reason": indicator.outbound_block_reason,
                    "notes": list(indicator.notes), "first_seen": (observable or {}).get("first_seen")},
         node_id=node_id, served_from=served_from,
-        aggregate=aggregate(opinions, report_publishers(session, node_id), [x for x in listed if is_counterweight(x)]),
+        aggregate=aggregate(opinions, report_publishers(session, node_id), [x for x in listed if is_counterweight(x)],
+                            now=now, ioc_type=indicator.type.value),
         sources=lines, warninglists=listed, analyst=annotations_for(session, node_id),
         facts=get_facts(session, node_id=node_id, ioc_type=indicator.type.value), edges=edges, entities=entities,
         reports=reports_for_node(session, node_id, limit=10), report_count=report_count(session, node_id),

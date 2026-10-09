@@ -100,6 +100,9 @@ with each NVD fetch); shown beside CVSS and KEV, never folded into them.
 
 ### 4. Score decay — old evidence counts for less
 
+**Done 2026-10-09 (ADR 0027, no migration).** The confidence ages per source from `checked_at` (IP/URL:
+7 days then halves every 30; domain: 30 then 90; file hashes never); score and verdict never move.
+
 * **Problem:** an IP that was a C2 server in March is probably reassigned by September, but its
   score stays at 97. The `stale` flag says so; the confidence does not.
 * **Feature:** confidence decays with the time since a source last confirmed it; Refresh restores

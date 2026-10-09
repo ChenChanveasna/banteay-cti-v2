@@ -31,11 +31,12 @@ import datetime as dt
 from dataclasses import dataclass, field
 from typing import Any
 
+from .aggregate import DECAY_KIND_NAMES
 from .warninglists import is_counterweight
 
 ENGINE = "rules"
 #: Bump when a rule changes what an assessment says, so a stored assessment can be told apart.
-VERSION = "2"   # 2: CVE assessments use EPSS (ADR 0026)
+VERSION = "3"   # 2: CVE assessments use EPSS (ADR 0026); 3: evidence ageing (ADR 0027)
 
 HIGH_CONFIDENCE = 75
 #: A CVE whose EPSS percentile is at least this is called likely to be exploited (top 5 % of all CVEs).
@@ -195,7 +196,9 @@ def _confidence_finding(agg: dict[str, Any]) -> Finding:
         return Finding("caveat", "No source has an opinion on it, so there is no verdict to be confident about. "
                                  "Unknown is not the same as clean.", tuple(f"source:{o['source']}" for o in agg["silent"]))
     strong = [o for o in opinions if o["grade"] in ("A", "B")]
-    pct = f"Confidence {agg['confidence']}%"
+    decay = agg.get("decay") or {}
+    pct = f"Confidence {agg['confidence']}%" + (
+        f" (lowered from {decay['confidence_before']}% because the evidence is old)" if decay.get("applied") else "")
     if agg["disagreement"]:
         text = f"{pct}: {len(opinions)} sources answered but do not agree, which lowers confidence whatever their number."
     elif len(opinions) == 1:
@@ -362,7 +365,17 @@ def _data_caveats(case: dict[str, Any]) -> list[Finding]:
     if not ind.get("sendable", True):
         out.append(Finding("caveat", f"This value is never sent to outside sources ({ind.get('block_reason') or 'internal'}"
                                      f"), so the assessment rests on local data only.", ()))
-    if case.get("stale") and case.get("data_age_seconds"):
+    decay = (case.get("aggregate") or {}).get("decay") or {}
+    if decay.get("applied"):
+        aged = [o for o in case["aggregate"]["opinions"] if (o.get("decay_factor") or 1) < 1]
+        kind = DECAY_KIND_NAMES.get(decay["kind"], "this")
+        out.append(Finding(
+            "caveat", f"The most recent source answer is {decay['newest_age_days']} days old. "
+                      f"{kind[:1].upper() + kind[1:]} evidence ages: after {decay['grace_days']} days it counts half every {decay['half_life_days']} days, so "
+                      f"confidence is {case['aggregate']['confidence']}%, not {decay['confidence_before']}%. The score is what the "
+                      f"sources said then; press Refresh to see whether they still say it.",
+            tuple(f"source:{o['source']}" for o in aged)))
+    elif case.get("stale") and case.get("data_age_seconds"):
         out.append(Finding("caveat", f"The source answers are {case['data_age_seconds'] // 86400} days old; press "
                                      f"Refresh before acting on them.", ()))
     return out

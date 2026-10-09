@@ -224,3 +224,35 @@ def test_a_lookup_can_ask_chosen_sources_only(api: Api):
     bad = api.as_("ana").get("/api/v1/lookup", params=[("q", "facaai3.com"), ("sources", "abuseipdb")])
     assert bad.status_code == 422 and bad.json()["error"]["code"] == "bad_sources"
     assert "None of abuseipdb covers domain" in bad.json()["error"]["message"]
+
+
+# ================================================================ evidence ageing (ADR 0027)
+def test_an_aged_answer_reaches_the_api_with_its_decay_and_refresh_restores_it(api: Api):
+    """What the UI reads: `aggregate.decay`, and `age_days`/`decay_factor` on each opinion line."""
+    import datetime as dt
+
+    from sqlalchemy import text
+
+    api.user("root", "admin")
+    api.user("vic", "viewer")
+    fresh = api.as_("root").get("/api/v1/lookup", params={"q": "facaai3.com"}).json()["casefile"]["aggregate"]
+    assert fresh["decay"]["applied"] is False and all(o["age_days"] == 0 for o in fresh["opinions"])
+    d = dt.timedelta(days=300)
+    api.db.execute(text("UPDATE source_observations SET checked_at = checked_at - :d, fetched_at = fetched_at - :d, "
+                        "expires_at = expires_at - :d"), {"d": d})
+    api.db.execute(text("UPDATE jobs SET started_at = started_at - :d, finished_at = finished_at - :d"), {"d": d})
+    old = api.as_("vic").get("/api/v1/lookup", params={"q": "facaai3.com"}).json()
+    agg = old["casefile"]["aggregate"]
+    assert old["status"] == "served" and (agg["verdict"], agg["score"]) == (fresh["verdict"], fresh["score"])
+    # whole days, rounded down: the test clock runs a little behind the wall clock, so 299 or 300
+    ages = {agg["decay"].pop("newest_age_days"), agg["decay"].pop("oldest_age_days")} | {o["age_days"] for o in agg["opinions"]}
+    assert len(ages) == 1 and ages <= {299, 300}
+    assert agg["decay"] == {"applied": True, "kind": "domain", "grace_days": 30, "half_life_days": 90, "floor": 0.1,
+                            "confidence_before": fresh["confidence"]}
+    assert agg["confidence"] < fresh["confidence"]
+    analysis = api.as_("vic").get("/api/v1/analysis", params={"q": "facaai3.com"})
+    assert analysis.status_code == 200, "the assessment of aged data passes its own evidence check"
+    assert analysis.json()["confidence"] == agg["confidence"]
+    assert any(" days old" in f["text"] and "Refresh" in f["text"] for f in analysis.json()["findings"])
+    again = api.as_("root").get("/api/v1/lookup", params={"q": "facaai3.com", "refresh": True}).json()
+    assert again["status"] == "fetched" and again["casefile"]["aggregate"]["confidence"] == fresh["confidence"]

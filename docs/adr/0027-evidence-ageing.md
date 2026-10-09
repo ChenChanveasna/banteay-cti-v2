@@ -4,7 +4,7 @@ Status: accepted (2026-10-09) · no migration · aggregate rule 8
 
 ## Context
 
-The database is served first, whatever the age (CLAUDE.md "Lookup flow"): nothing is re-fetched
+The database is served first, whatever the age (ADR 0012, the lookup pipeline): nothing is re-fetched
 until someone presses Refresh. So an IP that VirusTotal flagged as a C2 server in March still
 reads "malicious 97, confidence 61" in September, when the address has very likely been
 reassigned. The `stale` flag says the data is old; the confidence did not.

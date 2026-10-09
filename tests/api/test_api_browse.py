@@ -75,6 +75,16 @@ def test_cves_filter_by_kev_ransomware_and_id_and_sort_by_due_date(filled: Api):
     assert [i["cve_id"] for i in get(filled, "/api/v1/cves", q=one)["items"]] == [one]
 
 
+def test_cves_sort_and_filter_by_epss_after_the_epss_feed_runs(filled: Api):
+    assert filled.as_("root").post("/api/v1/feeds/epss/run").json()["status"] == "completed"
+    ranked = get(filled, "/api/v1/cves", sort="epss", limit=200)["items"]
+    scores = [i["epss"] for i in ranked if i["epss"] is not None]
+    assert scores and scores == sorted(scores, reverse=True) and ranked[0]["cve_id"] == "CVE-2021-44228"
+    assert ranked[0]["epss_percentile"] == 1.0 and ranked[0]["epss_date"] == "2026-10-08"
+    assert {i["cve_id"] for i in get(filled, "/api/v1/cves", min_epss=0.5)["items"]} == {"CVE-2021-44228"}
+    assert filled.as_("vic").get("/api/v1/cves", params={"min_epss": 2}).status_code == 422
+
+
 def test_observables_filter_by_verdict_and_a_percent_sign_is_literal(filled: Api):
     malicious = get(filled, "/api/v1/observables", verdict="malicious")
     assert "facaai3.com" in {i["value"] for i in malicious["items"]}

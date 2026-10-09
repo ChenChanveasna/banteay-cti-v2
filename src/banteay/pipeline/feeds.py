@@ -9,6 +9,8 @@ Two kinds of item, two writers:
 * **vulnerability** (CISA KEV, NVD) -> an entity node (`cve`), its typed `cve_facts` merged across
   sources with provenance, and a sighting. The entity's name, description and severity are then
   DERIVED from the merged facts, so the result does not depend on whether KEV or NVD ran last.
+  A source that only SCORES CVEs (EPSS, `config["scores_known_cves"]`) is handed the CVEs already
+  in the graph and writes facts onto those nodes only: no new node, no sighting, no severity change.
 * **report** (RSS) -> `intel_reports`, plus a node for every indicator found in its text, linked
   through `report_nodes`. That link is what lets a case file (and later the AI summary) retrieve
   "reports mentioning this indicator" by an exact join. An UNCHANGED report is left untouched and
@@ -206,6 +208,26 @@ def write_report(session: Session, source: Source, job_id: int | None, item: Fee
     return report_id
 
 
+def known_cve_ids(session: Session) -> list[str]:
+    """Every CVE in the graph, least recently scored first, so a run cut short by its request cap
+    (or by quota) is continued by the next one instead of re-scoring the same CVEs."""
+    return list(session.scalars(text(
+        "SELECT e.external_id FROM entities e LEFT JOIN cve_facts c ON c.node_id = e.node_id "
+        "WHERE e.ent_type = 'cve' AND e.external_id IS NOT NULL "
+        "ORDER BY c.epss_date ASC NULLS FIRST, e.node_id")))
+
+
+def write_score(session: Session, source: Source, item: FeedItem, stats: FeedStats) -> int | None:
+    """EPSS facts onto a CVE that is already in the graph. Returns its node id, or None (not known:
+    a scoring source never creates a CVE, otherwise EPSS's 300,000 would all become nodes)."""
+    node_id = node_id_for(session, detect(str(item.payload["cve_id"])))
+    if node_id is None:
+        return None
+    merge_facts(session, node_id=node_id, ioc_type="cve", source=source, facts=dict(item.payload.get("facts") or {}))
+    stats.vulnerabilities += 1
+    return node_id
+
+
 def _write_batch(session: Session, source: Source, job_id: int, batch: FeedBatch, stats: FeedStats,
                  *, reextract: bool = False) -> None:
     if batch.body is not None:
@@ -214,7 +236,9 @@ def _write_batch(session: Session, source: Source, job_id: int, batch: FeedBatch
                      truncated=batch.body_truncated)
     for item in batch.items:
         stats.items += 1
-        if item.kind == "vulnerability":
+        if item.kind == "vulnerability" and source.config.get("scores_known_cves"):
+            write_score(session, source, item, stats)
+        elif item.kind == "vulnerability":
             write_vulnerability(session, source, item, stats)
         elif item.kind == "report":
             write_report(session, source, job_id, item, stats, reextract=reextract)
@@ -254,7 +278,9 @@ def run_feed(
     # 154.23.182.117 then facaai3.com deadlocked against a lookup of facaai3.com, which writes them
     # in the other order - 15 of 15 attempts), and that lock lasts until the caller commits. Taking it
     # at the first write would hold every analyst's lookup behind the rest of the feed's network time.
-    batches = adapter.collect(limit=limit, api_key=key)
+    # A scoring source (EPSS) is told which CVEs to score: the ones the graph already holds.
+    extra = {"cve_ids": known_cve_ids(session)} if spec.config.get("scores_known_cves") else {}
+    batches = adapter.collect(limit=limit, api_key=key, **extra)
     collected: list[FeedBatch] = []
     while stats.requests < max_requests:
         decision = reserve(session, source, now=now)
@@ -307,11 +333,14 @@ class CveSync:
 
 
 def sync_cve(session: Session, cve_id: str, *, adapter: Any, key_for: KeyFor = secret,
-             now: dt.datetime | None = None) -> CveSync:
+             now: dt.datetime | None = None, epss_adapter: Any = None) -> CveSync:
     """Fetch ONE CVE from NVD (a graph miss, or a Refresh) and write it.
 
     Recorded as a `lookup` job with `live` set, so the Refresh cooldown that protects an indicator
-    protects a CVE the same way."""
+    protects a CVE the same way. With `epss_adapter`, its EPSS score is fetched in the same job, so a
+    CVE looked up for the first time shows its likelihood at once instead of after the daily run.
+    EPSS is best-effort: switched off, out of quota or failing, it is noted in the job and the NVD
+    answer is written regardless."""
     now = now or dt.datetime.now(UTC)
     indicator = detect(cve_id)
     spec = adapter.spec
@@ -327,15 +356,39 @@ def sync_cve(session: Session, cve_id: str, *, adapter: Any, key_for: KeyFor = s
     level = {"ok": "info", "not_found": "info", "rate_limited": "warning"}.get(batch.status, "error")
     log_event(session, job, level=level, source=spec.slug, message=f"{spec.name}: {batch.status} - {batch.summary[:300]}",
               detail={"status": batch.status, "http_status": batch.http_status, "latency_ms": batch.latency_ms})
+    scores = _fetch_score(session, job, indicator.value, epss_adapter, now) if batch.status == "ok" and epss_adapter else None
     if batch.status == "ok":
-        lock_graph_writes(session)             # after the request, never across it
+        lock_graph_writes(session)             # after the requests, never across them
         if batch.body is not None:
             record_fetch(session, source_id=source.id, job_id=job.id, url=batch.url, http_status=batch.http_status,
                          content_type=batch.content_type, body=batch.body, byte_size=batch.body_bytes, truncated=batch.body_truncated)
         for item in batch.items:
             write_vulnerability(session, source, item, stats)
+        if scores is not None:
+            score_source, score_batch = scores
+            _write_batch(session, score_source, job.id, score_batch, FeedStats())
     job.items_fetched, job.nodes_created = len(batch.items), stats.nodes_created
     finish_job(session, job)
     if batch.status == "ok":
         return CveSync("fetched", batch.summary, node_id_for(session, indicator), job.id)
     return CveSync("not_found" if batch.status == "not_found" else batch.status, batch.summary, None, job.id)
+
+
+def _fetch_score(session: Session, job: Any, cve_id: str, adapter: Any,
+                 now: dt.datetime) -> tuple[Source, FeedBatch] | None:
+    """One EPSS request for one CVE, inside an NVD fetch. None when it was not made or did not answer;
+    the reason is logged on the job either way."""
+    spec = adapter.spec
+    source = ensure_source(session, spec)
+    if not source.is_enabled:
+        log_event(session, job, level="info", source=spec.slug, message=f"{spec.name}: switched off; not asked.")
+        return None
+    decision = reserve(session, source, now=now)
+    if not decision.allowed:
+        log_event(session, job, level="warning", source=spec.slug, message=f"{spec.name}: {decision.reason}")
+        return None
+    batch: FeedBatch = adapter.fetch_scores([cve_id])
+    level = {"ok": "info", "rate_limited": "warning"}.get(batch.status, "error")
+    log_event(session, job, level=level, source=spec.slug, message=f"{spec.name}: {batch.status} - {batch.summary[:300]}",
+              detail={"status": batch.status, "http_status": batch.http_status, "latency_ms": batch.latency_ms})
+    return (source, batch) if batch.status == "ok" else None

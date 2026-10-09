@@ -82,19 +82,22 @@ def report_route(report_id: int, user: CurrentUser = Depends(require("intel:read
     return out
 
 
-@router.get("/cves", summary="Vulnerabilities from CISA KEV and NVD, with patch-priority filters")
+@router.get("/cves", summary="Vulnerabilities from CISA KEV, NVD and EPSS, with patch-priority filters")
 def cves_route(q: str | None = Term, kev: bool | None = None, ransomware: bool | None = None,
                min_cvss: float | None = Query(None, ge=0, le=10),
                due_before: dt.date | None = None, added_since: dt.date | None = None,
-               sort: Literal["added", "due", "cvss", "newest"] = "added",
+               min_epss: float | None = Query(None, ge=0, le=1),
+               sort: Literal["added", "due", "cvss", "epss", "newest"] = "added",
                limit: int = Limit, offset: int = Offset,
                user: CurrentUser = Depends(require("intel:read")),
                ctx: ApiContext = Depends(get_ctx)) -> dict[str, Any]:
     """`q` matches a CVE id, vendor, product or name at the start of a word (`fortinet`,
     `CVE-2021-44228`), or words of the description. `ransomware=true`: CISA says it is used in
-    ransomware campaigns. `due_before`: CISA's deadline for US federal agencies to patch."""
+    ransomware campaigns. `due_before`: CISA's deadline for US federal agencies to patch.
+    `min_epss` (0-1) / `sort=epss`: FIRST's probability of exploitation in the next 30 days."""
     return _page(list_cves, ctx, q=q, kev=kev, ransomware=ransomware, min_cvss=min_cvss,
-                 due_before=due_before, added_since=added_since, sort=sort, limit=limit, offset=offset)
+                 due_before=due_before, added_since=added_since, min_epss=min_epss, sort=sort,
+                 limit=limit, offset=offset)
 
 
 @router.get("/observables", summary="Indicators in the database (IPs, domains, URLs, hashes...)")

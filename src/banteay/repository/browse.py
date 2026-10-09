@@ -159,12 +159,14 @@ def report_detail(session: Session, report_id: int) -> dict[str, Any] | None:
 _CVE_SORT = {"due": "c.kev_due_date ASC NULLS LAST, e.external_id",
              "added": "c.kev_date_added DESC NULLS LAST, e.external_id DESC",
              "cvss": "c.cvss_v31_score DESC NULLS LAST, e.external_id DESC",
+             "epss": "c.epss_score DESC NULLS LAST, e.external_id DESC",
              "newest": "c.published_at DESC NULLS LAST, e.external_id DESC"}
 
 
 def list_cves(session: Session, *, q: str | None = None, kev: bool | None = None,
               ransomware: bool | None = None, min_cvss: float | None = None,
               due_before: dt.date | None = None, added_since: dt.date | None = None,
+              min_epss: float | None = None,
               sort: str = "added", limit: int = 50, offset: int = 0) -> Page:
     """Vulnerabilities (CISA KEV + NVD). `q` matches the CVE id, vendor or product at the start of a
     word, or the description by words. `kev=False` lists CVEs NOT known to be in KEV (in_kev is
@@ -183,6 +185,9 @@ def list_cves(session: Session, *, q: str | None = None, kev: bool | None = None
     if min_cvss is not None:
         where.append("c.cvss_v31_score >= :min_cvss")
         params["min_cvss"] = min_cvss
+    if min_epss is not None:
+        where.append("c.epss_score >= :min_epss")
+        params["min_epss"] = min_epss
     if due_before is not None:
         where.append("c.kev_due_date < :due_before")
         params["due_before"] = due_before
@@ -195,6 +200,7 @@ def list_cves(session: Session, *, q: str | None = None, kev: bool | None = None
                c.vendor, c.product, c.cvss_v31_score AS cvss, c.cvss_v31_severity AS severity,
                c.in_kev IS TRUE AS in_kev, c.kev_date_added, c.kev_due_date,
                c.kev_ransomware_use = 'Known' AS ransomware_use, c.published_at, c.vuln_status,
+               c.epss_score AS epss, c.epss_percentile, c.epss_date,
                count(*) OVER () AS _total
         FROM cve_facts c JOIN nodes n ON n.id = c.node_id JOIN entities e ON e.node_id = n.id""",
         where, _sorted(sort, _CVE_SORT), params, limit, offset)

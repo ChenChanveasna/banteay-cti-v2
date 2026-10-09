@@ -19,7 +19,7 @@ import type { Analyst, Assessment, CaseFile, LookupResult } from '../api'
 import AnalystPanel from './AnalystPanel'
 import { useAuth } from '../auth'
 import { typeColor } from '../theme'
-import { Section, VerdictChip, ago, graphLink, lookupLink, plain } from '../ui'
+import { Section, VerdictChip, ago, graphLink, lookupLink, pct, plain } from '../ui'
 import { Flag, countryName, isIp, typeText } from '../vt'
 
 const EDGES_SHOWN = 25
@@ -294,6 +294,8 @@ function CaseFileView({ c, message, busy, cooldown, canRefresh, onRefresh, asses
             return <TableRow key={k}>
               <TableCell sx={{ width: 200, color: 'text.secondary' }}>{k.replace(/_/g, ' ')}</TableCell>
               <TableCell sx={{ overflowWrap: 'anywhere' }}>{k === 'country' && typeof v === 'string' ? <><Flag country={v} /> {countryName(v)} ({v})</>
+                : k === 'epss_score' && typeof v === 'number' ? `${pct(v)} chance of exploitation in the next 30 days`
+                : k === 'epss_percentile' && typeof v === 'number' ? `higher than ${pct(v)} of all CVEs`
                 : Array.isArray(v) ? v.join(', ') : when(String(v))}</TableCell>
               <TableCell sx={{ width: 160 }}>{from && <Typography variant="caption" color="text.secondary">
                 {from.source} ({from.grade})</Typography>}</TableCell>

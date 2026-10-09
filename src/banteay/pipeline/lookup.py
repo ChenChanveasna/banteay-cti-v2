@@ -266,8 +266,13 @@ def lookup(
     max_edges: int = 100,
     nvd_adapter: Any = None,
     only: Collection[str] | None = None,
+    epss_adapter: Any = None,
 ) -> LookupResult:
     """Look an indicator up. The caller owns the transaction (commit after).
+
+    `nvd_adapter` / `epss_adapter`: the CVE sources (default: the real ones). A caller that injects
+    its own NVD adapter (tests) and no EPSS adapter gets no EPSS request, so it never reaches the
+    real network by accident.
 
     `only`: ask just these sources (slugs) if a request is made; raises `SourceSelectionError` for a
     name that does not exist, is switched off, or covers nothing of this type. Switched-off sources
@@ -288,7 +293,7 @@ def lookup(
 
     if indicator.type is IocType.CVE:
         return _lookup_cve(session, indicator, node_id, refresh=refresh, nvd_adapter=nvd_adapter,
-                           key_for=key_for, now=now, common=common)
+                           epss_adapter=epss_adapter, key_for=key_for, now=now, common=common)
 
     if indicator.kind is Kind.ENTITY:  # ATT&CK id: no reputation source; served from the graph
         case = build_casefile(session, indicator, **common) if node_id else None
@@ -418,7 +423,7 @@ def _has_nvd_facts(session: Session, node_id: int | None) -> bool:
 
 
 def _lookup_cve(session: Session, indicator: Indicator, node_id: int | None, *, refresh: bool, nvd_adapter: Any,
-                key_for: KeyFor, now: dt.datetime, common: dict[str, Any]) -> LookupResult:
+                epss_adapter: Any, key_for: KeyFor, now: dt.datetime, common: dict[str, Any]) -> LookupResult:
     """A CVE: served from the graph if NVD has filled its facts, otherwise fetched from NVD once.
 
     A CVE node that exists only because a report mentioned it, or that only the KEV feed has filled, is fetched too. The
@@ -438,9 +443,12 @@ def _lookup_cve(session: Session, indicator: Indicator, node_id: int | None, *, 
     if nvd_row is not None and not nvd_row.is_enabled:
         return LookupResult("unsupported", build_casefile(session, indicator, **common) if node_id else None,
                             message="NVD is switched off by an admin, so the CVE was not fetched.")
-    from ..sources import NVDAdapter
+    from ..sources import EpssAdapter, NVDAdapter
 
-    sync = sync_cve(session, indicator.value, adapter=nvd_adapter or NVDAdapter(), key_for=key_for, now=now)
+    if epss_adapter is None and nvd_adapter is None:
+        epss_adapter = EpssAdapter()
+    sync = sync_cve(session, indicator.value, adapter=nvd_adapter or NVDAdapter(), key_for=key_for, now=now,
+                    epss_adapter=epss_adapter)
     case = build_casefile(session, indicator, served_from="live", **common) if node_id_for(session, indicator) else None
     if sync.status == "fetched":
         return LookupResult("fetched", case, job_id=sync.job_id, message="Queried NVD.", plan={"nvd": "requested"})

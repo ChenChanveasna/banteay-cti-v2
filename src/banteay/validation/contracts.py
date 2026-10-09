@@ -379,7 +379,8 @@ class FileFactsContract(StrictModel):
 
 
 class CveFactsContract(StrictModel):
-    """Typed facts about a CVE, merged across NVD (CVSS, CWE, dates) and CISA KEV (exploitation)."""
+    """Typed facts about a CVE, merged across NVD (CVSS, CWE, dates), CISA KEV (exploitation) and
+    FIRST EPSS (likelihood of exploitation)."""
 
     description: str | None = Field(default=None, max_length=8000)
     published_at: dt.datetime | None = None
@@ -399,6 +400,19 @@ class CveFactsContract(StrictModel):
     kev_required_action: str | None = Field(default=None, max_length=4000)
     vendor: str | None = Field(default=None, max_length=200)
     product: str | None = Field(default=None, max_length=200)
+    #: FIRST EPSS: probability of exploitation in the next 30 days, its percentile among all CVEs, and
+    #: the day FIRST scored it. A prediction, shown beside KEV and CVSS, never folded into them.
+    epss_score: float | None = Field(default=None, ge=0, le=1)
+    epss_percentile: float | None = Field(default=None, ge=0, le=1)
+    epss_date: dt.date | None = None
+
+    @field_validator("epss_date")
+    @classmethod
+    def _epss_not_in_the_future(cls, value: dt.date | None) -> dt.date | None:
+        # FIRST publishes today's scores in UTC; two days of slack covers any time zone, nothing more.
+        if value is not None and value > dt.datetime.now(dt.UTC).date() + dt.timedelta(days=2):
+            raise ValueError("epss_date is in the future")
+        return value
 
     @field_validator("cwe_ids", mode="before")
     @classmethod

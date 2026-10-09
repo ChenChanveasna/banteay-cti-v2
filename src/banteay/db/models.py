@@ -22,6 +22,7 @@ from sqlalchemy import (
     Computed,
     Date,
     DateTime,
+    Double,
     ForeignKey,
     Integer,
     Numeric,
@@ -322,8 +323,8 @@ class IpFacts(Base):
 
 
 class CveFacts(Base):
-    """Typed, merged facts about a CVE (migration 004): NVD's CVSS/CWE/dates and CISA KEV's
-    exploitation facts, each field attributed to the source that supplied it."""
+    """Typed, merged facts about a CVE (migrations 004, 011): NVD's CVSS/CWE/dates, CISA KEV's
+    exploitation facts and FIRST's EPSS score, each field attributed to the source that supplied it."""
 
     __tablename__ = "cve_facts"
 
@@ -345,6 +346,9 @@ class CveFacts(Base):
     kev_required_action: Mapped[str | None] = mapped_column(Text)
     vendor: Mapped[str | None] = mapped_column(Text)
     product: Mapped[str | None] = mapped_column(Text)
+    epss_score: Mapped[float | None] = mapped_column(Double)
+    epss_percentile: Mapped[float | None] = mapped_column(Double)
+    epss_date: Mapped[dt.date | None] = mapped_column(Date)
     field_sources: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
     updated_at: Mapped[dt.datetime] = mapped_column(TS, server_default=func.now())
 

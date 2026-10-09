@@ -109,6 +109,10 @@ def _cve_lines(f: dict[str, Any], paint: Callable[[str, str], str]) -> list[str]
     if f.get("in_kev"):
         lines.append("  " + paint("KNOWN EXPLOITED (CISA KEV)", _RED) + f"   added {f.get('kev_date_added')}, "
                      f"federal due date {f.get('kev_due_date')}, ransomware use: {f.get('kev_ransomware_use') or 'unknown'}")
+    if f.get("epss_score") is not None:
+        pct = f.get("epss_percentile")
+        lines.append(f"  epss        {float(f['epss_score']):.1%} chance of exploitation in 30 days"
+                     + (f", higher than {float(pct):.1%} of CVEs" if pct is not None else "") + f"   (scored {f.get('epss_date')})")
     if f.get("cwe_ids"):
         lines.append("  weakness    " + ", ".join(f["cwe_ids"]))
     if f.get("vendor") or f.get("product"):

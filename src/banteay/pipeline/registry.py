@@ -8,6 +8,7 @@ from ..sources import (
     RSS_FEEDS,
     AbuseIPDBAdapter,
     CisaKevAdapter,
+    EpssAdapter,
     FeedAdapter,
     NVDAdapter,
     OTXAdapter,
@@ -24,7 +25,8 @@ def default_adapters(client: httpx.Client | None = None) -> list[SourceAdapter]:
 
 
 def default_feed_adapters(client: httpx.Client | None = None) -> dict[str, FeedAdapter]:
-    """Every feed the pipeline can run, by slug: CISA KEV, NVD, and each registered RSS feed."""
-    adapters: dict[str, FeedAdapter] = {"cisa-kev": CisaKevAdapter(client), "nvd": NVDAdapter(client)}
+    """Every feed the pipeline can run, by slug: CISA KEV, NVD, EPSS, and each registered RSS feed."""
+    adapters: dict[str, FeedAdapter] = {"cisa-kev": CisaKevAdapter(client), "nvd": NVDAdapter(client),
+                                        "epss": EpssAdapter(client)}
     adapters.update({slug: RSSAdapter(spec, client) for slug, spec in RSS_FEEDS.items()})
     return adapters

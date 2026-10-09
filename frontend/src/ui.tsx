@@ -49,6 +49,9 @@ export function ago(iso: string | null | undefined): string {
 
 export const day = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleDateString() : '—')
 
+/** A 0-1 probability as a percentage (EPSS): 0.85974 -> "86.0%", 0.00027 -> "0.03%" (small values keep a digit). */
+export const pct = (v: number) => `${(v * 100).toFixed(v < 0.01 ? 2 : 1)}%`
+
 /** ATT&CK text carries markdown links and "(Citation: …)"; show the words only (a link or citation cut
  *  off by a server-side preview included). */
 export const plain = (text: string) =>

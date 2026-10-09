@@ -85,6 +85,13 @@ class FakeNetwork:
                                           headers={"content-type": "application/rss+xml; charset=utf-8"})
         if "cisa.gov" in host and path.endswith("known_exploited_vulnerabilities.json"):
             return httpx.Response(200, json=golden("cisa-kev_feed_catalog.json"))
+        if "api.first.org" in host and path.endswith("/epss"):
+            # EPSS: the recorded rows for the CVEs asked about, cut at `limit` (default 100) like the real API
+            asked = set(filter(None, request.url.params.get("cve", "").split(",")))
+            rows = [r for r in golden("epss_scores_kev4_xz_unknown.json")["data"] if r["cve"] in asked]
+            limit = int(request.url.params.get("limit", "100"))
+            return httpx.Response(200, json={"status": "OK", "status-code": 200, "version": "1.0", "access": "public",
+                                             "total": len(rows), "offset": 0, "limit": limit, "data": rows[:limit]})
         if "nvd.nist.gov" in host:
             cve = request.url.params.get("cveId", "")
             name = {"CVE-2021-44228": "nvd_cve_CVE-2021-44228.json", "CVE-2099-99999": "nvd_cve_CVE-2099-99999.json"}.get(cve)

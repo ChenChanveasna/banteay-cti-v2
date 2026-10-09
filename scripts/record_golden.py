@@ -77,6 +77,8 @@ ENDPOINTS: dict[tuple[str, str], tuple[str, str | None, str | None]] = {
     ("nvd", "page"): ("https://services.nvd.nist.gov/rest/json/cves/2.0?resultsPerPage=3&startIndex=0", None, None),
     # --- RSS (XML): every registered feed, added below from RSS_FEEDS; trimmed to a handful of items
     ("cisa-kev", "feed"): ("https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json", None, None),
+    # value is a comma-separated CVE list; limit must be sent (the default 100 silently cuts a longer list)
+    ("epss", "scores"): ("https://api.first.org/data/v1/epss?limit=100&cve={value}", None, None),
 }
 ENDPOINTS.update({(slug, "rss"): (str(spec.config["url"]), None, None) for slug, spec in RSS_FEEDS.items()})
 

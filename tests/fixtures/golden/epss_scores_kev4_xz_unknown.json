@@ -1,0 +1,54 @@
+{
+  "status": "OK",
+  "status-code": 200,
+  "version": "1.0",
+  "access": "public",
+  "total": 5,
+  "offset": 0,
+  "limit": 100,
+  "data": [
+    {
+      "cve": "CVE-2026-53266",
+      "epss": "0.008270000",
+      "percentile": "0.561600000",
+      "date": "2026-10-08"
+    },
+    {
+      "cve": "CVE-2025-39964",
+      "epss": "0.012760000",
+      "percentile": "0.690690000",
+      "date": "2026-10-08"
+    },
+    {
+      "cve": "CVE-2025-39682",
+      "epss": "0.028800000",
+      "percentile": "0.864410000",
+      "date": "2026-10-08"
+    },
+    {
+      "cve": "CVE-2024-3094",
+      "epss": "0.859740000",
+      "percentile": "0.997260000",
+      "date": "2026-10-08"
+    },
+    {
+      "cve": "CVE-2021-44228",
+      "epss": "0.999990000",
+      "percentile": "1.000000000",
+      "date": "2026-10-08"
+    }
+  ],
+  "_meta": {
+    "kind": "recorded",
+    "source": "epss",
+    "endpoint": "https://api.first.org/data/v1/epss?limit=100&cve={value}",
+    "ioc_type": "scores",
+    "queried": "CVE-2026-53266,CVE-2025-39964,CVE-2025-39682,CVE-2021-44228,CVE-2024-3094,CVE-2099-99999",
+    "deliberately_wrong_key": false,
+    "deliberately_no_key": false,
+    "http_status": 200,
+    "recorded_on": "2026-10-09",
+    "trimmed": null,
+    "note": "Recorded from the live API. API key scrubbed by exact match. Review before committing."
+  }
+}

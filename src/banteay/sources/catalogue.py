@@ -12,12 +12,12 @@ from sqlalchemy.orm import Session
 
 from ..db.models import Source
 from ..repository import upsert_source
-from . import abuseipdb, attack, kev, nvd, otx, virustotal
+from . import abuseipdb, attack, epss, kev, nvd, otx, virustotal
 from .base import SourceSpec
 from .rss import RSS_FEEDS
 
 #: Every source the code knows how to query. Add each adapter's SPEC here.
-SPECS: tuple[SourceSpec, ...] = (virustotal.SPEC, abuseipdb.SPEC, otx.SPEC, kev.SPEC, nvd.SPEC, *RSS_FEEDS.values(),
+SPECS: tuple[SourceSpec, ...] = (virustotal.SPEC, abuseipdb.SPEC, otx.SPEC, kev.SPEC, nvd.SPEC, epss.SPEC, *RSS_FEEDS.values(),
                                 attack.SPEC)
 
 

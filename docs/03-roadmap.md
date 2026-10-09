@@ -87,6 +87,9 @@ to avoid confusion with the sources' `Opinion`); one team verdict per indicator,
 
 ### 3. EPSS — how likely a CVE is to be exploited
 
+**Done 2026-10-09 (ADR 0026, migration 011).** Scores only the CVEs already in the graph (daily, and
+with each NVD fetch); shown beside CVSS and KEV, never folded into them.
+
 * **Problem:** CVSS says how bad a vulnerability is, not how likely it is to be attacked. Thousands
   of CVEs score 9.8; few are exploited.
 * **Feature:** show EPSS, the probability of exploitation in the next 30 days ("Log4j: 94%, top

@@ -35,9 +35,11 @@ from .warninglists import is_counterweight
 
 ENGINE = "rules"
 #: Bump when a rule changes what an assessment says, so a stored assessment can be told apart.
-VERSION = "1"
+VERSION = "2"   # 2: CVE assessments use EPSS (ADR 0026)
 
 HIGH_CONFIDENCE = 75
+#: A CVE whose EPSS percentile is at least this is called likely to be exploited (top 5 % of all CVEs).
+EPSS_LIKELY_PERCENTILE = 0.95
 MODERATE_CONFIDENCE = 45
 #: A domain registered this recently before it was analysed is a classic phishing/malware trait.
 NEW_DOMAIN_DAYS = 90
@@ -469,21 +471,36 @@ def _assess_cve(case: dict[str, Any]) -> Assessment:
                                 ("fact:in_kev", "fact:kev_date_added")))
         if facts.get("kev_ransomware_use") == "Known":
             findings.append(Finding("fact", "CISA records known use in ransomware campaigns.", ("fact:kev_ransomware_use",)))
+    epss, percentile = facts.get("epss_score"), facts.get("epss_percentile")
+    if epss is not None and percentile is not None:
+        findings.append(Finding("fact", f"EPSS: {float(epss):.1%} probability of exploitation in the next "
+                                        f"30 days, higher than {float(percentile):.1%} of all CVEs (FIRST, scored "
+                                        f"{facts.get('epss_date')}).", ("fact:epss_score", "fact:epss_percentile")))
     findings += _report_findings(case)
     exploited = bool(facts.get("in_kev"))
-    urgent = exploited or (score is not None and float(score) >= 9)
-    findings.append(Finding("judgment", "Exploitation in the wild is confirmed by CISA; patch it ahead of "
-                                        "higher-scored but unexploited vulnerabilities." if exploited else
-                                        "No confirmed exploitation is recorded; prioritise it by severity and exposure.",
-                            ("fact:in_kev",) if exploited else ()))
+    likely = percentile is not None and float(percentile) >= EPSS_LIKELY_PERCENTILE
+    urgent = exploited or likely or (score is not None and float(score) >= 9)
+    if exploited:
+        judgment = "Exploitation in the wild is confirmed by CISA; patch it ahead of higher-scored but unexploited vulnerabilities."
+        if percentile is not None and not likely:
+            judgment += " EPSS rates it lower, but it is a prediction; CISA's confirmation outranks it."
+    elif likely:
+        judgment = (f"Not confirmed exploited, but EPSS ranks it in the top {1 - EPSS_LIKELY_PERCENTILE:.0%} most likely to be "
+                    "exploited soon; treat it as urgent.")
+    else:
+        judgment = "No confirmed exploitation is recorded; prioritise it by severity and exposure."
+    findings.append(Finding("judgment", judgment, tuple(k for k, on in (("fact:in_kev", exploited),
+                                                                       ("fact:epss_percentile", likely)) if on)))
     who = " ".join(x for x in (facts.get("vendor"), facts.get("product")) if x)
     recs = [Recommendation(f"Find every {who or 'affected'} asset and patch it"
                            + (f" (CISA's federal deadline was {facts['kev_due_date']})" if facts.get("kev_due_date") else "")
-                           + ".", "Exploited in the wild." if exploited else "Severity and exposure decide the urgency.")]
+                           + ".", "Exploited in the wild." if exploited else "Likely to be exploited soon (EPSS)." if likely
+                           else "Severity and exposure decide the urgency.")]
     if facts.get("kev_required_action"):
         recs.append(Recommendation(str(facts["kev_required_action"])[:300], "CISA's required action."))
     summary = (f"{ind['value']} ({title}) " + ("is exploited in the wild (CISA KEV)" if exploited else "is not in CISA KEV")
-               + (f", CVSS {score}" if score is not None else "") + (", with known ransomware use" if
+               + (f", CVSS {score}" if score is not None else "") + (f", EPSS {float(epss):.1%}" if epss is not None else "")
+               + (", with known ransomware use" if
                facts.get("kev_ransomware_use") == "Known" else "") + (". Patch urgently." if urgent else "."))
     # A CVE has no malicious/benign verdict and so no confidence in one; its urgency is the summary.
     return Assessment(subject=ind["lookup_key"], verdict=case["aggregate"]["verdict"], score=None,

@@ -40,7 +40,7 @@ GET_ROUTES = {
     "/api/v1/lookup": ["q"],
     "/api/v1/graph": ["q", "depth", "max_nodes", "per_node", "rel", "type", "source", "min_confidence"],
     "/api/v1/reports": ["q", "source", "since", "until", "has_indicators", "sort", "limit", "offset"],
-    "/api/v1/cves": ["q", "kev", "ransomware", "min_cvss", "due_before", "added_since", "sort", "limit", "offset"],
+    "/api/v1/cves": ["q", "kev", "ransomware", "min_cvss", "min_epss", "due_before", "added_since", "sort", "limit", "offset"],
     "/api/v1/observables": ["q", "type", "verdict", "min_score", "include_synthetic", "sort", "limit", "offset"],
     "/api/v1/entities": ["q", "type", "sort", "limit", "offset"],
     "/api/v1/batches": ["limit"],

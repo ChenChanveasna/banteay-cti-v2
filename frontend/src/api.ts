@@ -71,6 +71,15 @@ export interface TokenResponse { access_token: string; user: User }
 export interface Opinion {
   source: string; name: string; grade: string; status: string
   verdict: string | null; score: number | null; summary: string | null
+  /** Evidence ageing (ADR 0027), on the aggregate's opinions only: whole days since we last confirmed
+   *  this answer, and the share (0.1-1) of its weight it still has in the confidence. */
+  age_days?: number | null; decay_factor?: number
+}
+
+/** How ageing changed the confidence (ADR 0027). `kind` null: this type never ages (file hashes). */
+export interface Decay {
+  applied: boolean; kind: 'ip' | 'url' | 'domain' | null; grace_days: number | null; half_life_days: number | null
+  floor: number; confidence_before: number; newest_age_days: number | null; oldest_age_days: number | null
 }
 
 export interface SourceRow extends Opinion {
@@ -88,7 +97,8 @@ export interface CaseFile {
   indicator: { type: string; value: string; display: string; lookup_key: string; sendable: boolean
                block_reason: string | null; notes: string[] }
   aggregate: { verdict: string; score: number | null; confidence: number; disagreement: boolean
-               benign_context: boolean; opinions: Opinion[]; silent: Opinion[]; rationale: string[] }
+               benign_context: boolean; opinions: Opinion[]; silent: Opinion[]; rationale: string[]
+               decay: Decay | null }
   sources: SourceRow[]
   facts: Record<string, unknown> & { field_sources?: Record<string, { source: string; grade: string }> } | null
   edges: Edge[]

@@ -15,7 +15,7 @@ import HubIcon from '@mui/icons-material/HubOutlined'
 import RefreshIcon from '@mui/icons-material/Refresh'
 import { Link, useSearchParams } from 'react-router-dom'
 import { ApiError, request, safeUrl } from '../api'
-import type { Analyst, Assessment, CaseFile, LookupResult } from '../api'
+import type { Analyst, Assessment, CaseFile, Decay, LookupResult } from '../api'
 import AnalystPanel from './AnalystPanel'
 import { useAuth } from '../auth'
 import { typeColor } from '../theme'
@@ -152,6 +152,16 @@ export default function Lookup() {
   )
 }
 
+const DECAY_NAMES: Record<string, string> = { ip: 'IP address', url: 'URL', domain: 'Domain' }
+
+/** The ageing rule in words, for the AGED chip's tooltip (ADR 0027). */
+function decayText(d: Decay): string {
+  return `The sources' answers are old (newest ${d.newest_age_days} days), so they count for less in the confidence: `
+    + `${DECAY_NAMES[d.kind ?? ''] ?? 'This'} evidence keeps its full weight for ${d.grace_days} days, then loses half every `
+    + `${d.half_life_days} days (never below ${Math.round(d.floor * 100)}%). Without ageing it would be ${d.confidence_before}%. `
+    + 'The score and verdict are unchanged. Refresh re-checks the sources.'
+}
+
 function CaseFileView({ c, message, busy, cooldown, canRefresh, onRefresh, assessment, onAnalyst }: {
   c: CaseFile; message: string; busy: boolean; cooldown: number; canRefresh: boolean
   onRefresh: () => void; assessment: Assessment | null; onAnalyst: (a: Analyst) => void
@@ -202,7 +212,15 @@ function CaseFileView({ c, message, busy, cooldown, canRefresh, onRefresh, asses
           </Box>
           <Box sx={{ textAlign: { md: 'right' }, flexShrink: 0 }}>
             {c.entity?.ent_type == null && <Typography variant="body2">
-              Confidence <b>{agg.confidence}%</b></Typography>}
+              Confidence <b>{agg.confidence}%</b>
+              {agg.decay?.applied && <Tooltip title={decayText(agg.decay)}>
+                <span> <Typography component="span" variant="body2" color="text.secondary"
+                  sx={{ textDecoration: 'line-through' }}>{agg.decay.confidence_before}%</Typography>{' '}
+                  <Chip size="small" color="warning" variant="outlined" label="AGED" /></span>
+              </Tooltip>}</Typography>}
+            {agg.decay?.applied && <Typography variant="caption" color="warning.main" component="div">
+              Lowered by age: newest answer {agg.decay.newest_age_days} days old{canRefresh && ind.sendable ? ' · Refresh restores it' : ''}
+            </Typography>}
             {(c.last_analysed_at || c.sources.length > 0) && <Tooltip title={c.last_analysed_at ? new Date(c.last_analysed_at).toLocaleString() : ''}>
               <Typography variant="body2" color={c.stale ? 'warning.main' : 'text.secondary'}>
                 Last analysis date: {c.last_analysed_at ? new Date(c.last_analysed_at).toLocaleDateString() : 'never'}
@@ -277,6 +295,13 @@ function CaseFileView({ c, message, busy, cooldown, canRefresh, onRefresh, asses
                 <TableCell sx={{ maxWidth: 520 }}>{s.summary}</TableCell>
                 <TableCell sx={{ whiteSpace: 'nowrap' }}>
                   <Tooltip title={s.checked_at ? new Date(s.checked_at).toLocaleString() : ''}><span>{ago(s.checked_at)}</span></Tooltip>
+                  {(() => {
+                    const share = agg.opinions.find((o) => o.source === s.source)?.decay_factor
+                    return share != null && share < 1 && <Tooltip title={`This answer keeps ${Math.round(share * 100)}% of its
+                      weight in the confidence because it is old. The score still counts it in full.`}>
+                      <Typography variant="caption" color="warning.main" component="div">counts {Math.round(share * 100)}%</Typography>
+                    </Tooltip>
+                  })()}
                 </TableCell>
               </TableRow>
             ))}

@@ -44,7 +44,7 @@ graph.
 
 ## Tier 1 — high value, fits the current schema, weeks not months
 
-Suggested order: warninglists → analyst verdict → EPSS → score decay → alerts → STIX export.
+Suggested order: warninglists → analyst verdict → EPSS → score decay → alerts (Telegram) → STIX export.
 
 | Order | Feature | Effort | Why this order |
 |---|---|---|---|
@@ -52,7 +52,7 @@ Suggested order: warninglists → analyst verdict → EPSS → score decay → a
 | 2 | Analyst verdict + notes | medium | a human can correct a wrong verdict |
 | 3 | EPSS | small | one keyless adapter, follows the CVSS fix |
 | 4 | Score decay | small | one function, builds on the `stale` flag |
-| 5 | Alerts | medium | makes scheduled searches useful without opening the UI |
+| 5 | Alerts (Telegram) | medium | makes scheduled searches useful without opening the UI |
 | 6 | STIX 2.1 export | medium | data can leave for other tools; good demo |
 
 ### 1. Warninglists — known-benign infrastructure
@@ -112,15 +112,68 @@ with each NVD fetch); shown beside CVSS and KEV, never folded into them.
   almost none for file hashes (a malicious file stays malicious). The rationale says "confidence
   reduced: last confirmed 90 days ago".
 
-### 5. Alerts from scheduled searches
+### 5. Alerts from scheduled searches — Telegram
+
+**Next. Designed 2026-10-09, not built.** Channel decided: **Telegram** (not Discord, Slack or email).
+Everything below is the proposed design; facts about the Telegram Bot API are from its public
+documentation and are **not yet measured** here — record a real response before relying on them.
 
 * **Problem:** scheduled searches find what is new (ADR 0022), but only someone who opens the UI
   sees it.
-* **Feature:** when a run finds new items or a verdict changes, send an email or a webhook
-  (Discord / Telegram / Slack).
+* **Feature:** when a scheduled run finds something that matters, the team's Telegram chat gets a
+  short message: which search, what changed, and a link to the run in Banteay.
 * **Reference:** OpenCTI notifiers.
-* **Fit:** a hook at the end of a scheduled run — the diff already exists. A "notify" setting per
-  schedule and a stored webhook URL, admin-only because a webhook sends data out.
+
+**How Telegram is reached [doc, to verify]:** a bot created with @BotFather gives a token; the bot is
+added to a group (or messaged directly) and that chat's id is read from `getUpdates`. One call sends:
+`POST https://api.telegram.org/bot<TOKEN>/sendMessage` with `chat_id`, `text` (max 4,096
+characters), `parse_mode=HTML`, link previews off. Limits are about 1 message/second per chat and
+20/minute per group; an over-limit answer is `429` with `parameters.retry_after`.
+
+**Design (to become ADR 0028):**
+
+1. **Configuration in `.env`, read only through `secret()`:** `TELEGRAM_BOT_TOKEN`,
+   `TELEGRAM_CHAT_ID`, plus `BANTEAY_PUBLIC_URL` for the link back. `.env.example` gets the names,
+   blank. No token → alerts are off and the UI says "Telegram is not configured" (zero-key mode
+   keeps working; nothing fails).
+2. **Per schedule, a `notify` switch** (migration 012: `scheduled_searches.notify BOOLEAN NOT NULL
+   DEFAULT false`). One team chat for every schedule at first; a per-schedule chat can come later.
+3. **When a message is sent** (rules from the run's existing diff and `assess()`), only if one of:
+   the subject's verdict got worse; a new malicious or suspicious indicator; new reports. Never on
+   a first run (it is the baseline), never for "nothing changed", never for "no longer returned"
+   alone. A failed run sends one short "search failed" message at most once per day per schedule.
+4. **What a message contains:** schedule name, the run summary, up to 5 findings, a link to the run.
+   Indicators are **defanged** (`hxxp://`, `evil[.]com`, `1.2.3[.]4`) so nothing is clickable in
+   the chat. HTML-escaped (`<`, `>`, `&`), capped under 4,096 characters with "…and N more".
+5. **Data leaving the platform (extends ADR 0004):** Telegram is a third party. Never send a value
+   that is not sendable (private address, internal hostname: `outbound_block_reason`), never a
+   report marked TLP amber or red, never synthetic demo data without its DEMO label. The token is
+   in the URL path, so the URL is **never logged**, and error text is scrubbed of the token.
+6. **Sent after the run is committed, never inside it** (ADR 0002 spirit, and the graph write lock
+   must not be held across a network call). Result recorded on the run's job
+   (`parameters.alert = {status: sent|failed|skipped, reason, sent_at, telegram_message_id}`) and
+   as a job event, so the UI shows "alert sent" / "alert failed: …". One retry on `429` if
+   `retry_after` ≤ 30 s; otherwise failed and logged, never blocking the scheduler.
+7. **Code layout:** `src/banteay/alerts/telegram.py` = pure `format_alert(run) -> str` plus
+   `send(client, token, chat_id, text) -> Result` (never raises, like the adapters);
+   `pipeline/scheduled.py` decides whether to send and records the result. CLI `banteay alert test`
+   and an admin-only API `POST /admin/alerts/test` send a test message.
+8. **Who may switch it on:** sending data out is an admin decision (RBAC enforced on the server).
+   Proposed: only admins can set `notify` (analysts can create schedules, as today).
+9. **Tests, same standard as score decay:** formatting and escaping (hostile labels, 10,000-char
+   titles, `<script>`), defanging, never a non-sendable value, TLP filtering, the 4,096 cap, the
+   send rules over random diffs (property tests), `429`/timeouts/`401` from a mock transport, the
+   token never appearing in logs, events or exceptions, plus one recorded real response (needs the
+   bot token).
+
+**Decisions to confirm at the start of the next session:**
+* Who can switch `notify` on: admins only (proposed), or analysts too?
+* One team chat for all schedules (proposed), or a chat per schedule?
+* Send defanged indicator values (proposed), or only counts plus the link?
+* Also alert when a feed or a source keeps failing (source-health), or scheduled searches only?
+
+**Setup the user does once:** create the bot with @BotFather, add it to the team group, read the
+chat id, put `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` in `.env` (never in `.env.example`).
 
 ### 6. STIX 2.1 export
 

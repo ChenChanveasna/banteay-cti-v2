@@ -114,7 +114,7 @@ with each NVD fetch); shown beside CVSS and KEV, never folded into them.
 
 ### 5. Alerts from scheduled searches — Telegram
 
-**Backend done 2026-10-11 (ADR 0028, migration 012); UI not built.** Decisions: admins only switch
+**Done 2026-10-11 (ADR 0028, migration 012): backend, UI, verified live with a real bot, fuzzed.** Decisions: admins only switch
 `notify`; one team chat, **discovered from the bot's updates** (no chat id in `.env`; the first group
 wins, later groups wait for an admin); defanged values; scheduled searches only. The design below was
 the proposal; ADR 0028 is what was built. Telegram API facts are still [doc]: no real response is

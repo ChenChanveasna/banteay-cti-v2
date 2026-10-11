@@ -536,7 +536,10 @@ def expand(
                      summary=page.summary, cursor_used=cursor, now=now)
     log_event(session, job, level="error" if page.status == "error" else "info", source=source,
               message=f"{spec.name} {group}: {page.status} - {page.summary[:300]}",
-              detail={"group": group, "total": page.total, "next_cursor": page.next_cursor})
+              detail={"group": group, "total": page.total, "next_cursor": page.next_cursor,
+                      # what source health reads (pipeline/health.py), like a lookup's events
+                      "status": page.status, "live": page.is_live, "latency_ms": page.latency_ms,
+                      "http_status": page.http_status})
     job.nodes_created, job.relationships_created = stats.nodes_created, stats.relationships_created
     finish_job(session, job)
     return ExpandResult(page, job.id, stats.nodes_created, stats.relationships_created)

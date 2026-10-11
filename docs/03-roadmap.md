@@ -200,8 +200,9 @@ TLP:AMBER/RED left out; any logged-in user, audited. 0 errors from the OASIS val
 * **Log retro-hunt:** paste or upload a firewall or proxy log, extract indicators with the existing
   extractor, match them against the database, record matches as sightings (MISP "sightings").
   Reuses the batch job code.
-* **Source-health panel:** error and timeout rate per source from `jobs.events`, so a failing
-  source (like OTX before the timeout fix) is visible to an admin.
+* **Source-health panel — done 2026-10-11 (ADR 0030).** Error and timeout rate, speed and status per
+  source from `jobs.events`; Admin → Source health, `banteay source health`. First finding:
+  ransomware.live ran past its 15 s timeout (26.6 s).
 * **LLM summary** behind the existing validator (case file + retrieved report passages → model →
   `analysis.validate`, which drops anything the case file cannot back). After the items above; the
   rule engine stays the fallback.

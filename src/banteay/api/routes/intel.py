@@ -189,6 +189,18 @@ def sources_route(user: CurrentUser = Depends(require("intel:read")),
         return {"sources": out}
 
 
+@router.get("/sources/health", summary="Is each source answering? Failures, timeouts and speed from the job log")
+def source_health_route(days: int = Query(7, ge=1, le=90), user: CurrentUser = Depends(require("intel:read")),
+                        ctx: ApiContext = Depends(get_ctx)) -> dict[str, Any]:
+    """Read-only, from the events every request already leaves on its job (pipeline/health.py)."""
+    from ...pipeline.health import source_health
+
+    with ctx.session_scope() as session:
+        rows = source_health(session, days=days, now=ctx.clock(), key_for=ctx.key_for,
+                             adapters=ctx.adapters, feed_adapters=ctx.feed_adapters)
+        return json_safe({"days": days, "generated_at": ctx.clock(), "sources": [h.as_dict() for h in rows]})
+
+
 class SourcePatchIn(BaseModel):
     enabled: bool
 

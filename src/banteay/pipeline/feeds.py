@@ -287,7 +287,8 @@ def run_feed(
         if not decision.allowed:
             stats.warnings += 1
             stats.messages.append(decision.reason)
-            log_event(session, job, level="warning", source=spec.slug, message=f"{spec.name}: {decision.reason}")
+            log_event(session, job, level="warning", source=spec.slug, message=f"{spec.name}: {decision.reason}",
+                      detail={"status": "rate_limited", "live": False})   # our budget, not the source
             break
         batch = next(batches, None)            # the adapter makes its HTTP request HERE
         if batch is None:
@@ -385,7 +386,8 @@ def _fetch_score(session: Session, job: Any, cve_id: str, adapter: Any,
         return None
     decision = reserve(session, source, now=now)
     if not decision.allowed:
-        log_event(session, job, level="warning", source=spec.slug, message=f"{spec.name}: {decision.reason}")
+        log_event(session, job, level="warning", source=spec.slug, message=f"{spec.name}: {decision.reason}",
+                  detail={"status": "rate_limited", "live": False})   # our budget, not the source
         return None
     batch: FeedBatch = adapter.fetch_scores([cve_id])
     level = {"ok": "info", "rate_limited": "warning"}.get(batch.status, "error")

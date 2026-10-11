@@ -6,6 +6,7 @@
     banteay lookup <value> --refresh   query the sources again (cooled down server-side)
     banteay quota              how much of each source's request budget is spent
     banteay source list|enable|disable <slug>   switch a source on or off for every request
+    banteay source health [--days N]   is each source answering: failures, timeouts, speed
     banteay analyse <value>    a written threat assessment of what is stored (rule-based, no source queried)
     banteay feed list          the feeds that can be run
     banteay feed run <slug>    collect a feed (cisa-kev, nvd, or an RSS feed: see `banteay feed list` / GET /feeds) into the graph
@@ -438,6 +439,19 @@ def cmd_quota(args: argparse.Namespace) -> int:
 def cmd_source(args: argparse.Namespace) -> int:
     from .pipeline import ensure_sources
 
+    if args.action == "health":
+        from .pipeline.health import source_health
+
+        with session_scope() as session:
+            rows_h = source_health(session, days=args.days)
+        print(f"  {'source':<24} {'status':<9} {'requests':>8} {'failed':>6} {'timeouts':>8} {'p50':>7} {'p95':>7}  why")
+        def ms(v: int | None) -> str:
+            return f"{v / 1000:.1f}s" if v is not None else "-"
+
+        for h in rows_h:
+            print(f"  {h.slug:<24} {h.status:<9} {h.requests:>8} {h.failures:>6} {h.timeouts:>8} {ms(h.p50_ms):>7} "
+                  f"{ms(h.p95_ms):>7}  {h.reason}")
+        return 0
     with session_scope() as session:
         rows = ensure_sources(session)
         if args.action == "list":
@@ -838,7 +852,8 @@ def main(argv: list[str] | None = None) -> int:
     look.set_defaults(func=cmd_lookup)
 
     src = sub.add_parser("source", help="list the sources, or switch one on or off for every request")
-    src.add_argument("action", choices=["list", "enable", "disable"])
+    src.add_argument("action", choices=["list", "enable", "disable", "health"])
+    src.add_argument("--days", type=int, default=7, help="health: look back this many days (default 7)")
     src.add_argument("slug", nargs="?", help="which source (see: banteay source list)")
     src.set_defaults(func=cmd_source)
 

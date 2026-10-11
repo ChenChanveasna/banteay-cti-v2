@@ -1,5 +1,5 @@
 /**
- * Administration: accounts, sources, feeds, Telegram alerts, audit log. Every action here is checked and audited by the
+ * Administration: accounts, sources, source health, feeds, Telegram alerts, audit log. Every action here is checked and audited by the
  * server (ADR 0017, 0018, 0020); the tabs are hidden from other roles only for tidiness.
  * A temporary password is shown ONCE, in the answer that created it; it is never stored in clear.
  */
@@ -14,7 +14,7 @@ import { Loading, PageTitle, ago, qs, useApi, useFilters } from '../ui'
 export default function Admin() {
   const { can } = useAuth()
   const tabs = [
-    ['users', 'Users', can('user:admin')], ['sources', 'Sources', true],
+    ['users', 'Users', can('user:admin')], ['sources', 'Sources', true], ['health', 'Source health', true],
     ['feeds', 'Feeds', true], ['alerts', 'Alerts', can('alert:admin')], ['audit', 'Audit log', can('audit:read')],
   ].filter(([, , ok]) => ok) as [string, string, boolean][]
   const { get, set } = useFilters()
@@ -27,6 +27,7 @@ export default function Admin() {
       </Tabs>
       {tab === 'users' && <Users />}
       {tab === 'sources' && <Sources />}
+      {tab === 'health' && <Health />}
       {tab === 'feeds' && <Feeds />}
       {tab === 'alerts' && <Alerts />}
       {tab === 'audit' && <Audit />}
@@ -130,6 +131,72 @@ function NewAccount({ onClose, onCreated }: { onClose: () => void; onCreated: (u
       <Button variant="contained" disabled={f.username.trim().length < 3} onClick={submit}>Create</Button>
     </DialogActions>
   </Dialog>
+}
+
+// ------------------------------------------------------------------ source health
+interface Health { slug: string; name: string; category: string; status: string; reason: string; requests: number
+                   answered: number; failures: number; timeouts: number; throttled: number; quota_refused: number
+                   success_rate: number | null; p50_ms: number | null; p95_ms: number | null; timeout_seconds: number
+                   last_ok_at: string | null; last_failure_at: string | null; last_failure: string | null
+                   recent: { at: string; status: string; latency_ms: number | null }[] }
+
+const HEALTH_COLOR: Record<string, 'error' | 'warning' | 'success' | 'default' | 'info'> =
+  { failing: 'error', degraded: 'warning', no_key: 'warning', ok: 'success', idle: 'default', off: 'default' }
+const ATTEMPT_COLOR: Record<string, string> =
+  { ok: '#4caf50', not_found: '#81c784', error: '#f44336', timeout: '#ff9800', rate_limited: '#ab47bc' }
+const secs = (ms: number | null) => (ms == null ? '—' : `${(ms / 1000).toFixed(1)} s`)
+
+function Health() {
+  const [days, setDays] = useState(7)
+  const { data, error, loading } = useApi<{ days: number; sources: Health[] }>(`/sources/health?days=${days}`)
+  return <Paper sx={{ p: 2 }}>
+    <Stack direction="row" spacing={2} alignItems="center" sx={{ mb: 1.5 }}>
+      <Typography variant="body2" color="text.secondary" sx={{ flex: 1 }}>
+        Read from the log every request leaves: lookups, Refresh, batches, graph expansions and feed runs. A failing
+        source keeps serving its old answers from the database, so this is where it shows.
+      </Typography>
+      <TextField select size="small" label="Window" value={days} onChange={(e) => setDays(Number(e.target.value))}>
+        {[1, 7, 30, 90].map((d) => <MenuItem key={d} value={d}>{d === 1 ? 'last 24 hours' : `last ${d} days`}</MenuItem>)}
+      </TextField>
+    </Stack>
+    <Loading loading={loading && !data} error={error} />
+    {data && <Table size="small">
+      <TableHead><TableRow><TableCell>Source</TableCell><TableCell>Health</TableCell><TableCell>Answered</TableCell>
+        <TableCell>Failed</TableCell><TableCell>Speed (typical / slowest 5%)</TableCell><TableCell>Last answer</TableCell>
+        <TableCell>Last requests</TableCell></TableRow></TableHead>
+      <TableBody>
+        {data.sources.map((h) => <TableRow key={h.slug}>
+          <TableCell><b>{h.name}</b> <Typography variant="caption" color="text.secondary">{h.category}</Typography></TableCell>
+          <TableCell sx={{ maxWidth: 320 }}>
+            <Chip size="small" color={HEALTH_COLOR[h.status] ?? 'default'} label={h.status.replace('_', ' ')}
+              variant={h.status === 'idle' || h.status === 'off' ? 'outlined' : 'filled'} />
+            <Typography variant="caption" color="text.secondary" component="div" sx={{ mt: 0.5 }}>{h.reason}</Typography>
+          </TableCell>
+          <TableCell sx={{ whiteSpace: 'nowrap' }}>{h.requests ? `${h.answered} / ${h.requests}` : '—'}
+            {h.success_rate != null && <Typography variant="caption" color="text.secondary"> ({Math.round(h.success_rate * 100)}%)</Typography>}
+            {h.quota_refused > 0 && <Typography variant="caption" color="text.secondary" component="div">
+              {h.quota_refused} held back by our budget</Typography>}</TableCell>
+          <TableCell sx={{ whiteSpace: 'nowrap' }}>{h.failures}
+            {h.timeouts > 0 && <Typography variant="caption" color="warning.main"> · {h.timeouts} timeout{h.timeouts > 1 ? 's' : ''}</Typography>}
+            {h.throttled > 0 && <Typography variant="caption" color="text.secondary"> · {h.throttled} throttled</Typography>}</TableCell>
+          <TableCell sx={{ whiteSpace: 'nowrap' }}>{secs(h.p50_ms)} / {secs(h.p95_ms)}
+            <Typography variant="caption" color="text.secondary" component="div">timeout {h.timeout_seconds} s</Typography></TableCell>
+          <TableCell sx={{ whiteSpace: 'nowrap' }}>{h.last_ok_at ? ago(h.last_ok_at) : '—'}
+            {h.last_failure_at && <Tooltip title={h.last_failure ?? ''}>
+              <Typography variant="caption" color="error.main" component="div">failed {ago(h.last_failure_at)}</Typography>
+            </Tooltip>}</TableCell>
+          <TableCell>
+            <Stack direction="row" spacing={0.25}>
+              {h.recent.map((a, i) => <Tooltip key={i}
+                title={`${new Date(a.at).toLocaleString()} · ${a.status.replace('_', ' ')}${a.latency_ms != null ? ` · ${secs(a.latency_ms)}` : ''}`}>
+                <Box sx={{ width: 7, height: 16, borderRadius: 0.5, bgcolor: ATTEMPT_COLOR[a.status] ?? 'grey.600' }} />
+              </Tooltip>)}
+            </Stack>
+          </TableCell>
+        </TableRow>)}
+      </TableBody>
+    </Table>}
+  </Paper>
 }
 
 // ------------------------------------------------------------------ Telegram alerts (ADR 0028)

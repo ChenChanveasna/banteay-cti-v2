@@ -19,6 +19,8 @@ Functions are pure (no database, no network); tests/unit/test_alert_messages.py 
 from __future__ import annotations
 
 import html
+import re
+import unicodedata
 from dataclasses import dataclass
 
 from ..indicators import refang
@@ -28,6 +30,9 @@ MAX_FINDINGS = 5          # findings listed in one message; the rest are counted
 MAX_VALUE = 200           # characters of one value before "…"
 MAX_LENGTH = 3900         # under Telegram's 4,096, leaving room for the footer
 APP_NAME = "Banteay CTI"
+
+
+_OTHER_SCHEME = re.compile(r"(?<!hxxp)(?<!hxxps)://")
 
 
 @dataclass(frozen=True, slots=True)
@@ -62,9 +67,13 @@ def show(value: object, limit: int = MAX_VALUE) -> str:
     """A data value made safe for a Telegram HTML message: cut, defanged, escaped (in that order,
     so the cut can never split an escape like `&amp;`)."""
     text = " ".join(str(value or "").split())          # no newlines from data: one value, one line
+    # no control or format characters: a right-to-left override or a zero-width space would let a
+    # value display as something it is not (fuzz finding F1)
+    text = "".join(c for c in text if unicodedata.category(c) not in ("Cc", "Cf"))
     if len(text) > limit:
         text = text[: limit - 1] + "…"
-    return html.escape(refang(text), quote=True)
+    # refang covers http(s); any other scheme (ftp://, tg:// - Telegram's own links need no dot) too
+    return html.escape(_OTHER_SCHEME.sub("[://]", refang(text)), quote=True)
 
 
 def _link(url: str | None, label: str) -> str:
@@ -114,12 +123,18 @@ def connected_alert(*, chat_title: str, bot_username: str = "") -> str:
             "Scheduled searches with alerts switched on will post here.")
 
 
+def tg_len(text: str) -> int:
+    """Length as Telegram counts it: UTF-16 code units, so an emoji counts 2 (fuzz finding F2: 200
+    emoji per value made a "3,900-character" message 7,090 units long, and Telegram refuses it)."""
+    return len(text.encode("utf-16-le")) // 2
+
+
 def _fit(head: list[str], lines: list[str], more: int, foot: list[str]) -> str:
-    """head + as many finding lines as fit under MAX_LENGTH + "…and N more" + foot."""
-    fixed = len("\n".join(head + foot)) + 40
+    """head + as many finding lines as fit under MAX_LENGTH (Telegram's count) + "…and N more" + foot."""
+    fixed = tg_len("\n".join(head + foot)) + 40
     kept: list[str] = []
     for line in lines:
-        if fixed + len("\n".join([*kept, line])) > MAX_LENGTH:
+        if fixed + tg_len("\n".join([*kept, line])) > MAX_LENGTH:
             break
         kept.append(line)
     more += len(lines) - len(kept)

@@ -25,6 +25,7 @@ from __future__ import annotations
 import logging
 import re
 import time
+import unicodedata
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
@@ -132,8 +133,22 @@ def _params(body: dict[str, Any] | None) -> dict[str, Any]:
     return p if isinstance(p, dict) else {}
 
 
+INT64_MIN, INT64_MAX = -(2**63), 2**63 - 1
+
+
 def _int(value: Any) -> int | None:
-    return value if isinstance(value, int) and not isinstance(value, bool) else None
+    """An integer a BIGINT column can hold, else None (fuzz finding F4: 2**63 made every retry of
+    discovery fail on the same update)."""
+    if isinstance(value, int) and not isinstance(value, bool) and INT64_MIN <= value <= INT64_MAX:
+        return value
+    return None
+
+
+def _clean_title(value: Any) -> str:
+    """No control or format characters (fuzz finding F7: a NUL byte cannot be stored in PostgreSQL)."""
+    if not isinstance(value, str):
+        return ""
+    return "".join(c for c in value if unicodedata.category(c) not in ("Cc", "Cf"))[:256]
 
 
 def send_message(client: httpx.Client | None, token: str, chat_id: int, text: str, *,
@@ -212,6 +227,4 @@ def _event(uid: int, chat: Any, present: bool | None, migrate_to: int | None = N
     chat_id, chat_type = _int(chat.get("id")), chat.get("type")
     if chat_id is None or chat_type not in GROUP_TYPES:
         return None
-    title = chat.get("title")
-    return ChatEvent(uid, chat_id, str(chat_type), str(title)[:256] if isinstance(title, str) else "", present,
-                     migrate_to)
+    return ChatEvent(uid, chat_id, str(chat_type), _clean_title(chat.get("title")), present, migrate_to)

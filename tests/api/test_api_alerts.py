@@ -102,3 +102,19 @@ def test_a_run_shows_its_alert_result_without_the_chat_id(api: Api):
     assert run["alert"]["status"] == "skipped" and "baseline" in run["alert"]["reason"] and "chat_id" not in run["alert"]
     listed = api.as_("vic").get(f"{SCHEDULES}/{made['id']}").json()["runs"]
     assert listed[0]["alert"]["status"] == "skipped"
+
+
+# ---- hostile input (fuzz pass, ADR 0028): any chat id or notify value is a 4xx, never a 500
+@pytest.mark.parametrize("cid", ["99999999999999999999999", "-99999999999999999999999", "9223372036854775808", "abc", "1.5"])
+def test_any_chat_id_in_the_url_is_a_4xx(api: Api, cid):
+    api.user("root", "admin")
+    r = api.as_("root").post(f"/api/v1/admin/alerts/chats/{cid}/use")
+    assert 400 <= r.status_code < 500, (r.status_code, r.text)
+
+
+@pytest.mark.parametrize("value", ["yes", 2, [], {}, "on", -1])
+def test_any_notify_value_is_a_4xx_or_a_boolean(api: Api, value):
+    api.user("root", "admin")
+    sid = api.as_("root").post("/api/v1/schedules", json={"name": "w", "query": "facaai3.com"}).json()["id"]
+    r = api.as_("root").patch(f"/api/v1/schedules/{sid}", json={"notify": value})
+    assert r.status_code < 500 and (r.status_code >= 400 or isinstance(r.json()["notify"], bool))

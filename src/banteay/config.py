@@ -44,8 +44,20 @@ def _int(name: str, default: int) -> int:
 
 
 def _public_url(value: str) -> str:
+    """A plain http(s) URL or "" (fuzz finding F5: control characters were accepted). It goes into
+    an <a href> in Telegram alerts, so quotes, angle brackets and spaces are refused too."""
+    import unicodedata
+    from urllib.parse import urlsplit
+
     value = value.strip().rstrip("/")
-    return value if value.lower().startswith(("http://", "https://")) and " " not in value else ""
+    if not value.lower().startswith(("http://", "https://")):
+        return ""
+    if any(c in "\"'<>`\\" or c.isspace() or unicodedata.category(c) in ("Cc", "Cf") for c in value):
+        return ""
+    try:
+        return value if urlsplit(value).hostname else ""
+    except ValueError:
+        return ""
 
 
 @dataclass(frozen=True, slots=True)

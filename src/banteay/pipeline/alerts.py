@@ -59,6 +59,7 @@ WITHHELD_QUERY = "(internal value withheld)"
 #: getUpdates offset per bot, in memory. Telegram forgets confirmed updates on its side, so a restart
 #: only means the next call reads what has not been confirmed yet; recording a chat twice is harmless.
 _offsets: dict[str, int] = {}
+_usernames: dict[str, str] = {}          # bot id -> @username (getMe), asked once per process
 _offsets_lock = threading.Lock()
 
 
@@ -102,11 +103,18 @@ def discover_chats(session: Session, *, client: httpx.Client | None = None, key_
     now = now or _now()
     result = DiscoverResult()
     for ev in telegram.chat_events(updates):
-        change = record_chat_event(session, ev.chat_id, chat_type=ev.chat_type, title=ev.title, present=ev.present,
-                                   migrate_to=ev.migrate_to, now=now)
+        # each event on its own savepoint: one that cannot be stored is skipped and logged, and the
+        # offset still moves past it, so it is never retried for ever (fuzz finding: poison update)
+        try:
+            with session.begin_nested():
+                change = record_chat_event(session, ev.chat_id, chat_type=ev.chat_type, title=ev.title,
+                                           present=ev.present, migrate_to=ev.migrate_to, now=now)
+        except Exception as exc:
+            log.warning("telegram update %s skipped: %s", ev.update_id, type(exc).__name__)
+            continue
         if change:
             result.changes.append(change)
-    ids = [u["update_id"] for u in updates if isinstance(u.get("update_id"), int)]
+    ids = [i for i in (telegram._int(u.get("update_id")) for u in updates) if i is not None]
     if ids:
         with _offsets_lock:
             _offsets[bot] = max(ids) + 1
@@ -167,7 +175,8 @@ def build_findings(session: Session, summary: dict[str, Any], hits: list[dict[st
             else:
                 withheld += 1
         elif h["kind"] == "report" and rules.ALERT_ON_NEW_REPORTS:
-            if reports.get(h["ref_id"], "clear") in RESTRICTED_TLP:
+            # TLP, and a title that is itself an internal value (fuzz finding F6)
+            if reports.get(h["ref_id"], "clear") in RESTRICTED_TLP or not _sendable(h["label"]):
                 withheld += 1
             else:
                 findings.append(messages.report_finding(h["label"], d.get("source")))
@@ -239,21 +248,52 @@ def alert_after_run(session: Session, schedule: ScheduledSearch, job: Job, *, cl
     return _record(session, job, sent.status, reason, now, chat_id=chat_id, message_id=sent.message_id)
 
 
+def _bot_username(client: httpx.Client | None, token: str) -> str:
+    """The bot's @username, asked once per process (getMe) and then remembered."""
+    bot = token.split(":", 1)[0]
+    with _offsets_lock:
+        if bot in _usernames:
+            return _usernames[bot]
+    me, error = telegram.get_me(client, token)
+    name = str(me.get("username") or "")
+    if not error and name:
+        with _offsets_lock:
+            _usernames[bot] = name
+    return name
+
+
 def send_test(session: Session, *, client: httpx.Client | None = None, key_for: KeyFor = secret,
               now: dt.datetime | None = None) -> dict[str, Any]:
-    """Discover chats, then send "connected" to the team chat. The caller commits (discovery writes)."""
-    found = discover_chats(session, client=client, key_for=key_for, now=now)
-    if found.error:
-        return {"status": "failed", "reason": found.error, "changes": found.changes}
+    """Send "connected" to the team chat. The caller commits (discovery writes).
+
+    Speed [measured 2026-10-11, ~215 ms round trip to Telegram]: each new HTTPS connection costs
+    ~0.6 s, and Telegram delays every other getUpdates by ~3 s when they come seconds apart (the
+    scheduler polls each minute). So: discovery only when there is no team chat yet (the scheduler
+    and "Check for groups" find new groups), the bot's name is remembered, and one connection
+    serves every call. 2.3 s (up to ~5.3 s) became one sendMessage."""
     token = key_for(TOKEN_KEY)
-    chat = active_chat(session)
-    if chat is None:
-        return {"status": "failed", "changes": found.changes,
-                "reason": "No team chat yet. Add the bot to the group (or, if it is already there, send "
-                          "/start@<bot username> in the group), then try again."}
-    me, _ = telegram.get_me(client, token)
-    sent = telegram.send_message(client, token, chat.chat_id,
-                                 messages.connected_alert(chat_title=chat.title, bot_username=str(me.get("username") or "")))
+    problem = telegram.token_problem(token)
+    if problem:
+        return {"status": "failed", "reason": problem, "changes": []}
+    own = client is None
+    active = client or httpx.Client(timeout=telegram.TIMEOUT_SECONDS)
+    try:
+        changes: list[str] = []
+        chat = active_chat(session)
+        if chat is None:
+            found = discover_chats(session, client=active, key_for=key_for, now=now)
+            if found.error:
+                return {"status": "failed", "reason": found.error, "changes": found.changes}
+            changes, chat = found.changes, active_chat(session)
+        if chat is None:
+            return {"status": "failed", "changes": changes,
+                    "reason": "No team chat yet. Add the bot to the group (or, if it is already there, send "
+                              "/start@<bot username> in the group), then try again."}
+        text_ = messages.connected_alert(chat_title=chat.title, bot_username=_bot_username(active, token))
+        sent = telegram.send_message(active, token, chat.chat_id, text_)
+    finally:
+        if own:
+            active.close()
     if sent.chat_gone:
         chat_gone(session, chat.chat_id, now=now or _now())
-    return {"status": sent.status, "reason": sent.reason, "chat": _chat_view(chat), "changes": found.changes}
+    return {"status": sent.status, "reason": sent.reason, "chat": _chat_view(chat), "changes": changes}

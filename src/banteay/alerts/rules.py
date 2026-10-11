@@ -37,7 +37,18 @@ class Decision:
     reasons: tuple[str, ...]      # why it sends; or the one reason it does not
 
 
-def worse_verdict(before: str | None, now: str | None) -> bool:
+def _verdict(value: Any) -> str | None:
+    """A verdict name, or None for anything else (fuzz finding F3: a list here raised TypeError)."""
+    return value if isinstance(value, str) else None
+
+
+def _detail(hit: Any) -> dict[str, Any]:
+    detail = hit.get("detail") if isinstance(hit, dict) else None
+    return detail if isinstance(detail, dict) else {}
+
+
+def worse_verdict(before: Any, now: Any) -> bool:
+    before, now = _verdict(before), _verdict(now)
     if not before or not now or now not in ALERT_VERDICTS:
         return False
     return VERDICT_RANK.get(now, 1) > VERDICT_RANK.get(before, 1)
@@ -57,8 +68,8 @@ def decide(status: str, summary: dict[str, Any], hits: list[dict[str, Any]]) -> 
     before, now = summary.get("verdict_before"), summary.get("verdict_now")
     if ALERT_ON_WORSE_VERDICT and worse_verdict(before, now):
         reasons.append(f"verdict got worse ({before} -> {now})")
-    new = [h for h in hits if h.get("is_new")]
-    bad = [h for h in new if h.get("kind") == "node" and (h.get("detail") or {}).get("verdict") in ALERT_VERDICTS]
+    new = [h for h in hits if isinstance(h, dict) and h.get("is_new") is True]
+    bad = [h for h in new if h.get("kind") == "node" and _verdict(_detail(h).get("verdict")) in ALERT_VERDICTS]
     if bad:
         reasons.append(f"{len(bad)} new malicious or suspicious indicator{'s' if len(bad) != 1 else ''}")
     reports = [h for h in new if h.get("kind") == "report"]

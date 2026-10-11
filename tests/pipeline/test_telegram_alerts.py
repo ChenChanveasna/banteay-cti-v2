@@ -292,3 +292,14 @@ def test_the_token_is_not_stored_anywhere(db: Session):
     db.flush()
     dump = db.execute(text("SELECT parameters::text || events::text FROM jobs WHERE id = :j"), {"j": job.id}).scalar()
     assert TOKEN not in dump and "<token>" in dump
+
+
+def test_the_test_message_is_one_request_once_the_team_chat_is_known(db: Session):
+    """Measured: getUpdates seconds after another one is delayed ~3 s by Telegram, and every new
+    connection costs ~0.6 s. So with a team chat known: no getUpdates, getMe once per process."""
+    tg = team(db)
+    alerts_mod._usernames.clear()
+    tg.calls.clear()
+    for _ in range(2):
+        assert send_test(db, client=tg.client, key_for=keys, now=T0)["status"] == "sent"
+    assert [m for m, _, _ in tg.calls] == ["getMe", "sendMessage", "sendMessage"]

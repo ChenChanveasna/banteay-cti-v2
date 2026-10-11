@@ -91,3 +91,36 @@ cannot be added to any group. Enable, add the bot, then disable.
   the tick, a crash never undoes a run, token not stored), 4 API tests (RBAC and audit, admin
   routes). Mutation check: disabling each of the log filter, defanging, escaping, the candidate rule,
   the sendability filter, the TLP filter, the first-run rule and the admin check fails a test.
+
+## Addendum (2026-10-11): latency and fuzzing
+
+**Test-message latency [measured against the real API, ~215 ms round trip to api.telegram.org].**
+Each new HTTPS connection costs ~0.6 s (TCP + TLS + request); a reused one ~0.19 s. Telegram also
+delays every other `getUpdates` by ~3 s when calls come seconds apart (3,186 ms vs 183 ms,
+alternating; 5 s apart, every call ~0.65 s); `getMe` is never delayed. The Test button did
+getUpdates + getMe + sendMessage on three connections: 2,324 ms, up to ~5.3 s with the penalty. Now
+it discovers only when no team chat is known (the scheduler polls every minute anyway), remembers
+the bot's name per process, and uses one connection: **822 ms** (1,164 ms on the first click after a
+restart). What remains is one HTTPS round trip; Telegram closes idle connections within ~5 s, so a
+kept-open client would not help clicks spaced apart.
+
+**Fuzzing (hypothesis; tests/fuzz/test_alert_fuzz.py, tests/pipeline/test_telegram_alerts_fuzz.py,
+hostile-input cases in tests/api/test_api_alerts.py).** Defects found and fixed:
+
+| # | Where | Defect | Example |
+|---|---|---|---|
+| F1 | `messages.show` | control/format characters kept: a right-to-left override or zero-width space could make a value read as something else | `\x1b`, `\u202e` |
+| F2 | `messages._fit` | length counted in Python characters, Telegram counts UTF-16 units: an emoji-heavy alert was 7,090 units and would be refused | 200 × 😈 |
+| F3 | `rules.decide` | a non-string verdict raised `TypeError` | `verdict_before=[None]` |
+| F4 | `telegram.chat_events` | ids beyond BIGINT passed on: the database write failed on every retry (a poison update blocks discovery for ever) | `update_id = 2**63` |
+| F5 | `config._public_url` | control characters accepted in the link base | `HTTP://\x1b` |
+| F6 | `pipeline/alerts.build_findings` | a report title that is itself an internal value was listed (reports were filtered by TLP only) | title `10.0.0.5` |
+| F7 | `telegram.chat_events` | a NUL byte in a group title cannot be stored: another poison update | title `\x00` |
+| F8 | `messages.show` | only http(s) was defanged; `tg://` (Telegram's own links, no dot needed) and `ftp://` stayed live | `tg://resolve?domain=x` |
+
+Also: each update is now recorded on its own savepoint, so one that cannot be stored is skipped
+and logged and the offset still moves past it. Held under fuzzing: any chat id in the URL and any
+`notify` value is a 4xx, never a 500. Deep run: 20,000 examples per pure property, 600 per database
+property, 12/12 pass (3 min 39 s). Two failures on the way were faults in the tests themselves (a
+regex that matched the defanged `[://]`, and a NUL label written straight into a table that real
+labels, read from PostgreSQL, can never contain).

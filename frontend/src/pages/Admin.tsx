@@ -1,5 +1,5 @@
 /**
- * Administration: accounts, sources, feeds, audit log. Every action here is checked and audited by the
+ * Administration: accounts, sources, feeds, Telegram alerts, audit log. Every action here is checked and audited by the
  * server (ADR 0017, 0018, 0020); the tabs are hidden from other roles only for tidiness.
  * A temporary password is shown ONCE, in the answer that created it; it is never stored in clear.
  */
@@ -15,7 +15,7 @@ export default function Admin() {
   const { can } = useAuth()
   const tabs = [
     ['users', 'Users', can('user:admin')], ['sources', 'Sources', true],
-    ['feeds', 'Feeds', true], ['audit', 'Audit log', can('audit:read')],
+    ['feeds', 'Feeds', true], ['alerts', 'Alerts', can('alert:admin')], ['audit', 'Audit log', can('audit:read')],
   ].filter(([, , ok]) => ok) as [string, string, boolean][]
   const { get, set } = useFilters()
   const tab = tabs.some(([k]) => k === get('tab')) ? get('tab') : tabs[0][0]
@@ -28,6 +28,7 @@ export default function Admin() {
       {tab === 'users' && <Users />}
       {tab === 'sources' && <Sources />}
       {tab === 'feeds' && <Feeds />}
+      {tab === 'alerts' && <Alerts />}
       {tab === 'audit' && <Audit />}
     </Box>
   )
@@ -129,6 +130,88 @@ function NewAccount({ onClose, onCreated }: { onClose: () => void; onCreated: (u
       <Button variant="contained" disabled={f.username.trim().length < 3} onClick={submit}>Create</Button>
     </DialogActions>
   </Dialog>
+}
+
+// ------------------------------------------------------------------ Telegram alerts (ADR 0028)
+interface AlertChat { chat_id: number; title: string; type: string; state: 'active' | 'candidate' | 'left'
+                      first_seen: string; last_seen: string }
+interface AlertStatus { configured: boolean; problem: string | null; public_url: string | null
+                        chat: AlertChat | null; chats: AlertChat[]; changes?: string[] }
+
+function Alerts() {
+  const { data, error, loading, reload } = useApi<AlertStatus>('/admin/alerts')
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
+  const [busy, setBusy] = useState<string | null>(null)
+
+  const act = async (what: string, path: string, done: (r: any) => string) => {   // eslint-disable-line
+    setMsg(null); setBusy(what)
+    try { setMsg({ ok: true, text: done(await request(path, { method: 'POST' })) }); reload() }
+    catch (e) { setMsg({ ok: false, text: (e as Error).message }) } finally { setBusy(null) }
+  }
+  const discover = () => act('discover', '/admin/alerts/discover', (r: AlertStatus) =>
+    r.changes?.length ? r.changes.join('; ') : r.chat ? 'Nothing changed: no group was joined or left since the last check.'
+      : 'No group found yet. Add the bot to the group (or, if it is already there, send /start@<bot> in it) and check again.')
+  const test = () => act('test', '/admin/alerts/test', (r: { status: string; reason: string; chat?: AlertChat }) => {
+    if (r.status !== 'sent') throw new Error(r.reason)
+    return `Test message sent to ${r.chat?.title || 'the team chat'}.`
+  })
+  const use = (c: AlertChat) => {
+    if (window.confirm(`Send every alert to "${c.title || c.chat_id}" from now on?`))
+      void act(`use${c.chat_id}`, `/admin/alerts/chats/${c.chat_id}/use`, () => `Alerts now go to ${c.title || c.chat_id}.`)
+  }
+  const stateChip = (st: AlertChat['state']) => <Chip size="small" label={st === 'active' ? 'team chat' : st}
+    color={st === 'active' ? 'success' : st === 'candidate' ? 'warning' : 'default'} variant={st === 'left' ? 'outlined' : 'filled'} />
+
+  return <Paper sx={{ p: 2 }}>
+    <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
+      Scheduled searches with alerts on post to the team's Telegram group when a run finds a worse verdict, a new
+      malicious or suspicious indicator, or a new report. Indicators are defanged; internal values and TLP:AMBER/RED
+      items are never sent. The group is found by itself: add the bot to it, then check for groups.
+    </Typography>
+    {msg && <Alert severity={msg.ok ? 'success' : 'error'} sx={{ mb: 1 }}>{msg.text}</Alert>}
+    <Loading loading={loading && !data} error={error} />
+    {data && <Stack spacing={2}>
+      <Stack direction={{ xs: 'column', md: 'row' }} spacing={2} alignItems={{ md: 'center' }}>
+        <Box sx={{ flex: 1 }}>
+          <Typography variant="body2" component="div"><b>Bot token:</b>{' '}
+            <Chip size="small" variant="outlined" color={data.configured ? 'success' : 'warning'}
+              label={data.configured ? 'configured' : 'not configured'} /></Typography>
+          {data.problem && <Typography variant="caption" color="text.secondary" component="div">
+            {data.problem} Set <code>TELEGRAM_BOT_TOKEN</code> in <code>.env</code> on the server and restart it.</Typography>}
+          <Typography variant="body2" sx={{ mt: 1 }}><b>Team chat:</b>{' '}
+            {data.chat ? data.chat.title || data.chat.chat_id : 'none yet'}</Typography>
+          <Typography variant="caption" color="text.secondary" component="div">
+            Link in messages: {data.public_url ?? <>none (set <code>BANTEAY_PUBLIC_URL</code>)</>}</Typography>
+        </Box>
+        <Stack direction="row" spacing={1} sx={{ flexShrink: 0 }}>
+          <Button variant="outlined" disabled={!data.configured || busy !== null} onClick={discover}>
+            {busy === 'discover' ? 'Checking…' : 'Check for groups'}</Button>
+          <Button variant="contained" disabled={!data.configured || !data.chat || busy !== null} onClick={test}>
+            {busy === 'test' ? 'Sending…' : 'Send test message'}</Button>
+        </Stack>
+      </Stack>
+      {data.chats.some((c) => c.state === 'candidate') && <Alert severity="warning">
+        The bot was added to another group. It does not receive alerts unless you choose it: if you do not know that group,
+        remove the bot from it, and disable "Allow Groups" for the bot in @BotFather (<code>/setjoingroups</code>).
+      </Alert>}
+      <Table size="small">
+        <TableHead><TableRow><TableCell>Group</TableCell><TableCell>State</TableCell><TableCell>Type</TableCell>
+          <TableCell>First seen</TableCell><TableCell>Last seen</TableCell><TableCell /></TableRow></TableHead>
+        <TableBody>
+          {data.chats.length === 0 && <TableRow><TableCell colSpan={6}>The bot has not been seen in any group yet.</TableCell></TableRow>}
+          {data.chats.map((c) => <TableRow key={c.chat_id}>
+            <TableCell><b>{c.title || '—'}</b> <Typography variant="caption" color="text.secondary">{c.chat_id}</Typography></TableCell>
+            <TableCell>{stateChip(c.state)}</TableCell>
+            <TableCell>{c.type}</TableCell>
+            <TableCell>{ago(c.first_seen)}</TableCell>
+            <TableCell>{ago(c.last_seen)}</TableCell>
+            <TableCell align="right">{c.state === 'candidate' &&
+              <Button disabled={busy !== null} onClick={() => use(c)}>Use as team chat</Button>}</TableCell>
+          </TableRow>)}
+        </TableBody>
+      </Table>
+    </Stack>}
+  </Paper>
 }
 
 // ------------------------------------------------------------------ sources

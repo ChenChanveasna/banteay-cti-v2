@@ -101,7 +101,7 @@ def schedule_runs(session: Session, schedule_id: int, *, limit: int = 50) -> lis
     rows = session.execute(text(
         """
         SELECT id, status::text AS status, trigger, started_at, finished_at, duration_ms,
-               parameters -> 'summary' AS summary
+               parameters -> 'summary' AS summary, parameters -> 'alert' AS alert
         FROM jobs WHERE kind = 'scheduled' AND (parameters ->> 'schedule_id')::bigint = :s
         ORDER BY started_at DESC, id DESC LIMIT :n
         """), {"s": schedule_id, "n": limit}).mappings().all()

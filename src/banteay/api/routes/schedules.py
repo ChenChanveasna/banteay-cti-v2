@@ -63,6 +63,12 @@ def _view(s: ScheduledSearch) -> dict[str, Any]:
             "is_active": s.is_active, "notify": s.notify, "created_at": s.created_at, "next_run_at": s.next_run_at}
 
 
+def _alert_view(alert: Any) -> dict[str, Any] | None:
+    """The Telegram alert result for a run (ADR 0028), without the chat id: readers see whether it
+    went, not where."""
+    return {k: alert.get(k) for k in ("status", "reason", "at")} if isinstance(alert, dict) else None
+
+
 def _run_view(job: Job) -> dict[str, Any]:
     return {"job_id": job.id, "status": job.status, "summary": job.parameters.get("summary")}
 
@@ -120,7 +126,7 @@ def run_route(job_id: int, user: CurrentUser = Depends(require("intel:read")),
         return json_safe({
             "job_id": job.id, "status": job.status, "trigger": job.trigger, "started_at": job.started_at,
             "finished_at": job.finished_at, "duration_ms": job.duration_ms, "events": job.events,
-            "summary": job.parameters.get("summary"),
+            "summary": job.parameters.get("summary"), "alert": _alert_view(job.parameters.get("alert")),
             "schedule": _view(s) if s else None,
             "hits": [{"kind": h.kind, "ref_id": h.ref_id, "label": h.label, "detail": h.detail, "is_new": h.is_new}
                      for h in run_hits(session, job.id)]})
@@ -131,7 +137,8 @@ def get_route(schedule_id: int, limit: int = Query(50, ge=1, le=200),
               user: CurrentUser = Depends(require("intel:read")), ctx: ApiContext = Depends(get_ctx)) -> dict[str, Any]:
     with ctx.session_scope() as session:
         s = _or_404(session, schedule_id)
-        return json_safe({**_view(s), "runs": schedule_runs(session, s.id, limit=limit)})
+        runs = [{**r, "alert": _alert_view(r.get("alert"))} for r in schedule_runs(session, s.id, limit=limit)]
+        return json_safe({**_view(s), "runs": runs})
 
 
 @router.patch("/{schedule_id}", summary="Rename, retime, pause or resume a scheduled search")

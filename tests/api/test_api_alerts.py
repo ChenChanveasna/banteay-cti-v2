@@ -86,3 +86,19 @@ def test_find_choose_and_test_the_team_chat(api: Api, tg: FakeTelegram):
     assert {"alert.use_chat", "alert.test"} <= actions
     for r in (found, chosen, sent, api.as_("root").get(ALERTS)):
         assert TOKEN not in r.text
+
+
+def test_a_run_shows_its_alert_result_without_the_chat_id(api: Api):
+    from banteay.db.models import Job
+    from banteay.pipeline.alerts import alert_after_run
+    from banteay.repository.schedules import get_schedule
+
+    api.user("root", "admin")
+    api.user("vic", "viewer")
+    made = api.as_("root").post(SCHEDULES, json={"name": "w", "query": "facaai3.com", "notify": True, "run_now": True}).json()
+    job_id = made["run"]["job_id"]
+    alert_after_run(api.db, get_schedule(api.db, made["id"]), api.db.get(Job, job_id), key_for=lambda env: "")
+    run = api.as_("vic").get(f"{SCHEDULES}/runs/{job_id}").json()
+    assert run["alert"]["status"] == "skipped" and "baseline" in run["alert"]["reason"] and "chat_id" not in run["alert"]
+    listed = api.as_("vic").get(f"{SCHEDULES}/{made['id']}").json()["runs"]
+    assert listed[0]["alert"]["status"] == "skipped"

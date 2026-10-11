@@ -1,6 +1,6 @@
 # ADR 0028 — Telegram alerts from scheduled searches
 
-Status: accepted (2026-10-11) · migration 012 · backend only (no UI yet)
+Status: accepted (2026-10-11) · migration 012
 
 ## Context
 
@@ -78,8 +78,12 @@ cannot be added to any group. Enable, add the bot, then disable.
   message went.
 * Discovery costs one short request per minute while a token is set. A wrong token logs one
   warning per distinct problem, not one per minute.
-* Not built: the UI (switch on the schedule page, admin panel), source-health alerts, a chat per
-  schedule, a real recorded Telegram response.
+* UI (2026-10-11): an "alerts" chip on schedules (everyone sees it), an Alerts switch on the
+  schedule page and a "Send Telegram alerts" box on the new-schedule form (admins only), the alert
+  result on each run (`GET /schedules/runs/{id}` and the runs list return `alert` without the chat
+  id), and an Admin → Alerts tab (token configured or not, team chat, other groups with "Use as team
+  chat", Check for groups, Send test message). Checked in a real browser as admin and as analyst.
+* Not built: source-health alerts, a chat per schedule, a recorded 429/403/upgrade response.
 * Tested (70): 27 rule/message unit tests incl. property tests (any input → valid HTML under 4,096;
   random runs → the rules), 22 transport tests (429/403/400/401/timeouts/garbage, malformed token
   sends nothing, token absent from results and logs), 17 database tests (discovery, hijack

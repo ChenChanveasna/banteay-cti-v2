@@ -1,10 +1,13 @@
 /**
  * Scheduled searches (ADR 0022): save a query, run it every N hours, see what is new each run.
  * Three views: the list (+ new schedule), one schedule's runs, one run's results and assessment.
+ * Telegram alerts (ADR 0028): anyone sees whether a schedule alerts and what each run's alert did;
+ * only an admin can switch it (the server refuses anyone else; hiding the control is cosmetic).
  */
 import { useState } from 'react'
 import { Alert, Box, Button, Checkbox, Chip, FormControlLabel, Link as MuiLink, MenuItem, Paper, Stack, Switch, Table,
-  TableBody, TableCell, TableHead, TableRow, TextField, Typography } from '@mui/material'
+  TableBody, TableCell, TableHead, TableRow, TextField, Tooltip, Typography } from '@mui/material'
+import NotificationsActiveIcon from '@mui/icons-material/NotificationsActive'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { request, safeUrl } from '../api'
 import { useAuth } from '../auth'
@@ -15,17 +18,19 @@ import { typeText } from '../vt'
 interface Assessment { engine: string; summary: string; findings: string[]; recommendations: { action: string; why: string }[] }
 interface RunSummary { results: number; new: number; removed: number; first_run: boolean; assessment: Assessment
                        removed_items?: { kind: string; label: string; detail: Record<string, unknown> }[] }
-interface ScheduleRow { id: number; name: string; query: string; every_hours: number; refresh: boolean; is_active: boolean
+/** What a run's Telegram alert did (ADR 0028). Absent when the schedule does not alert. */
+interface AlertResult { status: 'sent' | 'failed' | 'skipped'; reason: string; at: string }
+interface ScheduleRow { id: number; name: string; query: string; every_hours: number; refresh: boolean; is_active: boolean; notify: boolean
                         next_run_at: string; created_by: string | null; run_count: number; last_job_id: number | null
                         last_status: string | null; last_run_at: string | null; last_summary: RunSummary | null }
 interface Schedule { id: number; name: string; query: string; every_hours: number; refresh: boolean; is_active: boolean
-                     next_run_at: string; runs: { id: number; status: string; trigger: string; started_at: string
-                     duration_ms: number | null; summary: RunSummary | null }[] }
+                     notify: boolean; next_run_at: string; runs: { id: number; status: string; trigger: string; started_at: string
+                     duration_ms: number | null; summary: RunSummary | null; alert: AlertResult | null }[] }
 interface Hit { kind: 'node' | 'report'; ref_id: number; label: string; is_new: boolean
                 detail: { type?: string; lookup_key?: string; verdict?: string; score?: number; role?: string
                           rel_type?: string; url?: string; source?: string; published_at?: string } }
 interface Run { job_id: number; status: string; trigger: string; started_at: string; duration_ms: number | null
-                events: { level: string; message: string }[]; summary: RunSummary | null
+                events: { level: string; message: string }[]; summary: RunSummary | null; alert: AlertResult | null
                 schedule: { id: number; name: string; query: string } | null; hits: Hit[] }
 
 const EVERY = [1, 6, 12, 24, 72, 168]
@@ -42,6 +47,20 @@ function Diff({ s }: { s: RunSummary | null }) {
   </Stack>
 }
 
+function AlertChip({ a }: { a: AlertResult | null | undefined }) {
+  if (!a) return null
+  const look = { sent: { color: 'success', label: 'alert sent' }, failed: { color: 'error', label: 'alert failed' },
+                 skipped: { color: 'default', label: 'no alert' } }[a.status] ?? { color: 'default', label: a.status }
+  return <Tooltip title={a.reason}>
+    <Chip size="small" variant={a.status === 'skipped' ? 'outlined' : 'filled'} label={look.label}
+      color={look.color as 'success' | 'error' | 'default'} icon={a.status === 'sent' ? <NotificationsActiveIcon /> : undefined} />
+  </Tooltip>
+}
+
+const AlertsOn = () => <Tooltip title="Telegram alerts are on for this search">
+  <Chip size="small" color="info" variant="outlined" icon={<NotificationsActiveIcon />} label="alerts" sx={{ ml: 1 }} />
+</Tooltip>
+
 export default function Schedules() {
   const { id, jobId } = useParams()
   if (jobId) return <RunView id={jobId} />
@@ -53,7 +72,7 @@ function ScheduleList() {
   const { can } = useAuth()
   const navigate = useNavigate()
   const { data, error, loading } = useApi<{ schedules: ScheduleRow[] }>('/schedules')
-  const [f, setF] = useState({ name: '', query: '', every_hours: 24, refresh: true })
+  const [f, setF] = useState({ name: '', query: '', every_hours: 24, refresh: true, notify: false })
   const [msg, setMsg] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
@@ -87,6 +106,13 @@ function ScheduleList() {
                 An indicator is looked up again (one request per source). Off: stored data only. Names never spend quota.
               </Typography>
             </Box>
+            {can('alert:admin') && <Box>
+              <FormControlLabel control={<Checkbox checked={f.notify} onChange={(e) => setF({ ...f, notify: e.target.checked })} />}
+                label="Send Telegram alerts" />
+              <Typography variant="caption" color="text.secondary" component="div" sx={{ maxWidth: 220 }}>
+                The team chat gets a message when a run finds something worse or new. Admins only.
+              </Typography>
+            </Box>}
             <Button variant="contained" disabled={busy || !f.name.trim() || !f.query.trim()} onClick={create} sx={{ mt: { md: 0.5 } }}>
               {busy ? 'Running the first time…' : 'Save and run'}</Button>
           </Stack>
@@ -101,6 +127,7 @@ function ScheduleList() {
               {data.schedules.map((s) => <TableRow key={s.id} hover>
                 <TableCell><MuiLink component={Link} to={`/schedules/${s.id}`}>{s.name}</MuiLink>
                   {!s.is_active && <Chip size="small" label="paused" sx={{ ml: 1 }} />}
+                  {s.notify && <AlertsOn />}
                   <Typography variant="caption" color="text.secondary" component="div">by {s.created_by ?? '—'}</Typography></TableCell>
                 <TableCell sx={{ overflowWrap: 'anywhere' }}><code>{s.query}</code></TableCell>
                 <TableCell sx={{ whiteSpace: 'nowrap' }}>{everyText(s.every_hours)} · {s.run_count}</TableCell>
@@ -151,7 +178,7 @@ function ScheduleView({ id }: { id: string }) {
         <Paper sx={{ p: 2.5 }}>
           <Stack direction={{ xs: 'column', md: 'row' }} spacing={2} justifyContent="space-between">
             <Box>
-              <Typography variant="h5">{s.name}</Typography>
+              <Typography variant="h5">{s.name}{s.notify && <AlertsOn />}</Typography>
               <Typography variant="body2" color="text.secondary">
                 <code>{s.query}</code> · {everyText(s.every_hours)} · {s.refresh ? 'asks the sources each run' : 'uses stored data'}
                 {' '}· {s.is_active ? `next run ${ago(s.next_run_at)}` : 'paused'}
@@ -162,6 +189,9 @@ function ScheduleView({ id }: { id: string }) {
                 {[...new Set([...EVERY, s.every_hours])].sort((a, b) => a - b).map((h) => <MenuItem key={h} value={h}>{everyText(h)}</MenuItem>)}
               </TextField>
               <FormControlLabel control={<Switch checked={s.is_active} onChange={(e) => patch({ is_active: e.target.checked })} />} label="Active" />
+              {can('alert:admin') && <Tooltip title="Send a message to the team's Telegram chat when a run finds something worse or new">
+                <FormControlLabel control={<Switch checked={s.notify} onChange={(e) => patch({ notify: e.target.checked })} />} label="Alerts" />
+              </Tooltip>}
               <Button variant="contained" disabled={running} onClick={runNow}>{running ? 'Running…' : 'Run now'}</Button>
               <Button color="error" onClick={remove}>Delete</Button>
             </Stack>}
@@ -171,15 +201,16 @@ function ScheduleView({ id }: { id: string }) {
         <Section title={`Runs (${s.runs.length})`}>
           <Table size="small">
             <TableHead><TableRow><TableCell>When</TableCell><TableCell>How</TableCell><TableCell>Status</TableCell>
-              <TableCell>Result</TableCell><TableCell>Summary</TableCell></TableRow></TableHead>
+              <TableCell>Result</TableCell><TableCell>Summary</TableCell><TableCell>Alert</TableCell></TableRow></TableHead>
             <TableBody>
-              {s.runs.length === 0 && <TableRow><TableCell colSpan={5}>Not run yet.</TableCell></TableRow>}
+              {s.runs.length === 0 && <TableRow><TableCell colSpan={6}>Not run yet.</TableCell></TableRow>}
               {s.runs.map((r) => <TableRow key={r.id} hover>
                 <TableCell sx={{ whiteSpace: 'nowrap' }}><MuiLink component={Link} to={`/schedules/runs/${r.id}`}>{ago(r.started_at)}</MuiLink></TableCell>
                 <TableCell>{r.trigger === 'manual' ? 'run now' : 'on schedule'}</TableCell>
                 <TableCell><Chip size="small" variant="outlined" color={r.status === 'failed' ? 'error' : 'default'} label={r.status.replace(/_/g, ' ')} /></TableCell>
                 <TableCell><Diff s={r.summary} /></TableCell>
                 <TableCell><Typography variant="body2" color="text.secondary">{r.summary?.assessment.summary}</Typography></TableCell>
+                <TableCell><AlertChip a={r.alert} /></TableCell>
               </TableRow>)}
             </TableBody>
           </Table>
@@ -207,7 +238,9 @@ function RunView({ id }: { id: string }) {
             <code>{r.schedule?.query}</code> · {r.trigger === 'manual' ? 'run now' : 'on schedule'} · {r.status.replace(/_/g, ' ')}
             {r.duration_ms != null && ` · ${(r.duration_ms / 1000).toFixed(1)} s`}
           </Typography>
-          <Diff s={r.summary} />
+          <Stack direction="row" spacing={1} alignItems="center"><Diff s={r.summary} /><AlertChip a={r.alert} /></Stack>
+          {r.alert && <Typography variant="caption" color="text.secondary" component="div" sx={{ mt: 0.5 }}>
+            Telegram: {r.alert.status} — {r.alert.reason}</Typography>}
           {r.events.filter((e) => e.level === 'error').map((e, i) => <Alert key={i} severity="error" sx={{ mt: 1 }}>{e.message}</Alert>)}
         </Paper>
         {a && <Section title={`Assessment · ${a.engine}`}>

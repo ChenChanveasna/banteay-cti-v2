@@ -114,9 +114,11 @@ with each NVD fetch); shown beside CVSS and KEV, never folded into them.
 
 ### 5. Alerts from scheduled searches — Telegram
 
-**Next. Designed 2026-10-09, not built.** Channel decided: **Telegram** (not Discord, Slack or email).
-Everything below is the proposed design; facts about the Telegram Bot API are from its public
-documentation and are **not yet measured** here — record a real response before relying on them.
+**Backend done 2026-10-11 (ADR 0028, migration 012); UI not built.** Decisions: admins only switch
+`notify`; one team chat, **discovered from the bot's updates** (no chat id in `.env`; the first group
+wins, later groups wait for an admin); defanged values; scheduled searches only. The design below was
+the proposal; ADR 0028 is what was built. Telegram API facts are still [doc]: no real response is
+recorded until a bot token exists.
 
 * **Problem:** scheduled searches find what is new (ADR 0022), but only someone who opens the UI
   sees it.

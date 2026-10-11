@@ -562,6 +562,7 @@ class ScheduledSearch(Base):
     created_at: Mapped[dt.datetime] = mapped_column(TS, server_default=func.now())
     updated_at: Mapped[dt.datetime] = mapped_column(TS, server_default=func.now())
     next_run_at: Mapped[dt.datetime] = mapped_column(TS, server_default=func.now())
+    notify: Mapped[bool] = mapped_column(Boolean, default=False)   # Telegram alerts (migration 012)
 
 
 class ScheduledRunHit(Base):
@@ -615,3 +616,17 @@ class NodeTag(Base):
     user_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("users.id", ondelete="SET NULL"))
     username: Mapped[str] = mapped_column(Text, default="")
     created_at: Mapped[dt.datetime] = mapped_column(TS, server_default=func.now())
+
+
+class AlertChat(Base):
+    """A Telegram group the alert bot is in, found from its updates (migration 012, ADR 0028).
+    state: active (the team chat, at most one) | candidate (waits for an admin) | left."""
+
+    __tablename__ = "alert_chats"
+
+    chat_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    title: Mapped[str] = mapped_column(Text, default="")
+    chat_type: Mapped[str] = mapped_column(Text)
+    state: Mapped[str] = mapped_column(Text)
+    first_seen: Mapped[dt.datetime] = mapped_column(TS, server_default=func.now())
+    last_seen: Mapped[dt.datetime] = mapped_column(TS, server_default=func.now())

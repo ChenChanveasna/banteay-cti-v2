@@ -9,7 +9,7 @@ Roles are fixed in code, not rows in a table. Three roles cover the product:
     viewer   read what is already in the database - never spends a source's quota
     analyst  + look indicators up at the sources, Refresh, expand the graph, run batches,
                give an indicator a verdict, write notes and tags
-    admin    + manage accounts, run the feeds, read the audit log
+    admin    + manage accounts, run the feeds, read the audit log, Telegram alerts (ADR 0028)
 
 Tokens are short-lived signed JWTs (HS256) carrying the user id and the account's
 `token_version`. Every request re-reads the account, so a disabled account, a new role or a new
@@ -37,7 +37,7 @@ PERMISSIONS: dict[str, frozenset[str]] = {
     "analyst": frozenset({"intel:read", "lookup:fetch", "graph:expand", "batch:write", "schedule:write",
                           "annotation:write"}),
     "admin": frozenset({"intel:read", "lookup:fetch", "graph:expand", "batch:write", "schedule:write", "annotation:write",
-                        "feed:run", "source:admin", "user:admin", "audit:read"}),
+                        "feed:run", "source:admin", "user:admin", "audit:read", "alert:admin"}),
 }
 ALL_PERMISSIONS = frozenset().union(*PERMISSIONS.values())
 

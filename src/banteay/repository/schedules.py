@@ -32,11 +32,12 @@ def _check(name: str | None, query: str | None, every_seconds: int | None) -> No
 
 
 def create_schedule(session: Session, *, name: str, query: str, every_seconds: int, refresh: bool = True,
-                    created_by: int | None = None, now: dt.datetime | None = None) -> ScheduledSearch:
+                    created_by: int | None = None, now: dt.datetime | None = None,
+                    notify: bool = False) -> ScheduledSearch:
     """A new schedule, due at once (`now`), so its first run records the baseline."""
     _check(name, query, every_seconds)
     row = ScheduledSearch(name=name.strip(), query=query.strip(), every_seconds=every_seconds, refresh=refresh,
-                          is_active=True, created_by=created_by)
+                          is_active=True, created_by=created_by, notify=notify)
     if now is not None:
         row.next_run_at = now
     session.add(row)
@@ -46,13 +47,14 @@ def create_schedule(session: Session, *, name: str, query: str, every_seconds: i
 
 def update_schedule(session: Session, row: ScheduledSearch, *, name: str | None = None,
                     every_seconds: int | None = None, refresh: bool | None = None,
-                    is_active: bool | None = None, now: dt.datetime | None = None) -> list[str]:
+                    is_active: bool | None = None, notify: bool | None = None,
+                    now: dt.datetime | None = None) -> list[str]:
     """Change what was given; returns the names of the fields that changed. The query cannot change:
     a different query would make the next diff meaningless (make a new schedule instead)."""
     _check(name, None, every_seconds)
     changed = []
     for field, value in (("name", name.strip() if name is not None else None), ("every_seconds", every_seconds),
-                         ("refresh", refresh), ("is_active", is_active)):
+                         ("refresh", refresh), ("is_active", is_active), ("notify", notify)):
         if value is not None and getattr(row, field) != value:
             setattr(row, field, value)
             changed.append(field)
@@ -78,7 +80,7 @@ def list_schedules(session: Session) -> list[dict[str, Any]]:
     """Every schedule with its last run's outcome, newest first."""
     rows = session.execute(text(
         """
-        SELECT s.id, s.name, s.query, s.every_seconds, s.refresh, s.is_active, s.created_at, s.next_run_at,
+        SELECT s.id, s.name, s.query, s.every_seconds, s.refresh, s.is_active, s.notify, s.created_at, s.next_run_at,
                u.username AS created_by,
                (SELECT count(*) FROM jobs j WHERE j.kind = 'scheduled'
                   AND (j.parameters ->> 'schedule_id')::bigint = s.id) AS run_count,

@@ -43,6 +43,11 @@ def _int(name: str, default: int) -> int:
         return default
 
 
+def _public_url(value: str) -> str:
+    value = value.strip().rstrip("/")
+    return value if value.lower().startswith(("http://", "https://")) and " " not in value else ""
+
+
 @dataclass(frozen=True, slots=True)
 class Settings:
     dsn: str = field(
@@ -110,6 +115,11 @@ class Settings:
     #: Wrong passwords in a row before an account is locked, and for how long.
     login_max_failures: int = field(default_factory=lambda: _int("BANTEAY_LOGIN_MAX_FAILURES", 5))
     login_lock_seconds: int = field(default_factory=lambda: _int("BANTEAY_LOGIN_LOCK_SECONDS", 900))
+
+    # ------------------------------------------------------------ alerts (ADR 0028)
+    #: Where people open Banteay (the UI), for the "Open this run" link in a Telegram alert, e.g.
+    #: https://banteay.example.org. Unset or not http(s): messages carry no link.
+    public_url: str = field(default_factory=lambda: _public_url(os.environ.get("BANTEAY_PUBLIC_URL", "")))
 
 
 settings = Settings()

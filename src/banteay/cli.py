@@ -22,6 +22,11 @@
     banteay lookup "APT29"     free text searches names and aliases ("Cozy Bear", "LockBit", "T1059")
     banteay graph <value>      the relationship graph around an indicator or name (database only)
     banteay expand <value> <source> <group> [--more]   fetch one page of a relationship group
+    banteay alert status       Telegram alerts: configured or not, the team chat, other groups
+    banteay alert discover     read the bot's updates now: record the groups it joined or left
+    banteay alert use <chat>   make that group the team chat
+    banteay alert test         send a test message to the team chat
+    banteay alert notify <schedule id> on|off   alerts for one scheduled search
 """
 
 from __future__ import annotations
@@ -448,6 +453,62 @@ def cmd_source(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_alert(args: argparse.Namespace) -> int:
+    """Telegram alerts (ADR 0028). Someone with this shell has the database, so no role check here."""
+    from .pipeline.alerts import alerts_status, discover_chats, send_test
+    from .repository.alert_chats import AlertChatError, use_chat
+    from .repository.schedules import get_schedule, update_schedule
+
+    with session_scope() as session:
+        if args.action == "discover":
+            found = discover_chats(session)
+            for change in found.changes:
+                print(f"  {change}")
+            if found.error:
+                print(f"  ! {found.error}", file=sys.stderr)
+                return 1
+            if not found.changes:
+                print("  no new group events (add the bot to the group, or send /start@<bot> in it)")
+        elif args.action == "use":
+            try:
+                chat = use_chat(session, int(args.target or 0), now=_utcnow())
+            except (AlertChatError, ValueError) as exc:
+                print(f"  ! {exc}", file=sys.stderr)
+                return 2
+            print(f"  alerts now go to {chat.title or chat.chat_id}")
+        elif args.action == "test":
+            result = send_test(session)
+            for change in result.get("changes", []):
+                print(f"  {change}")
+            if result["status"] != "sent":
+                print(f"  ! not sent: {result['reason']}", file=sys.stderr)
+                return 1
+            print(f"  test message sent to {result['chat']['title'] or result['chat']['chat_id']}")
+        elif args.action == "notify":
+            schedule = get_schedule(session, int(args.target)) if (args.target or "").isdigit() else None
+            if schedule is None or args.state not in ("on", "off"):
+                print("  usage: banteay alert notify <schedule id> on|off", file=sys.stderr)
+                return 2
+            update_schedule(session, schedule, notify=args.state == "on", now=_utcnow())
+            print(f"  {schedule.name}: Telegram alerts {args.state}")
+        status = alerts_status(session)
+    print(f"  telegram   {'configured' if status['configured'] else status['problem']}")
+    chat = status["chat"]
+    print(f"  team chat  {chat['title'] + ' (' + str(chat['chat_id']) + ')' if chat else 'none yet'}")
+    for c in status["chats"]:
+        if c["state"] != "active":
+            print(f"  {c['state']:<10} {c['title'] or '-'} ({c['chat_id']})")
+    if not status["public_url"]:
+        print("  link       none (set BANTEAY_PUBLIC_URL to add an 'Open this run' link)")
+    return 0
+
+
+def _utcnow() -> Any:
+    import datetime as dt
+
+    return dt.datetime.now(dt.UTC)
+
+
 def cmd_feed(args: argparse.Namespace) -> int:
     from .pipeline import default_feed_adapters, feed_schedule, run_due_feeds, run_feed
 
@@ -754,6 +815,12 @@ def main(argv: list[str] | None = None) -> int:
     src.add_argument("action", choices=["list", "enable", "disable"])
     src.add_argument("slug", nargs="?", help="which source (see: banteay source list)")
     src.set_defaults(func=cmd_source)
+
+    alert = sub.add_parser("alert", help="Telegram alerts from scheduled searches: status, team chat, test")
+    alert.add_argument("action", choices=["status", "discover", "use", "test", "notify"])
+    alert.add_argument("target", nargs="?", help="use: the chat id; notify: the schedule id")
+    alert.add_argument("state", nargs="?", help="notify: on or off")
+    alert.set_defaults(func=cmd_alert)
 
     analyse = sub.add_parser("analyse", help="a written threat assessment of what is stored (no source is queried)")
     analyse.add_argument("value", help="an indicator, CVE or ATT&CK id that has been looked up")

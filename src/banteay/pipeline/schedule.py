@@ -153,6 +153,7 @@ class FeedScheduler:
         self._key_for, self._clock = key_for, clock
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
+        self._last_alert_error = ""
 
     def start(self) -> None:
         self._thread = threading.Thread(target=self._loop, name="feed-scheduler", daemon=True)
@@ -163,6 +164,24 @@ class FeedScheduler:
         if self._thread is not None:
             self._thread.join(timeout)
 
+    def _discover_chats(self, session: Session) -> None:
+        from .alerts import TOKEN_KEY, discover_chats
+
+        if not self._key_for(TOKEN_KEY):
+            return                       # alerts not configured: no request, no log line
+        try:
+            found = discover_chats(session, key_for=self._key_for, now=self._clock())
+            session.commit()
+        except Exception:
+            session.rollback()
+            log.exception("telegram chat discovery failed")
+            return
+        for change in found.changes:
+            log.info("telegram: %s", change)
+        if found.error and found.error != self._last_alert_error:
+            log.warning("telegram chat discovery: %s", found.error)     # once per distinct problem
+        self._last_alert_error = found.error
+
     def _loop(self) -> None:
         while not self._stop.is_set():
             session = self._factory()
@@ -170,6 +189,9 @@ class FeedScheduler:
                 ran = run_due_feeds(session, self._adapters(), key_for=self._key_for, clock=self._clock)
                 for r in ran or ():
                     log.info("scheduled feed %s: %s", r.source, r.status)
+                # the Telegram groups the alert bot is in (ADR 0028): every tick, because Telegram keeps
+                # a "bot was added" update for 24 hours only
+                self._discover_chats(session)
                 # then the analysts' scheduled searches (ADR 0022), under their own lock
                 from .scheduled import run_due_schedules
 

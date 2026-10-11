@@ -42,6 +42,7 @@ from ..repository import finish_job, log_event, start_job
 from ..repository.browse import list_reports
 from ..repository.reads import reports_for_node
 from ..repository.schedules import due_schedules, previous_run, run_hits, save_hits
+from .alerts import alert_after_run
 from .feeds import KeyFor
 from .lookup import lookup
 
@@ -168,6 +169,8 @@ def run_schedule(session: Session, schedule: ScheduledSearch, *, trigger: str = 
     job.parameters = {**job.parameters, "summary": {
         "results": len(hits), "new": sum(h["is_new"] for h in hits), "removed": len(removed),
         "first_run": before_id is None, "previous_job_id": before_id, "removed_items": removed[:50],
+        "verdict_before": verdict_before,
+        "verdict_now": next((h["detail"].get("verdict") for h in hits if h["detail"].get("role") == "subject"), None),
         "assessment": assessment}}
     log_event(session, job, level="info", message=message)
     finish_job(session, job)
@@ -176,8 +179,9 @@ def run_schedule(session: Session, schedule: ScheduledSearch, *, trigger: str = 
 
 def run_due_schedules(session: Session, *, adapters: Sequence[Any] | None = None, key_for: KeyFor = secret,
                       clock: Callable[[], dt.datetime] = lambda: dt.datetime.now(UTC),
-                      nvd_adapter: Any = None) -> list[Job] | None:
-    """One tick: run every due schedule, committing after each. None: another process holds the lock."""
+                      nvd_adapter: Any = None, alert_client: Any = None) -> list[Job] | None:
+    """One tick: run every due schedule, committing after each, then its Telegram alert (ADR 0028),
+    committed on its own. None: another process holds the lock."""
     engine = session.get_bind().engine
     with engine.connect() as lock_conn:
         if not lock_conn.scalar(text("SELECT pg_try_advisory_lock(:k)"), {"k": SEARCH_LOCK}):
@@ -187,9 +191,10 @@ def run_due_schedules(session: Session, *, adapters: Sequence[Any] | None = None
             ran = []
             for schedule in due_schedules(session, now=clock()):
                 try:
-                    ran.append(run_schedule(session, schedule, adapters=adapters, key_for=key_for, now=clock(),
-                                            nvd_adapter=nvd_adapter))
+                    job = run_schedule(session, schedule, adapters=adapters, key_for=key_for, now=clock(),
+                                       nvd_adapter=nvd_adapter)
                     session.commit()
+                    ran.append(job)
                 except Exception:
                     # something outside the run's own error handling (the database): roll back, then
                     # still move the schedule on so it is not retried every tick
@@ -197,6 +202,13 @@ def run_due_schedules(session: Session, *, adapters: Sequence[Any] | None = None
                     log.exception("scheduled search %s crashed", schedule.id)
                     schedule.next_run_at = clock() + dt.timedelta(seconds=schedule.every_seconds)
                     session.commit()
+                    continue
+                try:      # after the run's commit: a Telegram problem can never undo the run
+                    alert_after_run(session, schedule, job, client=alert_client, key_for=key_for, now=clock())
+                    session.commit()
+                except Exception:
+                    session.rollback()
+                    log.exception("telegram alert for scheduled search %s failed", schedule.id)
             return ran
         finally:
             lock_conn.execute(text("SELECT pg_advisory_unlock(:k)"), {"k": SEARCH_LOCK})

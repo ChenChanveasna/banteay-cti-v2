@@ -9,6 +9,7 @@
     reserve()         spend from a source's request budget before making the request
     run_due_feeds()   one scheduler tick: collect every feed whose interval has passed (FeedScheduler loops it)
     run_schedule()    one run of a scheduled search, diffed against the previous run (run_due_schedules() ticks)
+    alerts.*          Telegram alerts after a scheduled run, and discovery of the team chat (ADR 0028)
 
 Layer 4 may import layers 0-3. The threading rule (ADR 0002) is what shapes it: adapters run
 on worker threads and see only plain data; every database write happens on the calling thread.

@@ -13,8 +13,9 @@ import { Alert, Box, Button, Chip, CircularProgress, Link as MuiLink, List, List
   Stack, Table, TableBody, TableCell, TableHead, TableRow, Tooltip, Typography } from '@mui/material'
 import HubIcon from '@mui/icons-material/HubOutlined'
 import RefreshIcon from '@mui/icons-material/Refresh'
+import DownloadIcon from '@mui/icons-material/Download'
 import { Link, useSearchParams } from 'react-router-dom'
-import { ApiError, request, safeUrl } from '../api'
+import { ApiError, request, safeUrl, token } from '../api'
 import type { Analyst, Assessment, CaseFile, Decay, LookupResult } from '../api'
 import AnalystPanel from './AnalystPanel'
 import { useAuth } from '../auth'
@@ -162,6 +163,39 @@ function decayText(d: Decay): string {
     + 'The score and verdict are unchanged. Refresh re-checks the sources.'
 }
 
+/** "Download as STIX" (ADR 0029). The route needs the token, so the file is fetched and saved rather
+ *  than opened as a plain link. Internal values and TLP:AMBER/RED data are never in it (server-side). */
+function StixButton({ lookupKey }: { lookupKey: string }) {
+  const [state, setState] = useState<{ busy: boolean; note: string | null; error: boolean }>({ busy: false, note: null, error: false })
+  const download = async () => {
+    setState({ busy: true, note: null, error: false })
+    try {
+      const res = await fetch(`/api/v1/export/stix?q=${encodeURIComponent(lookupKey)}`,
+        { headers: { Authorization: `Bearer ${token.get()}` } })
+      if (!res.ok) {
+        const body = await res.json().catch(() => null)
+        setState({ busy: false, note: body?.error?.message ?? `Export failed (${res.status})`, error: true }); return
+      }
+      const name = /filename="([^"]+)"/.exec(res.headers.get('content-disposition') ?? '')?.[1] ?? 'banteay.stix.json'
+      const withheld = Number(res.headers.get('x-banteay-withheld') ?? 0)
+      const a = document.createElement('a')
+      a.href = URL.createObjectURL(await res.blob())
+      a.download = name
+      a.click()
+      URL.revokeObjectURL(a.href)
+      setState({ busy: false, error: false, note: withheld
+        ? `${withheld} related item${withheld > 1 ? 's were' : ' was'} left out (internal value or TLP:AMBER/RED).` : null })
+    } catch { setState({ busy: false, note: 'The server cannot be reached.', error: true }) }
+  }
+  return <>
+    <Tooltip title="STIX 2.1 bundle for OpenCTI, MISP or a SIEM: this indicator, its relationships, actors, ATT&CK techniques and reports">
+      <Button sx={{ mt: 1, mr: 1 }} variant="outlined" disabled={state.busy} onClick={download}
+        startIcon={state.busy ? <CircularProgress size={14} /> : <DownloadIcon />}>STIX</Button>
+    </Tooltip>
+    {state.note && <Typography variant="caption" component="div" color={state.error ? 'error' : 'text.secondary'}>{state.note}</Typography>}
+  </>
+}
+
 function CaseFileView({ c, message, busy, cooldown, canRefresh, onRefresh, assessment, onAnalyst }: {
   c: CaseFile; message: string; busy: boolean; cooldown: number; canRefresh: boolean
   onRefresh: () => void; assessment: Assessment | null; onAnalyst: (a: Analyst) => void
@@ -229,6 +263,7 @@ function CaseFileView({ c, message, busy, cooldown, canRefresh, onRefresh, asses
             </Tooltip>}
             <Button sx={{ mt: 1, mr: 1 }} variant="outlined" startIcon={<HubIcon />} component={Link}
               to={graphLink(ind.lookup_key)}>Graph</Button>
+            {!ind.block_reason && <StixButton lookupKey={ind.lookup_key} />}
             {canRefresh && ind.sendable && (
               <Button sx={{ mt: 1 }} variant="outlined" startIcon={busy ? <CircularProgress size={14} /> : <RefreshIcon />}
                 disabled={busy || cooldown > 0} onClick={onRefresh}>

@@ -179,6 +179,9 @@ chat id, put `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` in `.env` (never in `.e
 
 ### 6. STIX 2.1 export
 
+**Done 2026-10-11 (ADR 0029, no migration).** One case file per export; internal values and
+TLP:AMBER/RED left out; any logged-in user, audited. 0 errors from the OASIS validator on real exports.
+
 * **Problem:** results cannot go into other tools (OpenCTI, MISP, a SIEM). Only batch CSV exists.
 * **Feature:** "Download as STIX" on a case file: the indicator, its relationships, actors and
   ATT&CK techniques in the standard format.

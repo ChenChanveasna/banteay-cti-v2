@@ -62,6 +62,10 @@ trademark of The MITRE Corporation, used nominatively.
 | pydantic | MIT |
 | httpx | BSD-3-Clause |
 | defusedxml | PSF-2.0 |
+| stix2, stix2-patterns (OASIS Open, STIX 2.1 export) | BSD-3-Clause |
+| antlr4-python3-runtime (used by stix2-patterns) | BSD-3-Clause |
+| simplejson, pytz (used by stix2) | MIT |
+| requests (used by stix2; not called by Banteay) | Apache-2.0 |
 | pytest, pytest-cov | MIT |
 | hypothesis | MPL-2.0 (development only, not shipped) |
 | ruff | MIT (development only) |

@@ -27,6 +27,7 @@
     banteay alert use <chat>   make that group the team chat
     banteay alert test         send a test message to the team chat
     banteay alert notify <schedule id> on|off   alerts for one scheduled search
+    banteay export stix <value> [-o file]   the case file as a STIX 2.1 bundle (database only)
 """
 
 from __future__ import annotations
@@ -503,6 +504,31 @@ def cmd_alert(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_export(args: argparse.Namespace) -> int:
+    """STIX 2.1 export (ADR 0029). Same rules as the API: internal values and TLP:AMBER/RED never exported."""
+    import json
+    from pathlib import Path
+
+    from .indicators import IocType, detect
+    from .pipeline.stix import ExportRefused, export_stix
+
+    indicator = detect(args.value)
+    if indicator.type is IocType.KEYWORD:
+        print("  ! free text cannot be exported: give an indicator, CVE or ATT&CK id", file=sys.stderr)
+        return 2
+    with session_scope() as session:
+        try:
+            out = export_stix(session, indicator)
+        except ExportRefused as exc:
+            print(f"  ! {exc}", file=sys.stderr)
+            return 2
+    path = Path(args.output or out.filename)
+    path.write_text(json.dumps(out.bundle, indent=2), encoding="utf-8")
+    print(f"  wrote {path} ({len(out.bundle['objects'])} STIX objects"
+          + (f", {out.withheld} withheld: internal or TLP:AMBER/RED" if out.withheld else "") + ")")
+    return 0
+
+
 def _utcnow() -> Any:
     import datetime as dt
 
@@ -821,6 +847,12 @@ def main(argv: list[str] | None = None) -> int:
     alert.add_argument("target", nargs="?", help="use: the chat id; notify: the schedule id")
     alert.add_argument("state", nargs="?", help="notify: on or off")
     alert.set_defaults(func=cmd_alert)
+
+    export = sub.add_parser("export", help="export a case file (STIX 2.1)")
+    export.add_argument("format", choices=["stix"])
+    export.add_argument("value", help="an indicator, CVE or ATT&CK id already in the database")
+    export.add_argument("-o", "--output", help="file to write (default banteay-<value>.stix.json)")
+    export.set_defaults(func=cmd_export)
 
     analyse = sub.add_parser("analyse", help="a written threat assessment of what is stored (no source is queried)")
     analyse.add_argument("value", help="an indicator, CVE or ATT&CK id that has been looked up")

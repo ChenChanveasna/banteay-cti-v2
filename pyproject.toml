@@ -20,6 +20,8 @@ dependencies = [
     "uvicorn>=0.30",
     "PyJWT>=2.8",
     "bcrypt>=4.1",
+    # STIX 2.1 export (ADR 0029): the OASIS library builds and validates every object
+    "stix2>=3.0,<4",
 ]
 
 [project.optional-dependencies]
@@ -90,5 +92,5 @@ module = "banteay.indicators.*"
 disallow_untyped_defs = true
 
 [[tool.mypy.overrides]]
-module = ["defusedxml", "defusedxml.*"]
+module = ["defusedxml", "defusedxml.*", "stix2", "stix2.*", "stix2patterns.*"]
 ignore_missing_imports = true   # no type stubs published

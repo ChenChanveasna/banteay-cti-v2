@@ -12,9 +12,14 @@ Decisions confirmed by the user on 2026-10-11: only admins switch alerts on; one
 sent defanged; scheduled searches only (no source-health alerts yet). Also asked for: **the bot finds
 the group by itself**, with no chat id typed into `.env`.
 
-Facts about the Bot API are from its public documentation [doc]; no real response is recorded yet
-(no token). `tests/pipeline/telegram_fake.py` is shaped after the documentation and must be checked
-against a real recording once a token exists.
+Facts about the Bot API were first taken from its public documentation, then **measured on
+2026-10-11** with the real bot: `getMe` answered; after the bot was added to a group, `getUpdates`
+returned one `my_chat_member` and one `message` update, both parsed as the group being joined; the
+test message and a real run alert were delivered (`sendMessage` → `message_id`). Every key the parser
+reads exists in the real updates; `tests/pipeline/telegram_fake.py` matches them (its extra `text`
+key is unused). Not yet observed live: 429, 403, the supergroup upgrade (still [doc]).
+**Gotcha:** with "Allow Groups" disabled in @BotFather (`can_join_groups: false` in `getMe`) the bot
+cannot be added to any group. Enable, add the bot, then disable.
 
 ## Decision
 

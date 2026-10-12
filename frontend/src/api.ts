@@ -95,7 +95,7 @@ export interface Edge {
 export interface CaseFile {
   node_id: number
   indicator: { type: string; value: string; display: string; lookup_key: string; sendable: boolean
-               block_reason: string | null; notes: string[] }
+               block_reason: string | null; notes: string[]; tlp: string | null }
   aggregate: { verdict: string; score: number | null; confidence: number; disagreement: boolean
                benign_context: boolean; opinions: Opinion[]; silent: Opinion[]; rationale: string[]
                decay: Decay | null }

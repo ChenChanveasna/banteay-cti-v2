@@ -192,7 +192,8 @@ def build_casefile(
         indicator={"raw": indicator.raw, "type": indicator.type.value, "value": indicator.value,
                    "display": indicator.display or indicator.value, "lookup_key": indicator.lookup_key,
                    "sendable": indicator.is_sendable, "block_reason": indicator.outbound_block_reason,
-                   "notes": list(indicator.notes), "first_seen": (observable or {}).get("first_seen")},
+                   "notes": list(indicator.notes), "first_seen": (observable or {}).get("first_seen"),
+                   "tlp": (observable or {}).get("tlp")},   # None for an entity (ADR 0031)
         node_id=node_id, served_from=served_from,
         aggregate=aggregate(opinions, report_publishers(session, node_id), [x for x in listed if is_counterweight(x)],
                             now=now, ioc_type=indicator.type.value),

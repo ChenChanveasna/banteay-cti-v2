@@ -200,6 +200,12 @@ def test_green_data_is_marked_green_not_white(db: Session, domain: int):
     out = export_stix(db, detect("facaai3.com"))
     ind = next(o for o in objects(out.bundle, "indicator") if "facaai3.com" in o["pattern"])
     assert ind["object_marking_refs"] == [stix2.TLP_GREEN.id]
+    # and the lookup page gets it to show (the TLP chip)
+    from banteay.pipeline.casefile import build_casefile
+    case = build_casefile(db, detect("facaai3.com"))
+    assert case is not None and case.indicator["tlp"] == "green"
+    ip = build_casefile(db, detect("154.23.182.117"))   # a neighbour: the domain's pulses do not mark it
+    assert ip is not None and ip.indicator["tlp"] == "clear"
 
 
 def test_the_backfill_migration_raises_rows_written_before_the_fix(db: Session, domain: int):

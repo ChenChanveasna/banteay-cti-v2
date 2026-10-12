@@ -165,3 +165,51 @@ def test_every_pattern_is_valid_and_quotes_are_escaped(ioc_type: str, value: str
     _, pattern = observable(ioc_type, value)
     assert run_validator(pattern, stix_version="2.1") == [], pattern
     stix2.Indicator(pattern=pattern, pattern_type="stix", valid_from="2026-01-01T00:00:00Z")
+
+
+def test_a_lookup_marks_the_indicator_with_its_sources_tlp(db: Session, monkeypatch):
+    """ADR 0031: the TLP of an OTX answer reaches the observable, so the export refuses an indicator
+    known only from an AMBER pulse, and a later lookup with public pulses does not lower it again."""
+    import pipeline_helpers
+
+    real = pipeline_helpers.golden
+
+    def amber(name):
+        data = real(name)
+        if name == "otx_domain_facaai3.com.json":
+            data["pulse_info"]["pulses"][0]["TLP"] = "amber"
+        return data
+
+    monkeypatch.setattr(pipeline_helpers, "golden", amber)
+    lookup(db, "facaai3.com", adapters=default_adapters(FakeNetwork().client), key_for=ALL_KEYS)
+    db.flush()
+    with pytest.raises(ExportRefused) as refused:
+        export_stix(db, detect("facaai3.com"))
+    assert refused.value.code == "restricted_tlp"
+
+    monkeypatch.setattr(pipeline_helpers, "golden", real)
+    lookup(db, "facaai3.com", refresh=True, adapters=default_adapters(FakeNetwork().client), key_for=ALL_KEYS,
+           cooldown_seconds=0)
+    db.flush()
+    assert db.execute(text("SELECT o.tlp::text FROM observables o JOIN nodes n ON n.id = o.node_id "
+                           "WHERE n.lookup_key = 'domain:facaai3.com'")).scalar() == "amber"
+
+
+def test_green_data_is_marked_green_not_white(db: Session, domain: int):
+    """The recorded facaai3.com answer has TLP:GREEN pulses: the export must say GREEN."""
+    out = export_stix(db, detect("facaai3.com"))
+    ind = next(o for o in objects(out.bundle, "indicator") if "facaai3.com" in o["pattern"])
+    assert ind["object_marking_refs"] == [stix2.TLP_GREEN.id]
+
+
+def test_the_backfill_migration_raises_rows_written_before_the_fix(db: Session, domain: int):
+    """Migration 013 on a row the old code left at 'clear' while its OTX answer had GREEN pulses."""
+    from pathlib import Path
+
+    db.execute(text("UPDATE observables SET tlp = 'clear' WHERE node_id = :n"), {"n": domain})
+    sql = (Path(__file__).resolve().parents[2] / "db" / "migrations" / "013_observable_tlp_backfill.sql").read_text()
+    db.connection().exec_driver_sql(sql)
+    assert db.execute(text("SELECT tlp::text FROM observables WHERE node_id = :n"), {"n": domain}).scalar() == "green"
+    db.execute(text("UPDATE observables SET tlp = 'red' WHERE node_id = :n"), {"n": domain})
+    db.connection().exec_driver_sql(sql)      # never lowers
+    assert db.execute(text("SELECT tlp::text FROM observables WHERE node_id = :n"), {"n": domain}).scalar() == "red"

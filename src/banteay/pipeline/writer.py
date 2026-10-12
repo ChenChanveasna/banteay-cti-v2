@@ -113,6 +113,8 @@ def persist_answer(session: Session, job: Job, indicator: Indicator, node_id: in
                         facts=observation.facts)
         write_relations(session, node_id, source, list(observation.relations), stats)
         write_entities(session, node_id, source, list(observation.entities), stats)
+        if observation.tlp != "clear":   # a restricted answer restricts the indicator; never lowered (ADR 0031)
+            upsert_observable(session, indicator, tlp=observation.tlp)
         rate = (observation.evidence.get("volatile") or {}).get("rate_limit") or {}
         # A provider that reports its own remaining quota (AbuseIPDB) raises our local count.
         with contextlib.suppress(KeyError, TypeError, ValueError):

@@ -480,3 +480,26 @@ def test_otx_waits_longer_than_the_default_http_timeout():
     assert SPEC.timeout_seconds < settings.lookup_timeout_seconds, "the lookup must not give up first"
     assert seen[0]["read"] == SPEC.timeout_seconds
     assert result.status == "error" and f"within {SPEC.timeout_seconds:g}s" in result.summary
+
+
+# ---------------------------------------------------------------- TLP (ADR 0031)
+@pytest.mark.parametrize("labels, expected", [
+    ([], "clear"),
+    (["white"], "clear"),                  # TLP 1.0's name for clear
+    (["white", "green", "WHITE"], "green"),
+    (["green", "Amber"], "amber"),
+    (["amber+strict", "amber"], "amber+strict"),
+    (["red", "white"], "red"),
+    (["purple"], "amber"),                 # unknown label: fail closed, never public
+    ([None, "", "  "], "clear"),           # no label at all
+])
+def test_the_answer_carries_the_most_restricted_pulse_tlp(labels, expected):
+    payload = {"pulse_info": {"count": len(labels), "pulses": [
+        {"id": f"p{i}", "name": f"pulse {i}", "TLP": t} for i, t in enumerate(labels)]}}
+    assert parse_general(detect("facaai3.com"), payload).tlp == expected
+
+
+def test_real_recordings_carry_their_pulse_tlp():
+    assert general("domain").tlp == "green"        # 3 green + 1 white pulse
+    assert general("file").tlp == "clear"          # 1 white pulse
+    assert general("unknown_file").tlp == "clear"  # no pulse

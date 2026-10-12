@@ -140,6 +140,9 @@ def upsert_observable(
         "first_seen": func.least(
             Observable.__table__.c.first_seen, pg_insert(Observable.__table__).excluded.first_seen
         ),
+        # TLP only ever RISES (ADR 0031): a later write with the default `clear` must not make an
+        # indicator seen in an AMBER pulse exportable again. GREATEST follows the tlp_t enum order.
+        "tlp": func.greatest(Observable.__table__.c.tlp, pg_insert(Observable.__table__).excluded.tlp),
     }
     for field_name, supplied in (
         ("verdict", verdict is not None),

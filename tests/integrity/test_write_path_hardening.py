@@ -502,3 +502,24 @@ def test_integrity_check_flags_an_unknown_but_well_shaped_edge_type(db: Session)
                     "values (:a, :b, 'resolvez-to')"), {"a": a, "b": b})
     result = next(r for r in run_checks(db) if r.check.name == "relationship_types_are_known")
     assert not result.passed
+
+
+# ------------------------------- TLP only ever rises (ADR 0031)
+def test_tlp_only_rises(db: Session) -> None:
+    """A later write may make an indicator MORE restricted, never less: an indicator once seen in a
+    TLP:AMBER pulse must not become exportable because a later lookup wrote the default `clear`."""
+    indicator = detect("evil.example.com")
+
+    def tlp() -> str:
+        db.expire_all()
+        return db.execute(text("SELECT tlp::text FROM observables")).scalar_one()
+
+    upsert_observable(db, indicator)
+    assert tlp() == "clear"
+    upsert_observable(db, indicator, tlp="amber")
+    assert tlp() == "amber"
+    upsert_observable(db, indicator)                  # a plain re-touch, default clear
+    upsert_observable(db, indicator, tlp="green")
+    assert tlp() == "amber"
+    upsert_observable(db, indicator, tlp="red")
+    assert tlp() == "red"

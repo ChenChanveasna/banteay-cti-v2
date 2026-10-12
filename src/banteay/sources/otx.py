@@ -31,6 +31,7 @@ import httpx
 
 from ..indicators import Indicator, IocType, RelType
 from ..validation.contracts import (
+    TLP_ORDER,
     EntityKind,
     EntityMention,
     Observation,
@@ -139,6 +140,18 @@ def compact_pulse(pulse: Any) -> dict[str, Any] | None:
         "references": [str(r)[:300] for r in as_list(p.get("references"))][:3],
         "indicator_count": non_negative_int(p.get("indicator_count"), maximum=MAX_COUNT),
     }
+
+
+def pulse_tlp(pulses: list[Any]) -> str:
+    """The most restricted TLP among the pulses (ADR 0031). `white` is TLP 1.0's name for `clear`;
+    a label we do not know reads as `amber`, so a typo can never make partner data public."""
+    levels = [0]
+    for p in pulses:
+        label = str(as_dict(p).get("TLP") or "").strip().lower()
+        label = "clear" if label == "white" else label
+        if label:
+            levels.append(TLP_ORDER.index(label) if label in TLP_ORDER else TLP_ORDER.index("amber"))
+    return TLP_ORDER[max(levels)]
 
 
 def _is_attributed(pulse: dict[str, Any]) -> bool:
@@ -267,6 +280,7 @@ def parse_general(indicator: Indicator, payload: dict[str, Any], *, latency_ms: 
         "verdict": verdict,
         "score": score,
         "summary": _summary(indicator, total, attributed, benign, entries),
+        "tlp": pulse_tlp(as_list(info.get("pulses"))),   # every pulse, not only the 50 kept
         "facts": ip_facts(payload) if indicator.type in _IPS else {},
         "evidence": {
             "pulse_count": total,

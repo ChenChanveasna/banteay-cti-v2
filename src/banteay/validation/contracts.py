@@ -65,6 +65,9 @@ ObservationStatus = Literal[
     "ok", "not_found", "no_key", "unsupported", "rate_limited", "error"
 ]
 Verdict = Literal["unknown", "benign", "suspicious", "malicious"]
+#: Traffic Light Protocol 2.0, least to most restricted (the order of the `tlp_t` enum in 001_core.sql).
+Tlp = Literal["clear", "green", "amber", "amber+strict", "red"]
+TLP_ORDER: tuple[str, ...] = ("clear", "green", "amber", "amber+strict", "red")
 
 
 def _host_list(limit: int) -> tuple[BeforeValidator, BeforeValidator]:
@@ -229,6 +232,10 @@ class Observation(StrictModel):
     verdict: Verdict = "unknown"
     score: int | None = Field(default=None, ge=0, le=100)
     summary: str = Field(default="", max_length=2000)
+
+    #: How freely this answer may be shared. It marks the indicator too, and only ever raises it
+    #: (ADR 0031), so STIX export and Telegram alerts never send out what a source restricted.
+    tlp: Tlp = "clear"
 
     #: The normalised subset this platform understands and stores in a fact
     #: table. Keys are validated against the relevant *Facts contract below.

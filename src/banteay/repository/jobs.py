@@ -19,7 +19,7 @@ from ..db.models import Job, JobTarget
 
 UTC = dt.UTC
 
-VALID_KINDS = frozenset({"lookup", "batch", "feed", "scheduled"})
+VALID_KINDS = frozenset({"lookup", "batch", "feed", "scheduled", "hunt"})
 
 #: `jobs.events` is one JSONB value that is rewritten whole. Unbounded, a feed
 #: with thousands of items grew it without limit.

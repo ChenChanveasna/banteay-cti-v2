@@ -121,6 +121,8 @@ export interface CaseFile {
                    matched: string; via_host: boolean }[]
   /** The team's own verdict, notes and tags (ADR 0025); beside the aggregate, never mixed into it. */
   analyst?: Analyst
+  /** Retro-hunts that found this indicator in one of our own logs (ADR 0033), newest first. */
+  hunts?: { id: number; label: string | null; started_at: string; note: string }[]
 }
 
 export interface AnalystVerdict { id: number; verdict: string | null; reason: string; username: string; created_at: string }

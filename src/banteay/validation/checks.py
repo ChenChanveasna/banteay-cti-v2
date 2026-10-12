@@ -59,7 +59,7 @@ class CheckResult:
 
 #: Every status a `job_targets` row may have; pipeline.batch uses this set (meanings are there).
 JOB_TARGET_STATUSES = frozenset({"pending", "served", "fetched", "cooldown", "unsupported", "not_found",
-                                 "invalid", "duplicate", "error", "cancelled", "done"})
+                                 "invalid", "duplicate", "error", "cancelled", "done", "match"})
 
 CHECKS: tuple[Check, ...] = (
     # ------------------------------------------------- structural integrity

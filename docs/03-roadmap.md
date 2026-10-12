@@ -197,9 +197,10 @@ TLP:AMBER/RED left out; any logged-in user, audited. 0 errors from the OASIS val
 * **More free sources** (IntelOwl's analyzers as the model): Shodan InternetDB (no key: open ports
   and CVEs per IP) — **done 2026-10-12 (ADR 0032): context only, never a verdict**; crt.sh (certificates), RDAP (registration data), urlscan.io (free key),
   abuse.ch ThreatFox / URLhaus / MalwareBazaar (free Auth-Key, not in `.env` yet).
-* **Log retro-hunt:** paste or upload a firewall or proxy log, extract indicators with the existing
-  extractor, match them against the database, record matches as sightings (MISP "sightings").
-  Reuses the batch job code.
+* **Log retro-hunt — done 2026-10-12 (ADR 0033, migration 014).** Paste or open a firewall, proxy or
+  DNS log; its indicators are matched against the database only (nothing sent, no quota). Each hunt
+  is a `hunt` job; matches are flagged by the analyst verdict first, then the aggregate; the case
+  file shows "seen in our logs"; unknown values can be sent to a batch.
 * **Source-health panel — done 2026-10-11 (ADR 0030).** Error and timeout rate, speed and status per
   source from `jobs.events`; Admin → Source health, `banteay source health`. First finding:
   ransomware.live ran past its 15 s timeout (26.6 s).

@@ -52,6 +52,7 @@ from ..repository.search import search_entities
 from ..sources import SourceAdapter, non_answer
 from ..sources.catalogue import SPECS, register_sources
 from ..validation.contracts import Observation, RelationPage
+from .aggregate import CONTEXT_ONLY
 from .attack import attack_status, resolve_attack_id
 from .casefile import CaseFile, RefreshState, build_casefile, refresh_state
 from .feeds import sync_cve
@@ -119,6 +120,19 @@ def ensure_sources(session: Session) -> dict[str, Source]:
 # ----------------------------------------------------------------------- fan-out
 class SourceSelectionError(ValueError):
     """`only=` named a source that does not exist, is switched off, or covers nothing asked."""
+
+
+def _served(session: Session, node_id: int | None, usable: Sequence[SourceAdapter], sources: dict[str, Source]) -> bool:
+    """DB first: does this node have an answer worth serving instead of asking again?
+
+    A context-only source (ADR 0032, 0034) never judges, so its answer alone is not enough while a
+    source that does judge could still be asked: otherwise a lookup where VirusTotal and OTX failed
+    but RDAP answered would be served, verdict-less, until someone pressed Refresh."""
+    answers = answered_observations(session, node_id=node_id) if node_id is not None else []
+    if not any(a.spec.slug not in CONTEXT_ONLY for a in usable):
+        return bool(answers)
+    context_ids = {sources[slug].id for slug in CONTEXT_ONLY if slug in sources}
+    return any(o.source_id not in context_ids for o in answers)
 
 
 def _select(adapters: Sequence[SourceAdapter], indicator: Indicator, sources: dict[str, Source],
@@ -245,8 +259,7 @@ def planned_requests(
     supporting, _ = _select(adapters if adapters is not None else default_adapters(), indicator, sources, only)
     if not supporting:
         return []
-    served = node_id is not None and bool(answered_observations(session, node_id=node_id))
-    if (served and not refresh) or cooled_down():
+    if (_served(session, node_id, supporting, sources) and not refresh) or cooled_down():
         return []
     return [a.spec.slug for a in supporting
             if a.will_request(indicator, api_key=key_for(a.spec.api_key_env) if a.spec.api_key_env else None)]
@@ -316,8 +329,7 @@ def lookup(
         return LookupResult("unsupported", case, message=(
             f"Every source that covers {indicator.type.value} indicators is switched off by an admin."))
 
-    served = node_id is not None and bool(answered_observations(session, node_id=node_id))
-    if served and not refresh:
+    if _served(session, node_id, usable, sources) and not refresh:
         return LookupResult("served", build_casefile(session, indicator, **common),
                             message="Served from the database; no source was queried.")
 

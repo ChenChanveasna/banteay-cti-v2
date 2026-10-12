@@ -215,6 +215,10 @@ def render_lookup(result: object, *, colour: bool = True) -> str:
     out.append("")
     out.append("  why:")
     out.extend(f"    - {line}" for line in agg.rationale)
+    context = [s for s in case.sources if s.get("context_only") and s["status"] in ("ok", "not_found")]
+    if context:
+        out.append("  context (describes it, never judges it):")
+        out.extend(f"    - {s['name']}: {s['summary']}" for s in context)
     if case.facts and ind["type"] == "cve":
         out.append("")
         out.extend(_cve_lines(case.facts, paint))

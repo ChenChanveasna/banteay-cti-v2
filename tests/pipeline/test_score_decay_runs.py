@@ -115,7 +115,7 @@ def test_a_refresh_that_gets_the_same_answers_restores_the_confidence(db: Sessio
     assert again["confidence"] == fresh and again["decay"]["applied"] is False and again["decay"]["newest_age_days"] == 0
     rows = db.execute(text("SELECT count(*) FROM source_observations o JOIN nodes n ON n.id = o.node_id "
                            "WHERE n.lookup_key = 'domain:facaai3.com'")).scalar()
-    assert rows == 2, "VirusTotal and OTX (AbuseIPDB covers IPs only): an identical answer advances checked_at, no new row"
+    assert rows == 3, "VirusTotal, OTX and RDAP (AbuseIPDB covers IPs only): an identical answer advances checked_at, no new row"
 
 
 def test_a_partial_refresh_restores_only_what_answered(db: Session):

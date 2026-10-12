@@ -1,0 +1,500 @@
+{
+  "handle": "185.220.101.32 - 185.220.101.63",
+  "startAddress": "185.220.101.32",
+  "endAddress": "185.220.101.63",
+  "ipVersion": "v4",
+  "name": "TOR-EXIT",
+  "type": "ASSIGNED PA",
+  "country": "DE",
+  "parentHandle": "185.220.100.0 - 185.220.103.255",
+  "cidr0_cidrs": [
+    {
+      "v4prefix": "185.220.101.32",
+      "length": 27
+    }
+  ],
+  "status": [
+    "active"
+  ],
+  "entities": [
+    {
+      "handle": "FORPRIVACYNET-MNT",
+      "vcardArray": [
+        "vcard",
+        [
+          [
+            "version",
+            {},
+            "text",
+            "4.0"
+          ],
+          [
+            "fn",
+            {},
+            "text",
+            "FORPRIVACYNET-MNT"
+          ],
+          [
+            "kind",
+            {},
+            "text",
+            "individual"
+          ]
+        ]
+      ],
+      "roles": [
+        "registrant"
+      ],
+      "links": [
+        {
+          "value": "https://rdap.db.ripe.net/ip/185.220.101.34",
+          "rel": "self",
+          "href": "https://rdap.db.ripe.net/entity/FORPRIVACYNET-MNT"
+        },
+        {
+          "value": "http://www.ripe.net/data-tools/support/documentation/terms",
+          "rel": "copyright",
+          "href": "http://www.ripe.net/data-tools/support/documentation/terms"
+        }
+      ],
+      "objectClassName": "entity"
+    },
+    {
+      "handle": "MM55214-RIPE",
+      "vcardArray": [
+        "vcard",
+        [
+          [
+            "version",
+            {},
+            "text",
+            "4.0"
+          ],
+          [
+            "fn",
+            {},
+            "text",
+            "Marco Maske"
+          ],
+          [
+            "kind",
+            {},
+            "text",
+            "individual"
+          ],
+          [
+            "adr",
+            {
+              "label": "Steinweg 18/20\n53121 Bonn\nGermany"
+            },
+            "text",
+            [
+              "",
+              "",
+              "",
+              "",
+              "",
+              "",
+              ""
+            ]
+          ],
+          [
+            "tel",
+            {
+              "type": "voice"
+            },
+            "text",
+            "+49"
+          ],
+          [
+            "tel",
+            {
+              "type": "fax"
+            },
+            "text",
+            "+49 228 92934876"
+          ]
+        ]
+      ],
+      "roles": [
+        "administrative",
+        "technical"
+      ],
+      "links": [
+        {
+          "value": "https://rdap.db.ripe.net/ip/185.220.101.34",
+          "rel": "self",
+          "href": "https://rdap.db.ripe.net/entity/MM55214-RIPE"
+        },
+        {
+          "value": "http://www.ripe.net/data-tools/support/documentation/terms",
+          "rel": "copyright",
+          "href": "http://www.ripe.net/data-tools/support/documentation/terms"
+        }
+      ],
+      "objectClassName": "entity"
+    },
+    {
+      "handle": "ORG-FA1168-RIPE",
+      "vcardArray": [
+        "vcard",
+        [
+          [
+            "version",
+            {},
+            "text",
+            "4.0"
+          ],
+          [
+            "fn",
+            {},
+            "text",
+            "ForPrivacyNET"
+          ],
+          [
+            "kind",
+            {},
+            "text",
+            "org"
+          ],
+          [
+            "adr",
+            {
+              "label": "Steinweg 18/20\n53121 Bonn\nGermany"
+            },
+            "text",
+            [
+              "",
+              "",
+              "",
+              "",
+              "",
+              "",
+              ""
+            ]
+          ]
+        ]
+      ],
+      "roles": [
+        "registrant"
+      ],
+      "links": [
+        {
+          "value": "https://rdap.db.ripe.net/ip/185.220.101.34",
+          "rel": "self",
+          "href": "https://rdap.db.ripe.net/entity/ORG-FA1168-RIPE"
+        },
+        {
+          "value": "http://www.ripe.net/data-tools/support/documentation/terms",
+          "rel": "copyright",
+          "href": "http://www.ripe.net/data-tools/support/documentation/terms"
+        }
+      ],
+      "objectClassName": "entity"
+    },
+    {
+      "handle": "ZWIEBELFREUNDE",
+      "vcardArray": [
+        "vcard",
+        [
+          [
+            "version",
+            {},
+            "text",
+            "4.0"
+          ],
+          [
+            "fn",
+            {},
+            "text",
+            "ZWIEBELFREUNDE"
+          ],
+          [
+            "kind",
+            {},
+            "text",
+            "individual"
+          ]
+        ]
+      ],
+      "roles": [
+        "registrant"
+      ],
+      "links": [
+        {
+          "value": "https://rdap.db.ripe.net/ip/185.220.101.34",
+          "rel": "self",
+          "href": "https://rdap.db.ripe.net/entity/ZWIEBELFREUNDE"
+        },
+        {
+          "value": "http://www.ripe.net/data-tools/support/documentation/terms",
+          "rel": "copyright",
+          "href": "http://www.ripe.net/data-tools/support/documentation/terms"
+        }
+      ],
+      "objectClassName": "entity"
+    },
+    {
+      "handle": "ACRO42986-RIPE",
+      "vcardArray": [
+        "vcard",
+        [
+          [
+            "version",
+            {},
+            "text",
+            "4.0"
+          ],
+          [
+            "fn",
+            {},
+            "text",
+            "Abuse contact role object"
+          ],
+          [
+            "kind",
+            {},
+            "text",
+            "group"
+          ],
+          [
+            "adr",
+            {
+              "label": "Steinweg 18/20, 53121 Bonn, Germany"
+            },
+            "text",
+            [
+              "",
+              "",
+              "",
+              "",
+              "",
+              "",
+              ""
+            ]
+          ],
+          [
+            "email",
+            {
+              "type": "abuse"
+            },
+            "text",
+            "abuse@for-privacy.net"
+          ]
+        ]
+      ],
+      "roles": [
+        "abuse"
+      ],
+      "entities": [
+        {
+          "handle": "FORPRIVACYNET-MNT",
+          "vcardArray": [
+            "vcard",
+            [
+              [
+                "version",
+                {},
+                "text",
+                "4.0"
+              ],
+              [
+                "fn",
+                {},
+                "text",
+                "FORPRIVACYNET-MNT"
+              ],
+              [
+                "kind",
+                {},
+                "text",
+                "individual"
+              ]
+            ]
+          ],
+          "roles": [
+            "registrant"
+          ],
+          "links": [
+            {
+              "value": "https://rdap.db.ripe.net/ip/185.220.101.34",
+              "rel": "self",
+              "href": "https://rdap.db.ripe.net/entity/FORPRIVACYNET-MNT"
+            },
+            {
+              "value": "http://www.ripe.net/data-tools/support/documentation/terms",
+              "rel": "copyright",
+              "href": "http://www.ripe.net/data-tools/support/documentation/terms"
+            }
+          ],
+          "objectClassName": "entity"
+        }
+      ],
+      "objectClassName": "entity"
+    }
+  ],
+  "remarks": [
+    {
+      "description": [
+        "Network for Tor-Exit traffic.",
+        "-----------------------------------",
+        "This network is used for Tor Exits.",
+        "We do not have any logs at all.",
+        "For more information please visit:",
+        "https://www.torproject.org",
+        "Dieses Netz hostet nur Tor-Exits.",
+        "Wir haben keinerlei Logs.",
+        "Mehr Informationen unter:"
+      ]
+    }
+  ],
+  "links": [
+    {
+      "value": "https://rdap.db.ripe.net/ip/185.220.101.34",
+      "rel": "rdap-up",
+      "href": "https://rdap.db.ripe.net/ips/rirSearch1/rdap-up/185.220.101.32%20-%20185.220.101.63",
+      "type": "application/rdap+json"
+    },
+    {
+      "value": "https://rdap.db.ripe.net/ip/185.220.101.34",
+      "rel": "rdap-up rdap-active",
+      "href": "https://rdap.db.ripe.net/ips/rirSearch1/rdap-up/185.220.101.32%20-%20185.220.101.63?status=active",
+      "type": "application/rdap+json"
+    },
+    {
+      "value": "https://rdap.db.ripe.net/ip/185.220.101.34",
+      "rel": "rdap-down",
+      "href": "https://rdap.db.ripe.net/ips/rirSearch1/rdap-down/185.220.101.32%20-%20185.220.101.63",
+      "type": "application/rdap+json"
+    },
+    {
+      "value": "https://rdap.db.ripe.net/ip/185.220.101.34",
+      "rel": "rdap-top",
+      "href": "https://rdap.db.ripe.net/ips/rirSearch1/rdap-top/185.220.101.32%20-%20185.220.101.63",
+      "type": "application/rdap+json"
+    },
+    {
+      "value": "https://rdap.db.ripe.net/ip/185.220.101.34",
+      "rel": "rdap-top rdap-active",
+      "href": "https://rdap.db.ripe.net/ips/rirSearch1/rdap-top/185.220.101.32%20-%20185.220.101.63?status=active",
+      "type": "application/rdap+json"
+    },
+    {
+      "value": "https://rdap.db.ripe.net/ip/185.220.101.34",
+      "rel": "rdap-bottom",
+      "href": "https://rdap.db.ripe.net/ips/rirSearch1/rdap-bottom/185.220.101.32%20-%20185.220.101.63",
+      "type": "application/rdap+json"
+    },
+    {
+      "value": "https://rdap.db.ripe.net/ip/185.220.101.34",
+      "rel": "self",
+      "href": "https://rdap.db.ripe.net/ip/185.220.101.34",
+      "type": "application/rdap+json"
+    },
+    {
+      "value": "http://www.ripe.net/data-tools/support/documentation/terms",
+      "rel": "copyright",
+      "href": "http://www.ripe.net/data-tools/support/documentation/terms"
+    }
+  ],
+  "events": [
+    {
+      "eventAction": "registration",
+      "eventDate": "2021-08-31T19:06:52Z"
+    },
+    {
+      "eventAction": "last changed",
+      "eventDate": "2021-08-31T19:06:52Z"
+    }
+  ],
+  "rdapConformance": [
+    "geofeed1",
+    "rirSearch1",
+    "ips",
+    "cidr0",
+    "rdap_level_0",
+    "nro_rdap_profile_0",
+    "redacted"
+  ],
+  "notices": [
+    {
+      "title": "Filtered",
+      "description": [
+        "This output has been filtered."
+      ]
+    },
+    {
+      "title": "Whois Inaccuracy Reporting",
+      "description": [
+        "If you see inaccuracies in the results, please visit:"
+      ],
+      "links": [
+        {
+          "value": "https://rdap.db.ripe.net/ip/185.220.101.34",
+          "rel": "inaccuracy-report",
+          "href": "https://www.ripe.net/contact-form?topic=ripe_dbm&show_form=true",
+          "type": "text/html"
+        }
+      ]
+    },
+    {
+      "title": "Source",
+      "description": [
+        "Objects returned came from source",
+        "RIPE"
+      ]
+    },
+    {
+      "title": "Terms and Conditions",
+      "description": [
+        "This is the RIPE Database query service. The objects are in RDAP format."
+      ],
+      "links": [
+        {
+          "value": "https://rdap.db.ripe.net/ip/185.220.101.34",
+          "rel": "terms-of-service",
+          "href": "http://www.ripe.net/db/support/db-terms-conditions.pdf",
+          "type": "application/pdf"
+        }
+      ]
+    }
+  ],
+  "port43": "whois.ripe.net",
+  "objectClassName": "ip network",
+  "redacted": [
+    {
+      "name": {
+        "description": "Personal e-mail information"
+      },
+      "reason": {
+        "description": "Personal data"
+      },
+      "prePath": "$.entities[?(@.handle=='ORG-FA1168-RIPE')].vcardArray[1][?(@[0]=='e-mail')]",
+      "method": "removal"
+    },
+    {
+      "name": {
+        "description": "Personal e-mail information"
+      },
+      "reason": {
+        "description": "Personal data"
+      },
+      "prePath": "$.entities[?(@.handle=='ACRO42986-RIPE')].vcardArray[1][?(@[0]=='e-mail')]",
+      "method": "removal"
+    }
+  ],
+  "_meta": {
+    "kind": "recorded",
+    "source": "rdap",
+    "endpoint": "https://rdap.org/ip/{value}",
+    "ioc_type": "ip",
+    "queried": "185.220.101.34",
+    "deliberately_wrong_key": false,
+    "deliberately_no_key": false,
+    "http_status": 200,
+    "served_by": "https://rdap.db.ripe.net/ip/185.220.101.34",
+    "recorded_on": "2026-10-12",
+    "trimmed": null,
+    "note": "Recorded from the live API. API key scrubbed by exact match. Review before committing."
+  }
+}

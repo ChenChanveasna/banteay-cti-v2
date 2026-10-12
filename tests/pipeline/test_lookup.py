@@ -48,9 +48,10 @@ def rows(db: Session) -> int:
 def test_a_first_lookup_queries_the_sources_that_support_it_and_says_so(db: Session):
     net = FakeNetwork()
     r = run(db, "facaai3.com", net)
-    assert r.status == "fetched" and r.job_id and "Queried 2 sources" in r.message
-    assert net.hosts() == {"www.virustotal.com", "otx.alienvault.com"}, "AbuseIPDB does not answer for domains"
-    assert r.plan == {"virustotal": "requested", "otx": "requested"}
+    assert r.status == "fetched" and r.job_id and "Queried 3 sources" in r.message
+    assert net.hosts() == {"www.virustotal.com", "otx.alienvault.com", "rdap.verisign.com"}, \
+        "AbuseIPDB and Shodan InternetDB do not answer for domains"
+    assert r.plan == {"virustotal": "requested", "otx": "requested", "rdap": "requested"}
 
 
 def test_the_case_file_carries_the_verdict_and_every_reason(db: Session):
@@ -59,7 +60,7 @@ def test_the_case_file_carries_the_verdict_and_every_reason(db: Session):
     assert (a.verdict, a.score, a.disagreement) == ("malicious", 97, False)
     assert {o.source for o in a.opinions} == {"virustotal", "otx"} and 55 <= a.confidence <= 70
     assert case.served_from == "live" and case.indicator["lookup_key"] == "domain:facaai3.com"
-    assert {s["source"] for s in case.sources} == {"virustotal", "otx"}
+    assert {s["source"] for s in case.sources} == {"virustotal", "otx", "rdap"}, "RDAP listed, never an opinion"
     assert all(s["status"] == "ok" and not s["stale"] and s["checked_at"] for s in case.sources)
     assert case.last_analysed_at is not None and case.data_age_seconds is not None and case.data_age_seconds < 60
 
@@ -114,9 +115,9 @@ def test_the_job_records_what_each_source_did(db: Session):
     r = run(db, "facaai3.com", FakeNetwork())
     job = db.get(Job, r.job_id)
     assert (job.kind, job.status, job.query) == ("lookup", "completed", "domain:facaai3.com")
-    assert job.parameters["live"] is True and job.parameters["sources"] == {"otx": "ok", "virustotal": "ok"}
-    assert job.items_fetched == 2 and job.relationships_created >= 6 and job.errors_count == 0 and job.duration_ms is not None
-    assert {e["source"] for e in job.events} == {"virustotal", "otx"}
+    assert job.parameters["live"] is True and job.parameters["sources"] == {"otx": "ok", "virustotal": "ok", "rdap": "ok"}
+    assert job.items_fetched == 3 and job.relationships_created >= 6 and job.errors_count == 0 and job.duration_ms is not None
+    assert {e["source"] for e in job.events} == {"virustotal", "otx", "rdap"}
     assert db.execute(text("select raw_input, ioc_type, status from job_targets")).one() == ("facaai3.com", "domain", "done")
 
 
@@ -176,8 +177,8 @@ def test_refresh_after_the_cooldown_queries_again_and_an_unchanged_answer_append
     first = run(db, "facaai3.com", net)
     before = len(net.requests)
     r = run(db, "facaai3.com", net, refresh=True, now=at(COOLDOWN + 5))
-    assert r.status == "fetched" and len(net.requests) == before + 2
-    assert rows(db) == 2, "unchanged answers extend checked_at; they do not append history"
+    assert r.status == "fetched" and len(net.requests) == before + 3
+    assert rows(db) == 3, "unchanged answers extend checked_at; they do not append history"
     assert r.casefile.last_analysed_at >= first.casefile.last_analysed_at
 
 
@@ -227,19 +228,21 @@ def test_a_failed_refresh_does_not_advance_that_sources_checked_at(db: Session):
 def test_when_every_source_fails_on_a_first_lookup_nothing_is_served_and_the_failures_are_visible(db: Session):
     net = FakeNetwork(fail={"virustotal.com": 500, "alienvault.com": 503})
     r = run(db, "facaai3.com", net)
-    assert r.status == "fetched" and r.casefile.aggregate.verdict == "unknown" and r.casefile.sources == []
+    assert r.status == "fetched" and r.casefile.aggregate.verdict == "unknown"
+    assert [s["source"] for s in r.casefile.sources] == ["rdap"], "only the context-only source answered"
     assert r.casefile.aggregate.rationale[0] == "No source has an opinion yet."
     assert db.get(Job, r.job_id).errors_count == 2 and db.get(Job, r.job_id).status == "completed_with_errors"
     again = run(db, "facaai3.com", FakeNetwork(), now=at(COOLDOWN + 5))
-    assert again.status == "fetched", "no answer was stored, so the next lookup fetches instead of serving emptiness"
+    assert again.status == "fetched", "no opinion was stored (RDAP never judges), so the next lookup fetches"
     assert again.casefile.aggregate.verdict == "malicious"
 
 
 # ================================================================ an IP, four sources
-def test_an_ip_is_queried_at_all_four_sources_in_parallel(db: Session):
+def test_an_ip_is_queried_at_all_five_sources_in_parallel(db: Session):
     net = FakeNetwork()
     r = run(db, "154.23.182.117", net)
-    assert net.hosts() == {"www.virustotal.com", "api.abuseipdb.com", "otx.alienvault.com", "internetdb.shodan.io"}
+    assert net.hosts() == {"www.virustotal.com", "api.abuseipdb.com", "otx.alienvault.com", "internetdb.shodan.io",
+                           "rdap.afrinic.net", "rdap.arin.net"}
     a = r.casefile.aggregate
     assert a.verdict == "malicious" and {o.source for o in a.opinions} == {"virustotal", "otx"}
     assert [o.source for o in a.silent] == ["abuseipdb"], "AbuseIPDB's silence is listed, not averaged in"
@@ -288,8 +291,9 @@ def test_internal_values_are_recorded_but_never_sent_anywhere(db: Session, value
 def test_with_no_keys_only_otx_answers_and_no_key_is_never_stored(db: Session):
     net = FakeNetwork()
     r = run(db, "facaai3.com", net, key_for=keys())
-    assert net.hosts() == {"otx.alienvault.com"} and r.plan == {"virustotal": "no_key", "otx": "requested"}
-    assert [s["source"] for s in r.casefile.sources] == ["otx"]
+    assert net.hosts() == {"otx.alienvault.com", "rdap.verisign.com"}
+    assert r.plan == {"virustotal": "no_key", "otx": "requested", "rdap": "requested"}
+    assert sorted(s["source"] for s in r.casefile.sources) == ["otx", "rdap"]
     assert db.execute(text("select count(*) from source_observations o join sources s on s.id = o.source_id where s.slug = 'virustotal'")).scalar() == 0
     assert r.casefile.aggregate.verdict == "malicious", "zero-key mode still produces an answer (ADR 0003)"
 

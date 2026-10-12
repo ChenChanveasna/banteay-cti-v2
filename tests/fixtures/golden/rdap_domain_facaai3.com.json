@@ -1,0 +1,199 @@
+{
+  "objectClassName": "domain",
+  "handle": "3102378690_DOMAIN_COM-VRSN",
+  "ldhName": "FACAAI3.COM",
+  "links": [
+    {
+      "value": "https://rdap.verisign.com/com/v1/domain/facaai3.com",
+      "rel": "self",
+      "href": "https://rdap.verisign.com/com/v1/domain/facaai3.com",
+      "type": "application/rdap+json"
+    },
+    {
+      "value": "https://rdap.verisign.com/com/v1/domain/facaai3.com",
+      "rel": "related",
+      "href": "https://rdap.namesilo.com/domain/FACAAI3.COM",
+      "type": "application/rdap+json"
+    }
+  ],
+  "status": [
+    "active"
+  ],
+  "entities": [
+    {
+      "objectClassName": "entity",
+      "handle": "1479",
+      "roles": [
+        "registrar"
+      ],
+      "links": [
+        {
+          "href": "http://www.namesilo.com",
+          "type": "text/html",
+          "value": "https://rdap.namesilo.com/",
+          "rel": "about"
+        }
+      ],
+      "publicIds": [
+        {
+          "type": "IANA Registrar ID",
+          "identifier": "1479"
+        }
+      ],
+      "vcardArray": [
+        "vcard",
+        [
+          [
+            "version",
+            {},
+            "text",
+            "4.0"
+          ],
+          [
+            "fn",
+            {},
+            "text",
+            "NameSilo, LLC"
+          ]
+        ]
+      ],
+      "entities": [
+        {
+          "objectClassName": "entity",
+          "roles": [
+            "abuse"
+          ],
+          "vcardArray": [
+            "vcard",
+            [
+              [
+                "version",
+                {},
+                "text",
+                "4.0"
+              ],
+              [
+                "fn",
+                {},
+                "text",
+                ""
+              ],
+              [
+                "tel",
+                {
+                  "type": "voice"
+                },
+                "uri",
+                "tel:+1.4805240066"
+              ],
+              [
+                "email",
+                {},
+                "text",
+                "abuse@namesilo.com"
+              ]
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "events": [
+    {
+      "eventAction": "registration",
+      "eventDate": "2026-05-22T10:15:06Z"
+    },
+    {
+      "eventAction": "expiration",
+      "eventDate": "2027-05-22T10:15:06Z"
+    },
+    {
+      "eventAction": "last changed",
+      "eventDate": "2026-05-22T10:17:08Z"
+    },
+    {
+      "eventAction": "last update of RDAP database",
+      "eventDate": "2026-10-12T13:40:22Z"
+    }
+  ],
+  "secureDNS": {
+    "delegationSigned": false
+  },
+  "nameservers": [
+    {
+      "objectClassName": "nameserver",
+      "ldhName": "NS1.DNSOWL.COM"
+    },
+    {
+      "objectClassName": "nameserver",
+      "ldhName": "NS2.DNSOWL.COM"
+    },
+    {
+      "objectClassName": "nameserver",
+      "ldhName": "NS3.DNSOWL.COM"
+    }
+  ],
+  "rdapConformance": [
+    "rdap_level_0",
+    "icann_rdap_technical_implementation_guide_1",
+    "icann_rdap_response_profile_1"
+  ],
+  "notices": [
+    {
+      "title": "Terms of Service",
+      "description": [
+        "Service subject to Terms of Use."
+      ],
+      "links": [
+        {
+          "href": "https://www.verisign.com/domain-names/registration-data-access-protocol/terms-service/index.xhtml",
+          "type": "text/html",
+          "value": "https://rdap.verisign.com/com/v1/domain/facaai3.com",
+          "rel": "terms-of-service"
+        }
+      ]
+    },
+    {
+      "title": "Status Codes",
+      "description": [
+        "For more information on domain status codes, please visit https://icann.org/epp"
+      ],
+      "links": [
+        {
+          "href": "https://icann.org/epp",
+          "type": "text/html",
+          "value": "https://rdap.verisign.com/com/v1/domain/facaai3.com",
+          "rel": "glossary"
+        }
+      ]
+    },
+    {
+      "title": "RDDS Inaccuracy Complaint Form",
+      "description": [
+        "URL of the ICANN RDDS Inaccuracy Complaint Form: https://icann.org/wicf"
+      ],
+      "links": [
+        {
+          "href": "https://icann.org/wicf",
+          "type": "text/html",
+          "value": "https://rdap.verisign.com/com/v1/domain/facaai3.com",
+          "rel": "help"
+        }
+      ]
+    }
+  ],
+  "_meta": {
+    "kind": "recorded",
+    "source": "rdap",
+    "endpoint": "https://rdap.org/domain/{value}",
+    "ioc_type": "domain",
+    "queried": "facaai3.com",
+    "deliberately_wrong_key": false,
+    "deliberately_no_key": false,
+    "http_status": 200,
+    "served_by": "https://rdap.verisign.com/com/v1/domain/facaai3.com",
+    "recorded_on": "2026-10-12",
+    "trimmed": null,
+    "note": "Recorded from the live API. API key scrubbed by exact match. Review before committing."
+  }
+}

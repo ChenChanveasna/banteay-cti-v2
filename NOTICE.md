@@ -36,10 +36,20 @@ inside the file. MISP warninglists are released under CC0 1.0 Universal (public 
 so no attribution is required; it is given here as a courtesy. The original list authors and sources
 are named in each list's title and description.
 
+### RDAP bootstrap and Public Suffix List
+
+`data/rdap/rdap.json.gz` (built by `scripts/build_rdap.py`) holds IANA's RDAP bootstrap registries
+(<https://data.iana.org/rdap/>, public registry data; the publication date is recorded inside the file)
+and the rules of the ICANN section of the Public Suffix List (<https://publicsuffix.org>) for top-level
+domains that have an RDAP server. The Public Suffix List is subject to the Mozilla Public License 2.0
+(<https://mozilla.org/MPL/2.0/>); the extracted rules are unmodified apart from IDN labels being
+written in their ASCII (punycode) form, and the original is available at the address above.
+
 ### Test fixtures
 
 `tests/fixtures/golden/` holds responses recorded from VirusTotal, AbuseIPDB, AlienVault OTX, NIST
-NVD, CISA (KEV catalogue, advisories feed), ransomware.live and RansomLook, used only to test the
+NVD, CISA (KEV catalogue, advisories feed), ransomware.live, RansomLook, Shodan InternetDB and RDAP
+registries (Verisign, PIR, CentralNic, Nominet, ARIN, RIPE NCC, registro.br), used only to test the
 parsers offline. API keys are scrubbed. NVD and CISA content is a U.S. government work in the public
 domain; the other providers' content is used for testing under their terms and is not redistributed
 as a data product.
@@ -48,8 +58,8 @@ as a data product.
 
 ## 2. Data retrieved at runtime (not redistributed)
 
-VirusTotal, AbuseIPDB, AlienVault OTX, NIST NVD, CISA KEV and advisories, ransomware.live and
-RansomLook are queried at runtime with the operator's own keys where required. CVE® is a registered
+VirusTotal, AbuseIPDB, AlienVault OTX, Shodan InternetDB, RDAP registries, NIST NVD, CISA KEV and
+advisories, ransomware.live and RansomLook are queried at runtime with the operator's own keys where required. CVE® is a registered
 trademark of The MITRE Corporation, used nominatively.
 
 ---

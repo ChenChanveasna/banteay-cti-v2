@@ -12,7 +12,8 @@ from .internetdb import InternetDBAdapter
 from .kev import CisaKevAdapter
 from .nvd import NVDAdapter
 from .otx import OTXAdapter
+from .rdap import RDAPAdapter
 from .rss import RSS_FEEDS, RSSAdapter
 from .virustotal import VirusTotalAdapter
 
-__all__ = ["RSS_FEEDS", "AbuseIPDBAdapter", "CisaKevAdapter", "EpssAdapter", "FeedAdapter", "InternetDBAdapter", "NVDAdapter", "OTXAdapter", "RSSAdapter", "SourceAdapter", "SourceSpec", "VirusTotalAdapter", "non_answer", "precheck"]
+__all__ = ["RSS_FEEDS", "AbuseIPDBAdapter", "CisaKevAdapter", "EpssAdapter", "FeedAdapter", "InternetDBAdapter", "NVDAdapter", "OTXAdapter", "RDAPAdapter", "RSSAdapter", "SourceAdapter", "SourceSpec", "VirusTotalAdapter", "non_answer", "precheck"]

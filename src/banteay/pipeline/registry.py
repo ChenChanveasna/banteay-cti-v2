@@ -13,6 +13,7 @@ from ..sources import (
     InternetDBAdapter,
     NVDAdapter,
     OTXAdapter,
+    RDAPAdapter,
     RSSAdapter,
     SourceAdapter,
     VirusTotalAdapter,
@@ -20,9 +21,10 @@ from ..sources import (
 
 
 def default_adapters(client: httpx.Client | None = None) -> list[SourceAdapter]:
-    """VirusTotal, AbuseIPDB, OTX and Shodan InternetDB. Pass an `httpx.Client` to route them all through one
+    """VirusTotal, AbuseIPDB, OTX, Shodan InternetDB and RDAP. Pass an `httpx.Client` to route them all through one
     transport (tests use a fake one); otherwise each opens a short-lived client per request."""
-    return [VirusTotalAdapter(client), AbuseIPDBAdapter(client), OTXAdapter(client), InternetDBAdapter(client)]
+    return [VirusTotalAdapter(client), AbuseIPDBAdapter(client), OTXAdapter(client), InternetDBAdapter(client),
+            RDAPAdapter(client)]
 
 
 def default_feed_adapters(client: httpx.Client | None = None) -> dict[str, FeedAdapter]:

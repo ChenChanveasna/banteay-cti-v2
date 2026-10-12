@@ -75,11 +75,11 @@ def test_a_source_that_hangs_is_cut_off_and_the_others_still_answer(db: Session,
     phases["total"] = time.perf_counter() - started
     assert 0.3 <= phases["fan_out"] < 0.6, f"fan-out not cut at the 0.3 s timeout: {phases}"
     assert phases["total"] < 1.5, f"the lookup waited for the hung source: {phases}"
-    assert r.plan == {"virustotal": "requested", "otx": "requested"}
+    assert r.plan == {"virustotal": "requested", "otx": "requested", "rdap": "requested"}
     statuses = {s: e["level"] for s in ("otx",) for e in db.get(Job, r.job_id).events if e["source"] == s}
     assert statuses == {"otx": "error"}
     assert any("did not finish within 0.3s" in e["message"] for e in db.get(Job, r.job_id).events)
-    assert {s["source"] for s in r.casefile.sources} == {"virustotal"}, "VirusTotal answered; OTX did not"
+    assert {s["source"] for s in r.casefile.sources} == {"virustotal", "rdap"}, "VirusTotal and RDAP answered; OTX did not"
     assert r.casefile.aggregate.verdict == "malicious"
 
 
@@ -188,8 +188,9 @@ def test_a_shared_edge_from_a_second_source_is_attributed_not_duplicated(db: Ses
     r = expand(db, "facaai3.com", source="otx", group="passive_dns", adapters=default_adapters(net.client), key_for=ALL_KEYS)
     assert r.page.status == "ok" and len(r.page.relations) == 4
     assert db.execute(text("select count(*) from relationships")).scalar() == edges_before, "no new edges"
-    shared = db.execute(text("""select count(*) from (select relationship_id from relationship_sources group by 1 having count(*) = 2) x""")).scalar()
-    assert shared == 4, "each of the four edges now names both sources"
+    shared = db.execute(text("""select count(*) from (select rs.relationship_id from relationship_sources rs
+        join sources s on s.id = rs.source_id where s.slug in ('virustotal', 'otx') group by 1 having count(*) = 2) x""")).scalar()
+    assert shared == 4, "each of the four edges now names both sources (RDAP also names the three NS edges)"
 
 
 def test_passive_dns_without_a_key_is_refused_and_the_reserved_quota_is_refunded(db: Session):
@@ -264,7 +265,7 @@ def test_two_users_looking_up_the_same_new_indicator_at_once_do_not_crash_or_dup
             s.execute(text("delete from sources where slug in ('virustotal','abuseipdb','otx')"))
             s.commit()
     assert not errors, errors
-    assert counts == {"nodes": 1, "current_obs": 4, "facts_rows": 1}, counts
+    assert counts == {"nodes": 1, "current_obs": 5, "facts_rows": 1}, counts
 
 
 # ================================================ two users, two RELATED indicators, real commits

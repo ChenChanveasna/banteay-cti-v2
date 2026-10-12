@@ -335,7 +335,7 @@ function CaseFileView({ c, message, busy, cooldown, canRefresh, onRefresh, asses
                   {!s.enabled && <Chip size="small" label="switched off" sx={{ ml: 1 }} />}
                 </TableCell>
                 <TableCell>{s.context_only && s.status === 'ok'
-                  ? <Tooltip title="Describes the address (open ports, software, CVEs, tags) but never judges it: exposure is not malice. Not counted in the verdict.">
+                  ? <Tooltip title="Describes the indicator (open ports and CVEs, or who registered it and when) but never judges it: exposure or a registration is not malice. Not counted in the verdict.">
                     <Chip size="small" variant="outlined" color="info" label="context" /></Tooltip>
                   : s.status === 'ok' && s.verdict !== 'unknown'
                   ? <VerdictChip verdict={s.verdict} score={s.score} />

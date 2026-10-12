@@ -167,7 +167,9 @@ def precheck(
 # ------------------------------------------------------------------ http
 #: The only response headers kept. Everything a caller needs to pace itself; nothing
 #: that could echo a credential.
-KEPT_HEADERS = ("retry-after", "x-ratelimit-limit", "x-ratelimit-remaining", "x-ratelimit-reset", "content-type")
+#: `location`: RDAP registries redirect to the one that holds the record (sources/rdap.py).
+KEPT_HEADERS = ("retry-after", "x-ratelimit-limit", "x-ratelimit-remaining", "x-ratelimit-reset", "content-type",
+                "location")
 
 
 @dataclass(frozen=True, slots=True)

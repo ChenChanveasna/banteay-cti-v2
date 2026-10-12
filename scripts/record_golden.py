@@ -81,6 +81,10 @@ ENDPOINTS: dict[tuple[str, str], tuple[str, str | None, str | None]] = {
     ("epss", "scores"): ("https://api.first.org/data/v1/epss?limit=100&cve={value}", None, None),
     # Shodan InternetDB: open ports, CPEs, tags and CVEs per IP from Shodan's weekly scans; no key
     ("shodan-internetdb", "ip"): ("https://internetdb.shodan.io/{value}", None, None),
+    # RDAP (registration data), no key. rdap.org redirects to the registry / RIR that holds the record;
+    # the adapter itself goes there directly through the bundled IANA bootstrap (data/rdap/).
+    ("rdap", "domain"): ("https://rdap.org/domain/{value}", None, None),
+    ("rdap", "ip"): ("https://rdap.org/ip/{value}", None, None),
 }
 ENDPOINTS.update({(slug, "rss"): (str(spec.config["url"]), None, None) for slug, spec in RSS_FEEDS.items()})
 
@@ -178,8 +182,11 @@ def main() -> int:
         return 1
 
     lookup_value = TRANSFORMS.get((args.source, args.kind), lambda v: v)(args.value)
-    url = url_template.format(value=quote(lookup_value, safe=""))
-    headers = {"Accept": "application/json", "User-Agent": "banteay-cti-record-golden/2"}
+    # RDAP: LACNIC answers 406 unless the RDAP media type is asked for, and rdap.org 400s an IPv6 with %3A
+    rdap = args.source == "rdap"
+    url = url_template.format(value=quote(lookup_value, safe=":" if rdap else ""))
+    accept = "application/rdap+json, application/json" if rdap else "application/json"
+    headers = {"Accept": accept, "User-Agent": "banteay-cti-record-golden/2"}
     if header and key:
         headers[header] = key
 
@@ -226,6 +233,8 @@ def main() -> int:
         "deliberately_wrong_key": args.bad_key,
         "deliberately_no_key": args.no_key,
         "http_status": response.status_code,
+        # after redirects (rdap.org -> the registry): the server that really answered
+        "served_by": str(response.url) if str(response.url) != url else None,
         "recorded_on": dt.date.today().isoformat(),
         "trimmed": trimmed_note,
         "note": "Recorded from the live API. API key scrubbed by exact match. Review before committing.",

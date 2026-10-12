@@ -51,7 +51,16 @@ ROUTES: list[tuple[str, str, str]] = [
     ("internetdb.shodan.io", "/185.220.101.34", "shodan-internetdb_ip_185.220.101.34.json"),
     ("internetdb.shodan.io", "/66.240.205.34", "shodan-internetdb_ip_66.240.205.34.json"),
     ("internetdb.shodan.io", "/103.160.59.97", "shodan-internetdb_ip_103.160.59.97.json"),
+    # RDAP (keyless), at the servers the bundled IANA bootstrap names. 154.23.182.117 is asked at
+    # AFRINIC first, which redirects to ARIN (see RDAP_REDIRECTS), like the real one does.
+    ("rdap.verisign.com", "/domain/facaai3.com", "rdap_domain_facaai3.com.json"),
+    ("rdap.verisign.com", "/domain/google.com", "rdap_domain_google.com.json"),
+    ("rdap.arin.net", "/ip/8.8.8.8", "rdap_ip_8.8.8.8.json"),
+    ("rdap.arin.net", "/ip/154.23.182.117", "rdap_ip_154.23.182.117.json"),
+    ("rdap.db.ripe.net", "/ip/185.220.101.34", "rdap_ip_185.220.101.34.json"),
 ]
+#: (host, path suffix) -> where the registry sends us [measured 2026-10-12: AFRINIC 301 for this address]
+RDAP_REDIRECTS = {("rdap.afrinic.net", "/ip/154.23.182.117"): "https://rdap.arin.net/registry/ip/154.23.182.117"}
 ABUSE = {"154.23.182.117": "abuseipdb_ip_154.23.182.117.json", "8.8.8.8": "abuseipdb_ip_8.8.8.8.json",
          "185.220.101.34": "abuseipdb_ip_185.220.101.34.json"}
 
@@ -106,6 +115,9 @@ class FakeNetwork:
             if name:
                 return httpx.Response(200, json=golden(name))
             return httpx.Response(200, json={"resultsPerPage": 0, "startIndex": 0, "totalResults": 0, "vulnerabilities": []})
+        for (route_host, suffix), location in RDAP_REDIRECTS.items():
+            if route_host in host and path.endswith(suffix):
+                return httpx.Response(301, headers={"location": location})
         for route_host, suffix, fixture in ROUTES:
             if route_host in host and path.endswith(suffix):
                 if fixture == "@abuseipdb":

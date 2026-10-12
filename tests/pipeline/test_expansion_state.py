@@ -150,7 +150,8 @@ def test_the_menu_lists_every_group_with_where_it_stands(db: Session):
     go(db, net, "communicating_files", limit=3)
     menu = {(m["source"], m["group"]): m for m in expansions_for(db, detect("facaai3.com"), adapters=default_adapters(net.client))}
     assert set(menu) == {("virustotal", "resolutions"), ("virustotal", "communicating_files"),
-                         ("otx", "passive_dns"), ("otx", "url_list"), ("otx", "malware")}
+                         ("otx", "passive_dns"), ("otx", "url_list"), ("otx", "malware"),
+                         ("crt-sh", "subdomains")}
     assert menu[("virustotal", "communicating_files")]["fetched"] == 3
     assert menu[("otx", "malware")]["ever_fetched"] is False and menu[("otx", "malware")]["total"] is None
 

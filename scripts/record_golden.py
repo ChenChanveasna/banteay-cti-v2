@@ -85,6 +85,9 @@ ENDPOINTS: dict[tuple[str, str], tuple[str, str | None, str | None]] = {
     # the adapter itself goes there directly through the bundled IANA bootstrap (data/rdap/).
     ("rdap", "domain"): ("https://rdap.org/domain/{value}", None, None),
     ("rdap", "ip"): ("https://rdap.org/ip/{value}", None, None),
+    # crt.sh (Certificate Transparency search), no key. Answers a JSON LIST, saved as {"_list": [...]};
+    # deduplicate=Y merges each precertificate with its certificate (231 -> 148 rows for one domain)
+    ("crt-sh", "domain"): ("https://crt.sh/?q={value}&output=json&deduplicate=Y", None, None),
 }
 ENDPOINTS.update({(slug, "rss"): (str(spec.config["url"]), None, None) for slug, spec in RSS_FEEDS.items()})
 
@@ -121,9 +124,16 @@ def _trim_passive_dns(payload: dict[str, Any]) -> tuple[dict[str, Any], str]:
     return dict(payload, passive_dns=keep), f"kept {len(keep)} of {len(records)} records"
 
 
+def _trim_crtsh(payload: dict[str, Any]) -> tuple[dict[str, Any], str]:
+    """A busy domain has hundreds of certificates (254 KB). Keep the 120 newest."""
+    rows = sorted(payload["_list"], key=lambda r: str(r.get("not_before")), reverse=True)
+    return dict(payload, _list=rows[:120]), f"kept the 120 newest of {len(rows)} certificates" if len(rows) > 120 else None
+
+
 TRIMMERS: dict[tuple[str, str], Callable[[dict[str, Any]], tuple[dict[str, Any], str]]] = {
     ("cisa-kev", "feed"): _trim_kev,
     ("otx", "ip_passive_dns"): _trim_passive_dns,
+    ("crt-sh", "domain"): _trim_crtsh,
 }
 
 
@@ -218,6 +228,8 @@ def main() -> int:
     except json.JSONDecodeError:
         print(f"response is not JSON: {text[:200]!r}", file=sys.stderr)
         return 4
+    if isinstance(payload, list):   # crt.sh: the tests' golden() unwraps it again
+        payload = {"_list": payload}
 
     trimmed_note = None
     trimmer = TRIMMERS.get((args.source, args.kind))

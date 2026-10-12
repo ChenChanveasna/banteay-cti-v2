@@ -20,10 +20,10 @@ GOLDEN = Path(__file__).resolve().parents[1] / "fixtures" / "golden"
 SHA = "00ef65d6480a793cfcd2a357edd2b738e3c4fe8b5d44b53effc2888b890ea965"
 
 
-def golden(name: str) -> dict[str, Any]:
+def golden(name: str) -> Any:
     data = json.loads((GOLDEN / name).read_text(encoding="utf-8"))
     data.pop("_meta", None)
-    return data
+    return data["_list"] if set(data) == {"_list"} else data   # a list answer (crt.sh), as sent
 
 
 #: (host, path-suffix) -> fixture. First match wins.
@@ -107,6 +107,11 @@ class FakeNetwork:
             limit = int(request.url.params.get("limit", "100"))
             return httpx.Response(200, json={"status": "OK", "status-code": 200, "version": "1.0", "access": "public",
                                              "total": len(rows), "offset": 0, "limit": limit, "data": rows[:limit]})
+        if host == "crt.sh":
+            # crt.sh: one URL, the domain in `q`. A domain with no recording has no certificates (200 []),
+            # which is what the real service said for facaai3.com.
+            fixture = GOLDEN / f"crt-sh_domain_{request.url.params.get('q', '')}.json"
+            return httpx.Response(200, json=golden(fixture.name) if fixture.is_file() else [])
         if "nvd.nist.gov" in host:
             cve = request.url.params.get("cveId", "")
             name = {"CVE-2021-44228": "nvd_cve_CVE-2021-44228.json", "CVE-2099-99999": "nvd_cve_CVE-2099-99999.json"}.get(cve)

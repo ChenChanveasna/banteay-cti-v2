@@ -195,7 +195,7 @@ TLP:AMBER/RED left out; any logged-in user, audited. 0 errors from the OASIS val
 ## Tier 2 — feasible, more work
 
 * **More free sources** (IntelOwl's analyzers as the model): Shodan InternetDB (no key: open ports
-  and CVEs per IP) — **done 2026-10-12 (ADR 0032): context only, never a verdict**; crt.sh (certificates), RDAP (registration data) — **done 2026-10-12 (ADR 0034): keyless, context only; a domain's registrar, dates and nameservers (zero-key mode now gets domain age), an address's block, holder and abuse contact**, urlscan.io (free key),
+  and CVEs per IP) — **done 2026-10-12 (ADR 0032): context only, never a verdict**; crt.sh (certificates) — **done 2026-10-12 (ADR 0035): keyless, on-demand only (graph "Fetch more relationships" → crt.sh subdomains), `subdomain-of` edges from Certificate Transparency; too slow (up to 52 s) for the lookup**, RDAP (registration data) — **done 2026-10-12 (ADR 0034): keyless, context only; a domain's registrar, dates and nameservers (zero-key mode now gets domain age), an address's block, holder and abuse contact**, urlscan.io (free key),
   abuse.ch ThreatFox / URLhaus / MalwareBazaar (free Auth-Key, not in `.env` yet).
 * **Log retro-hunt — done 2026-10-12 (ADR 0033, migration 014).** Paste or open a firewall, proxy or
   DNS log; its indicators are matched against the database only (nothing sent, no quota). Each hunt

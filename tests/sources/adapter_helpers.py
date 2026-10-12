@@ -23,12 +23,12 @@ UNKNOWN_SHA = "891ad66ebd28bae531499b9d90f150f23bc96b82b326f67582d463652316fec6"
 FAKE_KEY = "test-key-0123456789abcdef0123456789abcdef0123456789abcdef0123456789ab"
 
 
-def golden(name: str) -> dict[str, Any]:
+def golden(name: str) -> Any:
     """A recorded response WITHOUT the `_meta` block the recorder adds - what the
     API itself would have sent."""
     data = json.loads((GOLDEN / name).read_text(encoding="utf-8"))
     data.pop("_meta", None)
-    return data
+    return data["_list"] if set(data) == {"_list"} else data   # a list answer (crt.sh), as sent
 
 
 class Recorder:

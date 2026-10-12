@@ -8,6 +8,7 @@ from ..sources import (
     RSS_FEEDS,
     AbuseIPDBAdapter,
     CisaKevAdapter,
+    CrtShAdapter,
     EpssAdapter,
     FeedAdapter,
     InternetDBAdapter,
@@ -21,10 +22,10 @@ from ..sources import (
 
 
 def default_adapters(client: httpx.Client | None = None) -> list[SourceAdapter]:
-    """VirusTotal, AbuseIPDB, OTX, Shodan InternetDB and RDAP. Pass an `httpx.Client` to route them all through one
+    """VirusTotal, AbuseIPDB, OTX, Shodan InternetDB, RDAP and crt.sh (expansion only: never asked by a lookup). Pass an `httpx.Client` to route them all through one
     transport (tests use a fake one); otherwise each opens a short-lived client per request."""
     return [VirusTotalAdapter(client), AbuseIPDBAdapter(client), OTXAdapter(client), InternetDBAdapter(client),
-            RDAPAdapter(client)]
+            RDAPAdapter(client), CrtShAdapter(client)]
 
 
 def default_feed_adapters(client: httpx.Client | None = None) -> dict[str, FeedAdapter]:

@@ -111,6 +111,7 @@ class RelType(StrEnum):
     RELATED_TO = "related-to"              # generic; the fallback, never preferred
     RESOLVES_TO = "resolves-to"            # domain -> ip
     USES_NAMESERVER = "uses-nameserver"    # domain -> domain (its NS)
+    SUBDOMAIN_OF = "subdomain-of"          # domain -> domain (its parent; e.g. from certificate names)
     REGISTERED_BY = "registered-by"        # domain -> entity (registrar / registrant)
     HOSTED_ON = "hosted-on"                # url -> domain | ip
     PART_OF = "part-of"                    # ip -> cidr | asn

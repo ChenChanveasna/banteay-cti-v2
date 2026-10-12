@@ -979,7 +979,7 @@ def main(argv: list[str] | None = None) -> int:
 
     exp = sub.add_parser("expand", help="fetch one page of a relationship group (spends one request)")
     exp.add_argument("value")
-    exp.add_argument("source", help="virustotal | otx")
+    exp.add_argument("source", help="virustotal | otx | crt-sh")
     exp.add_argument("group", help="e.g. resolutions, communicating_files, passive_dns (see: banteay graph <value>)")
     exp.add_argument("--more", action="store_true", help="the next page after the last one fetched")
     exp.add_argument("--limit", type=int, default=10)

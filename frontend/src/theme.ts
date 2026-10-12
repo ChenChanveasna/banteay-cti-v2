@@ -19,6 +19,10 @@ export const VERDICT_COLORS: Record<string, string> = {
   malicious: '#ff5252', suspicious: '#ffa726', benign: '#66bb6a',
   unknown: '#78909c',
 }
+/** Traffic Light Protocol, in this theme's palette (not FIRST's print colours) so it sits with the other chips. */
+export const TLP_COLORS: Record<string, string> = {
+  clear: '#8fa3b8', green: '#66bb6a', amber: '#ffa726', 'amber+strict': '#ffa726', red: '#ff5252',
+}
 export const SEVERITY_COLORS: Record<string, string> = {
   critical: '#ff1744', high: '#ff5252', medium: '#ffa726', low: '#ffd54f',
   informational: '#78909c',

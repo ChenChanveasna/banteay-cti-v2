@@ -20,7 +20,7 @@ import type { Analyst, Assessment, CaseFile, Decay, LookupResult } from '../api'
 import AnalystPanel from './AnalystPanel'
 import { useAuth } from '../auth'
 import { typeColor } from '../theme'
-import { Section, VerdictChip, ago, graphLink, lookupLink, pct, plain } from '../ui'
+import { Section, TlpChip, VerdictChip, ago, graphLink, lookupLink, pct, plain } from '../ui'
 import { Flag, countryName, isIp, typeText } from '../vt'
 
 const EDGES_SHOWN = 25
@@ -196,9 +196,6 @@ function StixButton({ lookupKey }: { lookupKey: string }) {
   </>
 }
 
-/** TLP 2.0 colours as FIRST prints them: coloured text on black. */
-const TLP_COLOUR: Record<string, string> = {
-  clear: '#fff', green: '#33ff00', amber: '#ffc000', 'amber+strict': '#ffc000', red: '#ff2b2b' }
 const TLP_HELP = 'How freely this indicator may be shared, from its most restricted source. It only ever rises; '
   + 'AMBER or RED is never exported (STIX) or sent to Telegram.'
 
@@ -222,8 +219,7 @@ function CaseFileView({ c, message, busy, cooldown, canRefresh, onRefresh, asses
               <Chip size="small" label={typeText(ind.type)} sx={{ color: typeColor(ind.type) }} />
               {c.entity?.ent_type == null && <VerdictChip verdict={agg.verdict} score={agg.score} />}
               {ind.tlp && <Tooltip title={TLP_HELP}>
-                <Chip size="small" label={`TLP:${ind.tlp.toUpperCase()}`}
-                  sx={{ bgcolor: '#000', color: TLP_COLOUR[ind.tlp] ?? '#fff', fontWeight: 700 }} /></Tooltip>}
+                <span><TlpChip tlp={ind.tlp} /></span></Tooltip>}
               {agg.disagreement && <Tooltip title="Sources with an opinion disagree; see the table below">
                 <Chip size="small" color="warning" label="SOURCES DISAGREE" /></Tooltip>}
               {agg.benign_context && <Chip size="small" color="success" variant="outlined" label="KNOWN BENIGN INFRASTRUCTURE" />}

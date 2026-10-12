@@ -3,8 +3,10 @@ import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Alert, Box, Chip, CircularProgress, Paper, Stack, TablePagination, Typography } from '@mui/material'
 import { useSearchParams } from 'react-router-dom'
+import DotIcon from '@mui/icons-material/Circle'
+import LockIcon from '@mui/icons-material/LockOutlined'
 import { request } from './api'
-import { VERDICT_COLORS } from './theme'
+import { TLP_COLORS, VERDICT_COLORS } from './theme'
 
 /** GET `path` (null = do not load yet). `reload()` fetches again; an older answer never overwrites a newer one. */
 export function useApi<T>(path: string | null) {
@@ -61,6 +63,17 @@ export function VerdictChip({ verdict, score }: { verdict: string | null; score?
   const color = VERDICT_COLORS[verdict ?? 'unknown'] ?? VERDICT_COLORS.unknown
   return <Chip size="small" label={`${(verdict ?? 'unknown').toUpperCase()}${score != null && verdict !== 'unknown' ? ` ${score}` : ''}`}
     sx={{ color, bgcolor: `${color}1f`, border: '1px solid', borderColor: `${color}55` }} />
+}
+
+/** An indicator's TLP. Outlined, unlike the filled verdict chip, so TLP:GREEN beside BENIGN does not read
+ *  as a second verdict; a lock marks what never leaves Banteay (AMBER and RED: no STIX, no Telegram). */
+export function TlpChip({ tlp }: { tlp: string }) {
+  const color = TLP_COLORS[tlp] ?? TLP_COLORS.amber
+  const locked = !['clear', 'green'].includes(tlp)
+  return <Chip size="small" variant="outlined" label={`TLP:${tlp.toUpperCase()}`}
+    icon={locked ? <LockIcon /> : <DotIcon />}
+    sx={{ color, borderColor: `${color}55`, fontWeight: 600, letterSpacing: '0.03em',
+          '& .MuiChip-icon': { color, fontSize: locked ? 14 : 8, ml: '6px' } }} />
 }
 
 export function Section({ title, action, children }: { title: ReactNode; action?: ReactNode; children: ReactNode }) {

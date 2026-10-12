@@ -5,7 +5,7 @@ import OpenInNewIcon from '@mui/icons-material/OpenInNew'
 import { Link, useParams } from 'react-router-dom'
 import { safeUrl } from '../api'
 import { typeColor } from '../theme'
-import { Loading, PageTitle, Pager, Section, VerdictChip, ago, day, lookupLink, qs, useApi, useFilters } from '../ui'
+import { Loading, PageTitle, Pager, Section, TlpChip, VerdictChip, ago, day, lookupLink, qs, useApi, useFilters } from '../ui'
 import { typeText } from '../vt'
 import type { Page } from '../ui'
 
@@ -86,9 +86,12 @@ function ReportView({ id }: { id: string }) {
       {r && <Stack spacing={2}>
         <Paper sx={{ p: 2.5 }}>
           <Typography variant="h5">{r.title}</Typography>
-          <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
-            {r.source_name} (grade {r.source_grade}) · published {day(r.published_at)} · collected {ago(r.ingested_at)} · TLP:{r.tlp.toUpperCase()}
-          </Typography>
+          <Stack direction="row" spacing={1} alignItems="center" sx={{ mt: 0.5, flexWrap: 'wrap', gap: 1 }}>
+            <Typography variant="body2" color="text.secondary">
+              {r.source_name} (grade {r.source_grade}) · published {day(r.published_at)} · collected {ago(r.ingested_at)}
+            </Typography>
+            <TlpChip tlp={r.tlp} />
+          </Stack>
           {safeUrl(r.url) && <Button sx={{ mt: 1 }} variant="outlined" endIcon={<OpenInNewIcon />} href={safeUrl(r.url)!}
             target="_blank" rel="noopener noreferrer">Read the original</Button>}
         </Paper>

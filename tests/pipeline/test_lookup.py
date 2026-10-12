@@ -235,14 +235,16 @@ def test_when_every_source_fails_on_a_first_lookup_nothing_is_served_and_the_fai
     assert again.casefile.aggregate.verdict == "malicious"
 
 
-# ================================================================ an IP, three sources
-def test_an_ip_is_queried_at_all_three_sources_in_parallel(db: Session):
+# ================================================================ an IP, four sources
+def test_an_ip_is_queried_at_all_four_sources_in_parallel(db: Session):
     net = FakeNetwork()
     r = run(db, "154.23.182.117", net)
-    assert net.hosts() == {"www.virustotal.com", "api.abuseipdb.com", "otx.alienvault.com"}
+    assert net.hosts() == {"www.virustotal.com", "api.abuseipdb.com", "otx.alienvault.com", "internetdb.shodan.io"}
     a = r.casefile.aggregate
     assert a.verdict == "malicious" and {o.source for o in a.opinions} == {"virustotal", "otx"}
     assert [o.source for o in a.silent] == ["abuseipdb"], "AbuseIPDB's silence is listed, not averaged in"
+    shodan = next(x for x in r.casefile.sources if x["source"] == "shodan-internetdb")
+    assert shodan["status"] == "not_found", "listed with the other sources, but context only: never in the aggregate"
     facts = r.casefile.facts
     assert facts["asn"] == 140227 and facts["country"] == "HK" and facts["isp"] == "STARCLOUD GLOBAL PTE. LTD."
     assert facts["field_sources"]["country"]["source"] == "virustotal", "OTX's US lost to the grade-A source"

@@ -58,6 +58,11 @@ CONFIDENCE_HALF_WEIGHT = 1.5
 AGREEMENT_BAND = 25
 #: Fallback score when a source gave a verdict but no number.
 DEFAULT_SCORE = {"malicious": 90, "suspicious": 50, "benign": 0}
+#: Sources that describe an indicator but never judge it (ADR 0032: Shodan InternetDB - open ports and
+#: CVEs are exposure, not malice). Left out of the aggregate entirely: not a vote, and not "silent"
+#: either, which would make "2 of 4 sources flag it" read weaker than "2 of 3". The case file still
+#: lists them, with their summary, beside the sources that do vote.
+CONTEXT_ONLY = frozenset({"shodan-internetdb"})
 #: A report counts for this share of its publisher's weight (a report is not an analysis of it).
 REPORT_WEIGHT_SHARE = 0.5
 #: At most this many distinct publishers corroborate; news re-reporting one post adds nothing new.
@@ -178,6 +183,7 @@ def aggregate(opinions: list[Opinion], publishers: list[dict[str, Any]] | None =
     `listed`: the warninglist matches that weigh against blocking (rule 7), each with `title` and `kind`.
     `now`, `ioc_type`: for rule 8 (evidence ageing). Passed in, so this function still reads no clock."""
     listed = listed or []
+    opinions = [o for o in opinions if o.source not in CONTEXT_ONLY]
     listed_note = ("Listed as " + "; ".join(
         f"{'a known internet scanner' if x['kind'] == 'scanner' else 'known benign'}: {x['title']}" for x in listed)
         + " (MISP warninglist). Weighs against blocking; does not change the score.") if listed else ""

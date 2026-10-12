@@ -1,0 +1,36 @@
+{
+  "cpes": [
+    "cpe:/o:linux:linux_kernel",
+    "cpe:/o:debian:debian_linux",
+    "cpe:/a:openbsd:openssh:9.2p1",
+    "cpe:/a:f5:nginx:1.22.1"
+  ],
+  "hostnames": [
+    "vm19886.bit.hosting"
+  ],
+  "ip": "103.160.59.97",
+  "ports": [
+    22,
+    443
+  ],
+  "tags": [
+    "eol-product"
+  ],
+  "vulns": [
+    "CVE-2025-23419",
+    "CVE-2023-44487"
+  ],
+  "_meta": {
+    "kind": "recorded",
+    "source": "shodan-internetdb",
+    "endpoint": "https://internetdb.shodan.io/{value}",
+    "ioc_type": "ip",
+    "queried": "103.160.59.97",
+    "deliberately_wrong_key": false,
+    "deliberately_no_key": false,
+    "http_status": 200,
+    "recorded_on": "2026-10-11",
+    "trimmed": null,
+    "note": "Recorded from the live API. API key scrubbed by exact match. Review before committing."
+  }
+}

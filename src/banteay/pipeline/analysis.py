@@ -31,7 +31,7 @@ import datetime as dt
 from dataclasses import dataclass, field
 from typing import Any
 
-from .aggregate import DECAY_KIND_NAMES
+from .aggregate import CONTEXT_ONLY, DECAY_KIND_NAMES
 from .warninglists import is_counterweight
 
 ENGINE = "rules"
@@ -580,12 +580,13 @@ def validate(assessment: Assessment | dict[str, Any], case: dict[str, Any]) -> l
 # ================================================================== helpers
 def _unasked(case: dict[str, Any]) -> dict[str, str]:
     """Sources the last lookup could not ask (no key, rate limit, error) and that have no stored answer.
-    A `no_key` answer is never stored (ADR 0003), so the job's event log is the only record of it."""
+    A `no_key` answer is never stored (ADR 0003), so the job's event log is the only record of it.
+    Context-only sources (ADR 0032) are left out: they never vote, so missing one weakens nothing."""
     answered = {o["source"] for o in case["aggregate"]["opinions"] + case["aggregate"]["silent"]}
     events = (case.get("last_job") or {}).get("events") or []
     return {e["source"]: e["status"] for e in events
             if e.get("source") and e.get("status") in ("no_key", "rate_limited", "error", "disabled", "excluded")
-            and e["source"] not in answered}
+            and e["source"] not in answered and e["source"] not in CONTEXT_ONLY}
 
 
 def _source_name(case: dict[str, Any], slug: str) -> str:

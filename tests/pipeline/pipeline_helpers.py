@@ -45,6 +45,12 @@ ROUTES: list[tuple[str, str, str]] = [
     ("otx.alienvault.com", "/domain/facaai3.com/general", "otx_domain_facaai3.com.json"),
     ("otx.alienvault.com", "/domain/google.com/general", "otx_domain_google.com.json"),
     ("otx.alienvault.com", f"/file/{SHA}/general", f"otx_file_{SHA}.json"),
+    # Shodan InternetDB (keyless). An address with no recording gets the fall-through 404, which is
+    # also what the real service says for an address it has no data on (154.23.182.117).
+    ("internetdb.shodan.io", "/8.8.8.8", "shodan-internetdb_ip_8.8.8.8.json"),
+    ("internetdb.shodan.io", "/185.220.101.34", "shodan-internetdb_ip_185.220.101.34.json"),
+    ("internetdb.shodan.io", "/66.240.205.34", "shodan-internetdb_ip_66.240.205.34.json"),
+    ("internetdb.shodan.io", "/103.160.59.97", "shodan-internetdb_ip_103.160.59.97.json"),
 ]
 ABUSE = {"154.23.182.117": "abuseipdb_ip_154.23.182.117.json", "8.8.8.8": "abuseipdb_ip_8.8.8.8.json",
          "185.220.101.34": "abuseipdb_ip_185.220.101.34.json"}

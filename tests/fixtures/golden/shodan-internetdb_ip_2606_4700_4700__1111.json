@@ -1,0 +1,32 @@
+{
+  "cpes": [
+    "cpe:/a:cloudflare:cloudflare"
+  ],
+  "hostnames": [
+    "eavictor.com",
+    "ping.icomera.com",
+    "one.one.one.one"
+  ],
+  "ip": "2606:4700:4700::1111",
+  "ports": [
+    80,
+    443
+  ],
+  "tags": [
+    "cdn"
+  ],
+  "vulns": [],
+  "_meta": {
+    "kind": "recorded",
+    "source": "shodan-internetdb",
+    "endpoint": "https://internetdb.shodan.io/{value}",
+    "ioc_type": "ip",
+    "queried": "2606:4700:4700::1111",
+    "deliberately_wrong_key": false,
+    "deliberately_no_key": false,
+    "http_status": 200,
+    "recorded_on": "2026-10-11",
+    "trimmed": null,
+    "note": "Recorded from the live API. API key scrubbed by exact match. Review before committing."
+  }
+}

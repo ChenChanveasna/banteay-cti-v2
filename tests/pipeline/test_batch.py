@@ -165,10 +165,10 @@ def test_a_refresh_batch_respects_the_cooldown_of_each_indicator(db: Session):
 
 
 def test_zero_key_mode_still_completes_the_batch(db: Session):
-    """No keys: OTX answers anonymously, the others say no_key; the batch still finishes."""
+    """No keys: OTX and Shodan InternetDB (IPs) answer anonymously, the others say no_key; the batch still finishes."""
     net = FakeNetwork()
     r = go(db, create_batch(db, ["facaai3.com", "154.23.182.117"]).job_id, net, key_for=keys())
-    assert r.status == "completed" and net.hosts() == {"otx.alienvault.com"}
+    assert r.status == "completed" and net.hosts() == {"otx.alienvault.com", "internetdb.shodan.io"}
 
 
 # ================================================================ quota: pause, wait, resume

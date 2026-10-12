@@ -195,7 +195,7 @@ TLP:AMBER/RED left out; any logged-in user, audited. 0 errors from the OASIS val
 ## Tier 2 — feasible, more work
 
 * **More free sources** (IntelOwl's analyzers as the model): Shodan InternetDB (no key: open ports
-  and CVEs per IP), crt.sh (certificates), RDAP (registration data), urlscan.io (free key),
+  and CVEs per IP) — **done 2026-10-12 (ADR 0032): context only, never a verdict**; crt.sh (certificates), RDAP (registration data), urlscan.io (free key),
   abuse.ch ThreatFox / URLhaus / MalwareBazaar (free Auth-Key, not in `.env` yet).
 * **Log retro-hunt:** paste or upload a firewall or proxy log, extract indicators with the existing
   extractor, match them against the database, record matches as sightings (MISP "sightings").

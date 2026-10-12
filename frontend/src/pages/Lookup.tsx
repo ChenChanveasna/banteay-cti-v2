@@ -328,7 +328,10 @@ function CaseFileView({ c, message, busy, cooldown, canRefresh, onRefresh, asses
                   <Typography variant="caption" color="text.secondary"> grade {s.grade}</Typography>
                   {!s.enabled && <Chip size="small" label="switched off" sx={{ ml: 1 }} />}
                 </TableCell>
-                <TableCell>{s.status === 'ok' && s.verdict !== 'unknown'
+                <TableCell>{s.context_only && s.status === 'ok'
+                  ? <Tooltip title="Describes the address (open ports, software, CVEs, tags) but never judges it: exposure is not malice. Not counted in the verdict.">
+                    <Chip size="small" variant="outlined" color="info" label="context" /></Tooltip>
+                  : s.status === 'ok' && s.verdict !== 'unknown'
                   ? <VerdictChip verdict={s.verdict} score={s.score} />
                   : <Chip size="small" variant="outlined" label={s.status === 'ok' ? 'no opinion' : s.status.replace('_', ' ')} />}
                 </TableCell>

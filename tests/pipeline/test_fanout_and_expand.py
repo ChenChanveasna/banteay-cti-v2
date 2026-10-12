@@ -264,7 +264,7 @@ def test_two_users_looking_up_the_same_new_indicator_at_once_do_not_crash_or_dup
             s.execute(text("delete from sources where slug in ('virustotal','abuseipdb','otx')"))
             s.commit()
     assert not errors, errors
-    assert counts == {"nodes": 1, "current_obs": 3, "facts_rows": 1}, counts
+    assert counts == {"nodes": 1, "current_obs": 4, "facts_rows": 1}, counts
 
 
 # ================================================ two users, two RELATED indicators, real commits

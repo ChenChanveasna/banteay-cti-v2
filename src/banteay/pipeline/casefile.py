@@ -43,7 +43,7 @@ from ..repository.reads import (
     report_publishers,
     reports_for_node,
 )
-from .aggregate import Aggregate, Opinion, aggregate, benign_context_from
+from .aggregate import CONTEXT_ONLY, Aggregate, Opinion, aggregate, benign_context_from
 from .warninglists import is_counterweight, listings
 
 UTC = dt.UTC
@@ -136,6 +136,8 @@ def _opinions(session: Session, node_id: int, by_id: dict[int, Any],
             "stale": obs.expires_at < now, "evidence_url": obs.evidence_url,
             # switched off by an admin: this stored answer stays, but the source is no longer asked
             "enabled": src.is_enabled,
+            # describes the indicator but never judges it (ADR 0032): shown, never in the aggregate
+            "context_only": src.slug in CONTEXT_ONLY,
         })
     return opinions, lines
 

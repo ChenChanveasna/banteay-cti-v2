@@ -8,10 +8,11 @@ session or the repository (ADR 0002) - so they are safe on worker threads.
 from .abuseipdb import AbuseIPDBAdapter
 from .base import FeedAdapter, SourceAdapter, SourceSpec, non_answer, precheck
 from .epss import EpssAdapter
+from .internetdb import InternetDBAdapter
 from .kev import CisaKevAdapter
 from .nvd import NVDAdapter
 from .otx import OTXAdapter
 from .rss import RSS_FEEDS, RSSAdapter
 from .virustotal import VirusTotalAdapter
 
-__all__ = ["RSS_FEEDS", "AbuseIPDBAdapter", "CisaKevAdapter", "EpssAdapter", "FeedAdapter", "NVDAdapter", "OTXAdapter", "RSSAdapter", "SourceAdapter", "SourceSpec", "VirusTotalAdapter", "non_answer", "precheck"]
+__all__ = ["RSS_FEEDS", "AbuseIPDBAdapter", "CisaKevAdapter", "EpssAdapter", "FeedAdapter", "InternetDBAdapter", "NVDAdapter", "OTXAdapter", "RSSAdapter", "SourceAdapter", "SourceSpec", "VirusTotalAdapter", "non_answer", "precheck"]

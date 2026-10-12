@@ -1,0 +1,39 @@
+{
+  "cpes": [
+    "cpe:/a:cloudflare:cloudflare"
+  ],
+  "hostnames": [
+    "ns3.dnsowl.com"
+  ],
+  "ip": "162.159.26.234",
+  "ports": [
+    53,
+    80,
+    443,
+    2053,
+    2082,
+    2083,
+    2086,
+    2087,
+    2095,
+    8443,
+    8880
+  ],
+  "tags": [
+    "cdn"
+  ],
+  "vulns": [],
+  "_meta": {
+    "kind": "recorded",
+    "source": "shodan-internetdb",
+    "endpoint": "https://internetdb.shodan.io/{value}",
+    "ioc_type": "ip",
+    "queried": "162.159.26.234",
+    "deliberately_wrong_key": false,
+    "deliberately_no_key": false,
+    "http_status": 200,
+    "recorded_on": "2026-10-11",
+    "trimmed": null,
+    "note": "Recorded from the live API. API key scrubbed by exact match. Review before committing."
+  }
+}

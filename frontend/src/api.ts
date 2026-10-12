@@ -84,6 +84,7 @@ export interface Decay {
 
 export interface SourceRow extends Opinion {
   checked_at: string | null; stale: boolean; evidence_url: string | null; enabled: boolean
+  context_only: boolean
 }
 
 export interface Edge {

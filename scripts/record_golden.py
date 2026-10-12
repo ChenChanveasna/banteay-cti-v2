@@ -79,6 +79,8 @@ ENDPOINTS: dict[tuple[str, str], tuple[str, str | None, str | None]] = {
     ("cisa-kev", "feed"): ("https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json", None, None),
     # value is a comma-separated CVE list; limit must be sent (the default 100 silently cuts a longer list)
     ("epss", "scores"): ("https://api.first.org/data/v1/epss?limit=100&cve={value}", None, None),
+    # Shodan InternetDB: open ports, CPEs, tags and CVEs per IP from Shodan's weekly scans; no key
+    ("shodan-internetdb", "ip"): ("https://internetdb.shodan.io/{value}", None, None),
 }
 ENDPOINTS.update({(slug, "rss"): (str(spec.config["url"]), None, None) for slug, spec in RSS_FEEDS.items()})
 

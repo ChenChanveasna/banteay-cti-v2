@@ -123,6 +123,7 @@ class RelType(StrEnum):
     TARGETS = "targets"                    # actor | malware -> entity
     ATTRIBUTED_TO = "attributed-to"        # indicator | malware -> actor
     EXPLOITS = "exploits"                  # malware | actor -> cve
+    HAS_VULNERABILITY = "has-vulnerability"  # ip -> cve (software a scanner saw on it; inferred, not tested)
     INDICATES = "indicates"                # indicator -> malware | actor
     VARIANT_OF = "variant-of"              # malware -> malware
     SUBTECHNIQUE_OF = "subtechnique-of"    # attack technique T1059.001 -> T1059

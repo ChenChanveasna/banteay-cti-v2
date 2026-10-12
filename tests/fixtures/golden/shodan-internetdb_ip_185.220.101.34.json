@@ -1,0 +1,26 @@
+{
+  "cpes": [],
+  "hostnames": [
+    "tor-exit-34.for-privacy.net"
+  ],
+  "ip": "185.220.101.34",
+  "ports": [
+    80,
+    10134
+  ],
+  "tags": [],
+  "vulns": [],
+  "_meta": {
+    "kind": "recorded",
+    "source": "shodan-internetdb",
+    "endpoint": "https://internetdb.shodan.io/{value}",
+    "ioc_type": "ip",
+    "queried": "185.220.101.34",
+    "deliberately_wrong_key": false,
+    "deliberately_no_key": false,
+    "http_status": 200,
+    "recorded_on": "2026-10-11",
+    "trimmed": null,
+    "note": "Recorded from the live API. API key scrubbed by exact match. Review before committing."
+  }
+}

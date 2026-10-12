@@ -41,17 +41,36 @@ GET_ROUTES = {
     "/api/v1/graph": ["q", "depth", "max_nodes", "per_node", "rel", "type", "source", "min_confidence"],
     "/api/v1/reports": ["q", "source", "since", "until", "has_indicators", "sort", "limit", "offset"],
     "/api/v1/cves": ["q", "kev", "ransomware", "min_cvss", "min_epss", "due_before", "added_since", "sort", "limit", "offset"],
-    "/api/v1/observables": ["q", "type", "verdict", "min_score", "include_synthetic", "sort", "limit", "offset"],
+    "/api/v1/observables": ["q", "type", "verdict", "min_score", "include_synthetic", "sort", "analyst_verdict", "tag",
+                            "limit", "offset"],
     "/api/v1/entities": ["q", "type", "sort", "limit", "offset"],
     "/api/v1/batches": ["limit"],
     "/api/v1/admin/audit": ["limit", "offset", "user_id", "action"],
     "/api/v1/history": ["limit", "offset"],
     "/api/v1/dashboard": ["q"],          # takes no parameters: an unknown one must be ignored
     "/api/v1/attack/matrix": ["q"],
+    # added with Tier 1/2 (ADR 0019-0031); routes that take no parameter get "q" to prove it is ignored
+    "/api/v1/analysis": ["q"],
+    "/api/v1/export/stix": ["q"],
+    "/api/v1/sources": ["q"],
+    "/api/v1/sources/health": ["days"],
+    "/api/v1/attack/status": ["q"],
+    "/api/v1/tags": ["q"],
+    "/api/v1/analyst/decisions": ["verdict", "disagreeing", "limit", "offset"],
+    "/api/v1/analyst/activity": ["limit", "offset"],
+    "/api/v1/schedules": ["q"],
+    "/api/v1/feeds": ["q"],
+    "/api/v1/admin/alerts": ["q"],
 }
 ID_ROUTES = [("get", "/api/v1/reports/{}"), ("get", "/api/v1/batches/{}"), ("post", "/api/v1/batches/{}/resume"),
              ("post", "/api/v1/batches/{}/cancel"), ("patch", "/api/v1/admin/users/{}"),
-             ("post", "/api/v1/admin/users/{}/reset-password"), ("delete", "/api/v1/admin/users/{}")]
+             ("post", "/api/v1/admin/users/{}/reset-password"), ("delete", "/api/v1/admin/users/{}"),
+             ("post", "/api/v1/nodes/{}/verdict"), ("post", "/api/v1/nodes/{}/notes"), ("delete", "/api/v1/notes/{}"),
+             ("put", "/api/v1/nodes/{}/tags/x"), ("delete", "/api/v1/nodes/{}/tags/x"),
+             ("get", "/api/v1/schedules/{}"), ("patch", "/api/v1/schedules/{}"), ("delete", "/api/v1/schedules/{}"),
+             ("post", "/api/v1/schedules/{}/run"), ("get", "/api/v1/schedules/runs/{}"),
+             ("post", "/api/v1/admin/alerts/chats/{}/use"),
+             ("patch", "/api/v1/sources/{}"), ("patch", "/api/v1/feeds/{}"), ("post", "/api/v1/feeds/{}/run")]
 
 
 def assert_answered(r, where: str) -> None:
@@ -70,6 +89,12 @@ def assert_answered(r, where: str) -> None:
             assert leak not in text, f"{where} leaks {leak!r}: {text[:300]}"
 
 
+def still_logged_in(api: Api, where: str) -> None:
+    """A write that ended the caller's own session (reset or disabled itself) turns every later request
+    into a 401 at the door, which `assert_answered` accepts: the fuzz would silently test nothing."""
+    assert api.as_("root").get("/api/v1/auth/me").status_code == 200, f"{where}: root's session was lost"
+
+
 @pytest.fixture
 def admin(api: Api) -> Api:
     api.user("root", "admin")
@@ -84,16 +109,27 @@ def test_every_query_parameter_survives_every_hostile_value(admin: Api):
                 assert_answered(r, f"GET {path}?{param}={value[:40]!r}")
 
 
-def test_every_id_in_a_path_survives_every_bad_id(admin: Api):
+def test_every_id_in_a_path_survives_every_bad_id(api: Api):
+    # " 1" parses as id 1. If id 1 were the caller, resetting its own password would end its session and
+    # every later route would be refused at the door (found 2026-10-11): id 1 is a throwaway account.
+    api.user("first", "viewer")
+    api.user("root", "admin")
+    admin = api
     for method, template in ID_ROUTES:
         for value in [*BAD_IDS, "..%2f..%2fetc", "%2e%2e"]:
             r = getattr(admin.as_("root"), method)(template.format(value), **({"json": {}} if method == "patch" else {}))
             assert_answered(r, f"{method.upper()} {template.format(value)}")
+            # a 401 would mean the token died (e.g. root reset its own password) and every later
+            # route was refused at the door: the fuzz would test nothing behind it
+            assert r.status_code != 401, f"{method.upper()} {template.format(value)} -> 401: token lost"
+    still_logged_in(admin, "bad ids")
 
 
 BODY_ROUTES = [("post", "/api/v1/auth/login"), ("post", "/api/v1/auth/password"), ("post", "/api/v1/expand"),
                ("post", "/api/v1/batches"), ("post", "/api/v1/admin/users"), ("patch", "/api/v1/admin/users/1"),
-               ("post", "/api/v1/feeds/nvd/run")]
+               ("post", "/api/v1/feeds/nvd/run"), ("post", "/api/v1/nodes/1/verdict"), ("post", "/api/v1/nodes/1/notes"),
+               ("post", "/api/v1/schedules"), ("patch", "/api/v1/schedules/1"), ("patch", "/api/v1/sources/virustotal"),
+               ("patch", "/api/v1/feeds/cisa-kev")]
 BAD_BODIES: list[tuple[str, dict[str, str]]] = [
     ("", {"content-type": "application/json"}),
     ("not json", {"content-type": "application/json"}),
@@ -113,6 +149,7 @@ def test_every_body_survives_broken_json(admin: Api):
             r = admin.client.request(method.upper(), path, content=raw.encode("utf-8", "surrogateescape"),
                                      headers={**headers, **admin.as_("root").headers})
             assert_answered(r, f"{method.upper()} {path} body={raw[:30]!r}")
+    still_logged_in(admin, "broken bodies")
 
 
 FIELD_VALUES = [None, 0, -1, 2**63, 2**70, 1.5, True, [], {}, "", "\x00", "a\x00b", "💀" * 300, "x" * 100_000,
@@ -148,6 +185,7 @@ def test_every_json_field_survives_every_wrong_type(admin: Api):
             r = admin.client.patch("/api/v1/admin/users/1", content=content,
                                    headers={"content-type": "application/json", **admin.as_("root").headers})
             assert_answered(r, f"PATCH user {field}={str(value)[:30]!r}")
+    still_logged_in(admin, "wrong-type fields")
 
 
 def test_invalid_utf8_and_raw_bytes_in_the_url_are_answered(admin: Api):
@@ -201,3 +239,93 @@ def test_random_batch_text_never_crashes(admin: Api, text: str, label: str | Non
     if r.status_code == 202:
         body = r.json()
         assert body["total"] == body["pending"] + body["duplicates"] + body["invalid"]
+
+
+
+# ------------------------------------------- Tier 1/2 writes: hostile values stored, then read back
+def node_of(api: Api, q: str = "facaai3.com") -> int:
+    r = api.as_("root").get("/api/v1/lookup", params={"q": q})
+    assert r.status_code == 200, r.text
+    return r.json()["casefile"]["node_id"]
+
+
+def reads_still_work(api: Api, where: str) -> None:
+    """What was stored must not break the pages that show it (a 500 there would hide every indicator)."""
+    for path, params in (("/api/v1/lookup", {"q": "facaai3.com"}), ("/api/v1/analysis", {"q": "facaai3.com"}),
+                         ("/api/v1/export/stix", {"q": "facaai3.com"}), ("/api/v1/tags", {}),
+                         ("/api/v1/analyst/decisions", {}), ("/api/v1/analyst/activity", {}),
+                         ("/api/v1/schedules", {}), ("/api/v1/observables", {})):
+        r = api.as_("root").get(path, params=params)
+        assert r.status_code == 200, f"{where}: GET {path} -> {r.status_code} {r.text[:300]}"
+
+
+def test_every_new_json_field_survives_every_wrong_type(admin: Api):
+    node = node_of(admin)
+    admin.user("ana", "analyst")
+    shapes = {
+        ("post", f"/api/v1/nodes/{node}/verdict"): {"verdict": "benign", "reason": "ours"},
+        ("post", f"/api/v1/nodes/{node}/notes"): {"body": "a note"},
+        ("post", "/api/v1/schedules"): {"name": "watch", "query": "8.8.8.8", "every_hours": 24, "refresh": False,
+                                        "run_now": False, "notify": False},
+        ("patch", "/api/v1/sources/otx"): {"enabled": True},
+        ("patch", "/api/v1/feeds/cisa-kev"): {"enabled": True},
+    }
+    for (method, path), shape in shapes.items():
+        for field in shape:
+            for value in FIELD_VALUES:
+                try:
+                    content = json.dumps({**shape, field: value}, allow_nan=True)
+                except (TypeError, ValueError):
+                    continue
+                r = admin.client.request(method.upper(), path, content=content,
+                                         headers={"content-type": "application/json", **admin.as_("root").headers})
+                assert_answered(r, f"{method.upper()} {path} {field}={str(value)[:30]!r}")
+    sid = admin.as_("root").post("/api/v1/schedules", json={"name": "w", "query": "8.8.8.8"}).json()["id"]
+    for field in ("name", "every_hours", "refresh", "is_active", "notify"):
+        for value in FIELD_VALUES:
+            try:
+                content = json.dumps({field: value}, allow_nan=True)
+            except (TypeError, ValueError):
+                continue
+            r = admin.client.patch(f"/api/v1/schedules/{sid}", content=content,
+                                   headers={"content-type": "application/json", **admin.as_("root").headers})
+            assert_answered(r, f"PATCH schedule {field}={str(value)[:30]!r}")
+    reads_still_work(admin, "after the wrong-type writes")
+    still_logged_in(admin, "new wrong-type fields")
+
+
+def test_hostile_tags_in_the_path_never_crash_and_never_break_a_page(admin: Api):
+    from urllib.parse import quote
+
+    node = node_of(admin)
+    for tag in [*HOSTILE_TEXT, "Phishing", "PHISHING", "a/b", "a%2Fb", "..", ".", "t" * 51]:
+        path = f"/api/v1/nodes/{node}/tags/{quote(tag, safe='')}"
+        put = admin.as_("root").put(path)
+        assert_answered(put, f"PUT tag {tag[:30]!r}")
+        if put.status_code == 200:
+            r = admin.as_("root").get("/api/v1/observables", params={"tag": tag[:50]})
+            assert_answered(r, f"GET /observables?tag={tag[:30]!r}")
+        assert_answered(admin.as_("root").delete(path), f"DELETE tag {tag[:30]!r}")
+    reads_still_work(admin, "after hostile tags")
+
+
+@FUZZ
+@given(reason=TEXTY, body=TEXTY, verdict=st.sampled_from(["malicious", "suspicious", "benign", None]))
+def test_random_verdicts_and_notes_are_stored_safely_and_read_back(admin: Api, reason: str, body: str,
+                                                                    verdict: str | None):
+    node = node_of(admin)
+    for r in (admin.as_("root").post(f"/api/v1/nodes/{node}/verdict", json={"verdict": verdict, "reason": reason}),
+              admin.as_("root").post(f"/api/v1/nodes/{node}/notes", json={"body": body})):
+        assert_answered(r, f"POST {r.request.url.path} {reason[:30]!r}/{body[:30]!r}")
+    reads_still_work(admin, f"verdict {reason[:30]!r}, note {body[:30]!r}")
+
+
+@FUZZ
+@given(name=TEXTY, query=TEXTY, hours=st.integers(-(2**40), 2**40))
+def test_random_schedules_are_refused_or_stored_safely(admin: Api, name: str, query: str, hours: int):
+    r = admin.as_("root").post("/api/v1/schedules", json={"name": name, "query": query, "every_hours": hours})
+    assert_answered(r, f"POST /schedules {name[:30]!r} {query[:30]!r} {hours}")
+    if r.status_code == 201:
+        assert 1 <= r.json()["every_hours"] <= 720
+        assert_answered(admin.as_("root").get(f"/api/v1/schedules/{r.json()['id']}"), "GET the schedule")
+    assert_answered(admin.as_("root").get("/api/v1/schedules"), "GET /schedules")

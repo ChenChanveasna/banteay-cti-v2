@@ -21,6 +21,7 @@ from .entities import (
     name_match_key,
     normalise_entity_name,
     normalise_entity_type,
+    ransomware_group_key,
 )
 from .extract import extract_iocs
 from .normalise import (
@@ -92,6 +93,7 @@ __all__ = [
     "normalise_rel_type",
     "normalise_url",
     "outbound_block_reason",
+    "ransomware_group_key",
     "refang",
     "url_host",
 ]

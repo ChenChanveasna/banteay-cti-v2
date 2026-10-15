@@ -42,6 +42,16 @@ def normalise_entity_name(name: str) -> str:
     return re.sub(r"\s+", " ", unicodedata.normalize("NFKC", name or "")).strip().casefold()
 
 
+def ransomware_group_key(name: str) -> str:
+    """One key per ransomware group however a tracker writes it (ADR 0037): NFKC, case-folded, letters
+    and digits only, a trailing word "ransomware" dropped. `the gentlemen` (RansomLook) and `Thegentlemen`
+    (ransomware.live) agree, as do `Vexy ransomware` and `vexy`. Digits stay: they are part of names
+    (`N0n`, `M3rx`, `Secp0`), and `Lockbit5` is not LockBit 3.0. No spelling tolerance and no
+    minimum length (`n0n` is a real group): this names a tracker's group, it does not guess a match."""
+    core = re.sub(r"\s+ransomware$", "", normalise_entity_name(name))
+    return re.sub(r"[\W_]+", "", core)
+
+
 def entity_lookup_key(ent_type: str | EntityType, *, name: str, external_id: str | None = None) -> str:
     """The `nodes.lookup_key` for an entity. See the module docstring for the two rules."""
     etype = normalise_entity_type(ent_type)
@@ -54,7 +64,7 @@ def entity_lookup_key(ent_type: str | EntityType, *, name: str, external_id: str
                 f"{identifier!r} is a {detected.type.value}"
             )
         return detected.lookup_key
-    normalised = normalise_entity_name(name)
+    normalised = ransomware_group_key(name) if etype is EntityType.RANSOMWARE_GROUP else normalise_entity_name(name)
     if not normalised:
         raise ValueError(f"a {etype.value} entity needs a non-empty name")
     return make_lookup_key(etype.value, normalised)

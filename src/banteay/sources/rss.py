@@ -88,6 +88,25 @@ RANSOMLOOK = feed_spec(
     "ransomlook", "RansomLook", "https://www.ransomlook.io/rss.xml",
     homepage="https://www.ransomlook.io", grade="C", store_text=False, unique_by_guid=True, names_victims=True,
     description="A public tracker of ransomware group activity. Keyed on the item guid: its links are group pages.")
+
+#: How each tracker writes "group posted victim" in an item title (ADR 0037), measured on 1,331 titles:
+#: ransomware.live `🏴‍☠️ Thegentlemen has just published a new victim : Placer AI`, RansomLook
+#: `MoneyGram By the gentlemen`. RansomLook splits at the LAST " By ": the victim `Step By Step` was
+#: posted by `storm`.
+_TRACKER_TITLES = {
+    "ransomware-live": re.compile(r"^\W*(?P<group>.+?) has just published a new victim\s*:\s*(?P<victim>.+)$", re.S),
+    "ransomlook": re.compile(r"^(?P<victim>.+) By (?P<group>.+)$", re.S),
+}
+
+
+def tracker_title(slug: str, title: str) -> tuple[str, str] | None:
+    """`(group, victim)` from a leak-site tracker's item title, as written; None for another feed or
+    another shape. The group's identity is `ransomware_group_key(group)`, not this spelling."""
+    pattern = _TRACKER_TITLES.get(slug)
+    match = pattern.match(title.strip()) if pattern else None
+    if not match or not match["group"].strip() or not match["victim"].strip():
+        return None
+    return match["group"].strip(), match["victim"].strip()
 #: CISA blocked every Python request with 403 when first recorded (2026-09-20, TLS-fingerprint based;
 #: curl got 200) and answered 200 from the same code on 2026-09-24, so the block depends on the network.
 #: A 403 shows up as an `error` batch for this feed only; the other feeds are unaffected.

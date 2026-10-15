@@ -89,6 +89,9 @@ class EntityType(StrEnum):
     # --- named entities: identified by a normalised name
     THREAT_ACTOR = "threat_actor"
     MALWARE_FAMILY = "malware_family"
+    #: A crew named by a leak-site tracker (`Thegentlemen`, `lockbit5`). Its own type, never an ATT&CK
+    #: group or a malware family by name: tracker `Chaos` is not ATT&CK S0220 `Chaos` (ADR 0037).
+    RANSOMWARE_GROUP = "ransomware_group"
 
 
 #: Entities whose identity IS a layer-0 indicator (`detect("CVE-2021-44228")`), so

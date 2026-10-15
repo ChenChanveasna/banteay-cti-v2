@@ -48,6 +48,7 @@ from ..sources import FeedAdapter, SourceSpec
 from ..sources.catalogue import register_sources
 from ..validation.contracts import FeedBatch, FeedItem
 from .quota import reserve
+from .ransomware import link_posting
 
 UTC = dt.UTC
 KeyFor = Callable[[str], str]
@@ -201,6 +202,11 @@ def write_report(session: Session, source: Source, job_id: int | None, item: Fee
         stats.report_links += int(link_report_node(session, report_id=report_id, node_id=node_id,
                                                    context=f"{indicator.type.value} mentioned in the report", confidence=50))
         record_sighting(session, node_id=node_id, source_id=source.id, reference_url=item.url)
+    if victims:   # the group that posted the listing (ADR 0037); everything linked so far is a victim
+        group = link_posting(session, report_id=report_id, source_id=source.id, slug=source.slug, title=item.title,
+                             published_at=item.published_at, victims=sorted(seen))
+        if group is not None:
+            seen.add(group)
     removed = session.execute(
         text("DELETE FROM report_nodes WHERE report_id = :r AND NOT (node_id = ANY(:keep)) RETURNING node_id"),
         {"r": report_id, "keep": sorted(seen)}).all()

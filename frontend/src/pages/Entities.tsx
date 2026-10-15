@@ -12,6 +12,7 @@ interface Entity {
 }
 
 const TYPES: [string, string][] = [['threat_actor', 'Threat actor (from sources)'], ['malware_family', 'Malware family (from sources)'],
+  ['ransomware_group', 'Ransomware group (leak-site trackers)'],
   ['attack_group', 'ATT&CK group'], ['attack_software', 'ATT&CK software'], ['attack_technique', 'ATT&CK technique'],
   ['attack_tactic', 'ATT&CK tactic']]
 

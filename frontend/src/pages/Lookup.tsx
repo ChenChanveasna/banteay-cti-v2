@@ -420,7 +420,7 @@ function CaseFileView({ c, message, busy, cooldown, canRefresh, onRefresh, asses
         <List dense disablePadding>
           {c.reports.map((r) => <ListItemText key={r.id} sx={{ mb: 1 }}
             primary={safeUrl(r.url) ? <MuiLink href={safeUrl(r.url)} target="_blank" rel="noopener noreferrer">{r.title}</MuiLink> : r.title}
-            secondary={`${r.source_name}${r.published_at ? ' · ' + new Date(r.published_at).toLocaleDateString() : ''}${r.role === 'victim' ? ' · named as a victim' : ''}`} />)}
+            secondary={`${r.source_name}${r.published_at ? ' · ' + new Date(r.published_at).toLocaleDateString() : ''}${r.role === 'victim' ? ' · named as a victim' : r.role === 'group' ? ' · leak-site posting by this group' : ''}`} />)}
         </List>
       </Section>}
     </>

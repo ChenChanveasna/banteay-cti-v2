@@ -24,6 +24,7 @@ const TILES: [string, string, string][] = [
   ['kev_ransomware', 'KEV used by ransomware', '/cves?kev=true&ransomware=true'],
   ['actors', 'Threat actors', '/entities'],
   ['malware', 'Malware', '/entities'],
+  ['ransomware_groups', 'Ransomware groups', '/entities?type=ransomware_group'],
   ['relationships', 'Relationships', '/graph'],
   ['lookups_24h', 'Lookups (24 h)', '/history'],
 ]

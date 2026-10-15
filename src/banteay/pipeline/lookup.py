@@ -396,8 +396,11 @@ def _search(session: Session, query: str, common: dict[str, Any]) -> LookupResul
     """Free text: search entity names, aliases and descriptions (repository/search.py)."""
     matches = search_entities(session, query)
     # Reports too: a ransomware group with no ATT&CK id ("LockBit") is named in tracker and news
-    # titles, and searching only entities hid all of them.
-    reports = list_reports(session, q=query, limit=REPORTS_PER_SEARCH)
+    # titles, and searching only entities hid all of them. A name that IS one ransomware group gets
+    # that group's postings (ADR 0037): words miss `Thegentlemen` when the search was "the gentlemen".
+    groups = [m for m in matches if m["match"] in ("name", "alias") and m["lookup_key"].startswith("ransomware_group:")]
+    reports = (list_reports(session, node_id=groups[0]["node_id"], limit=REPORTS_PER_SEARCH) if len(groups) == 1
+               else list_reports(session, q=query, limit=REPORTS_PER_SEARCH))
     found: dict[str, Any] = {"reports": reports.items, "report_total": reports.total}
     in_reports = (f" {reports.total} report{'s' if reports.total != 1 else ''} mention it."
                   if reports.total else "")

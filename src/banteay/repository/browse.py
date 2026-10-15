@@ -97,7 +97,7 @@ _REPORT_SORT = {"newest": "r.published_at DESC NULLS LAST, r.id DESC",
 
 def list_reports(session: Session, *, q: str | None = None, source: str | None = None,
                  since: dt.datetime | None = None, until: dt.datetime | None = None,
-                 has_indicators: bool | None = None, sort: str = "newest",
+                 has_indicators: bool | None = None, sort: str = "newest", node_id: int | None = None,
                  limit: int = 50, offset: int = 0) -> Page:
     """Feed reports (RSS posts, advisories), newest first. `q` searches title and summary by words.
 
@@ -121,6 +121,9 @@ def list_reports(session: Session, *, q: str | None = None, source: str | None =
     if until is not None:
         where.append("r.published_at < :until")
         params["until"] = until
+    if node_id is not None:   # the reports linked to one node, whatever the role (a group's postings)
+        where.append("EXISTS (SELECT 1 FROM report_nodes rn WHERE rn.report_id = r.id AND rn.node_id = :node_id)")
+        params["node_id"] = node_id
     if has_indicators is not None:
         where.append(("" if has_indicators else "NOT ") +
                      "EXISTS (SELECT 1 FROM report_nodes rn WHERE rn.report_id = r.id AND rn.role = 'mention')")
@@ -306,6 +309,7 @@ def dashboard_counts(session: Session, *, now: dt.datetime) -> dict[str, Any]:
           (SELECT count(*) FROM observables WHERE verdict = 'benign')               AS benign,
           (SELECT count(*) FROM entities WHERE ent_type IN ('threat_actor', 'attack_group')) AS actors,
           (SELECT count(*) FROM entities WHERE ent_type IN ('malware_family', 'attack_software')) AS malware,
+          (SELECT count(*) FROM entities WHERE ent_type = 'ransomware_group')      AS ransomware_groups,
           (SELECT count(*) FROM cve_facts)                                          AS cves,
           (SELECT count(*) FROM cve_facts WHERE in_kev)                             AS kev,
           (SELECT count(*) FROM cve_facts WHERE kev_ransomware_use = 'Known')       AS kev_ransomware,

@@ -257,6 +257,10 @@ def upsert_entity(
         # When the reference data supplies the real name it replaces the stub; a later touch that
         # again knows only the id leaves the real name alone (it is not supplied, so not updated).
         update["name"] = name
+    elif entity_type is EntityType.RANSOMWARE_GROUP:
+        # Two trackers spell one group differently (ADR 0037); the caller picks the name from every
+        # spelling seen, so the latest touch carries the best one whichever tracker arrived first.
+        update["name"] = name
 
     merged = session.execute(
         insert_stmt.values(**values)

@@ -71,8 +71,9 @@ def upsert_report(
 def link_report_node(session: Session, *, report_id: int, node_id: int, context: str = "", confidence: int = 60,
                      role: str = "mention") -> bool:
     """Record that a report names a node: an indicator it `mention`s, or a ransomware `victim` it
-    lists (migration 008). True when the link is new."""
-    if role not in ("mention", "victim"):
+    lists (migration 008), or the ransomware `group` that posted that listing (migration 015). True when
+    the link is new."""
+    if role not in ("mention", "victim", "group"):
         raise ValueError(f"unknown report link role {role!r}")
     table = ReportNode.__table__
     insert_stmt = pg_insert(table)

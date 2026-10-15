@@ -333,6 +333,21 @@ CHECKS: tuple[Check, ...] = (
         """,
     ),
     Check(
+        name="group_links_name_ransomware_groups",
+        severity="error",
+        description=(
+            "A report links this node with role 'group' (the ransomware group that posted a leak-site "
+            "listing, ADR 0037), but the node is not a ransomware_group entity: a victim or an "
+            "indicator was recorded as the poster. Re-run `banteay feed groups` after fixing the writer."
+        ),
+        sql="""
+            SELECT rn.report_id, n.lookup_key
+            FROM report_nodes rn JOIN nodes n ON n.id = rn.node_id
+            WHERE rn.role = 'group' AND n.node_type <> 'ransomware_group'
+            LIMIT 20
+        """,
+    ),
+    Check(
         name="feed_nodes_are_still_linked",
         severity="warning",
         description=(

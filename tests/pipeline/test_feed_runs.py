@@ -458,12 +458,12 @@ def test_a_leak_site_tracker_links_victims_not_indicators(db: Session):
 
     run_feed(db, feeds(FakeNetwork())["ransomlook"], now=at())      # recorded: `voltgames.io By unsafe`
     roles = dict(db.execute(text("SELECT role, count(*) FROM report_nodes GROUP BY role")).all())
-    assert set(roles) == {"victim"} and roles["victim"] > 0
+    assert set(roles) == {"victim", "group"} and roles["victim"] > 0   # group: who posted it (ADR 0037)
     assert count(db, "node_sightings") == 0
     page = list_reports(db, source="ransomlook", limit=50).items
     assert all(r["indicator_count"] == 0 for r in page) and sum(r["victim_count"] for r in page) == roles["victim"]
     report = next(r for r in page if r["victim_count"])
-    victim = report_detail(db, report["id"])["mentions"][0]
+    victim = next(m for m in report_detail(db, report["id"])["mentions"] if m["role"] == "victim")
     assert victim["role"] == "victim" and "leak-site" in victim["context"]
     assert reports_for_node(db, victim["node_id"])[0]["role"] == "victim"
 

@@ -258,6 +258,26 @@ def test_victim_links_record_no_sightings_fires_on_a_sighting_of_a_victim(db: Se
     assert _result(db, "victim_links_record_no_sightings").passed
 
 
+def test_group_links_name_ransomware_groups_passes_for_a_group(db: Session) -> None:
+    from banteay.repository import link_report_node, upsert_entity
+
+    _, report_id = _feed_report(db, "ransomlook")
+    node_id, _ = upsert_entity(db, ent_type="ransomware_group", name="the gentlemen")
+    link_report_node(db, report_id=report_id, node_id=node_id, role="group")
+    db.flush()
+    assert _result(db, "group_links_name_ransomware_groups").passed
+
+
+def test_group_links_name_ransomware_groups_fires_on_a_victim_recorded_as_the_group(db: Session) -> None:
+    from banteay.repository import link_report_node
+
+    _, report_id = _feed_report(db, "ransomlook")
+    node_id, _ = upsert_observable(db, detect("victim-corp.com"), provenance="open-feed")
+    link_report_node(db, report_id=report_id, node_id=node_id, role="group")
+    db.flush()
+    assert not _result(db, "group_links_name_ransomware_groups").passed
+
+
 def upsert_report_for(db: Session, source_id: int, url: str):
     from banteay.repository import upsert_report
 

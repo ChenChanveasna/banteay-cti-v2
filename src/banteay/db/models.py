@@ -463,7 +463,7 @@ class ReportNode(Base):
     )
     context: Mapped[str] = mapped_column(Text, default="")
     confidence: Mapped[int] = mapped_column(SmallInteger, default=60)
-    role: Mapped[str] = mapped_column(Text, default="mention")   # mention | victim (migration 008)
+    role: Mapped[str] = mapped_column(Text, default="mention")   # mention | victim | group (migrations 008, 015)
 
 
 class NodeSighting(Base):

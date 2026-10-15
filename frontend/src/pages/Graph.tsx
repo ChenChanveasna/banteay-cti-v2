@@ -35,7 +35,7 @@ interface GraphResult {
 const ICON: Record<string, string> = {
   ipv4: 'ip', ipv6: 'ip', cidr: 'ip', domain: 'domain', url: 'url', md5: 'file', sha1: 'file', sha256: 'file',
   sha512: 'file', file_name: 'file', email: 'email', asn: 'asn', registry_key: 'registry', btc_address: 'wallet',
-  threat_actor: 'actor', attack_group: 'actor', malware_family: 'malware', attack_software: 'malware',
+  threat_actor: 'actor', attack_group: 'actor', ransomware_group: 'actor', malware_family: 'malware', attack_software: 'malware',
   attack_technique: 'technique', attack_tactic: 'technique', cve: 'vuln',
 }
 const GROUP_LABEL = (g: string) => g.replace(/_/g, ' ')

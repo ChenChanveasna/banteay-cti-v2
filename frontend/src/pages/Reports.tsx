@@ -77,7 +77,8 @@ function ReportList() {
 
 function ReportView({ id }: { id: string }) {
   const { data: r, error, loading } = useApi<ReportDetail>(`/reports/${encodeURIComponent(id)}`)
-  const mentions = r?.mentions.filter((m) => m.role !== 'victim') ?? []
+  const mentions = r?.mentions.filter((m) => m.role === 'mention') ?? []
+  const groups = r?.mentions.filter((m) => m.role === 'group') ?? []   // who posted a leak-site listing (ADR 0037)
   const victims = r?.mentions.filter((m) => m.role === 'victim') ?? []
   return (
     <Box sx={{ maxWidth: 1100 }}>
@@ -91,6 +92,8 @@ function ReportView({ id }: { id: string }) {
               {r.source_name} (grade {r.source_grade}) · published {day(r.published_at)} · collected {ago(r.ingested_at)}
             </Typography>
             <TlpChip tlp={r.tlp} />
+            {groups.map((m) => <Chip key={m.node_id} size="small" color="error" variant="outlined" clickable component={Link}
+              to={lookupLink(m.lookup_key)} label={`Posted by ${m.display_name}`} />)}
           </Stack>
           {safeUrl(r.url) && <Button sx={{ mt: 1 }} variant="outlined" endIcon={<OpenInNewIcon />} href={safeUrl(r.url)!}
             target="_blank" rel="noopener noreferrer">Read the original</Button>}

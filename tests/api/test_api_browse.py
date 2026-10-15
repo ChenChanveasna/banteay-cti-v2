@@ -56,8 +56,9 @@ def test_a_report_opens_with_the_indicators_it_mentions(filled: Api):
     link_report_node(filled.db, report_id=report_id, node_id=node_id, context="named in the post", confidence=80)
 
     report = get(filled, f"/api/v1/reports/{report_id}")
-    assert [(m["lookup_key"], m["verdict"], m["context"]) for m in report["mentions"]] == [
+    assert [(m["lookup_key"], m["verdict"], m["context"]) for m in report["mentions"] if m["role"] == "mention"] == [
         ("domain:facaai3.com", "malicious", "named in the post")]
+    assert [m["lookup_key"].split(":")[0] for m in report["mentions"] if m["role"] == "group"] == ["ransomware_group"]
     assert get(filled, "/api/v1/reports", has_indicators=True)["items"][0]["indicator_count"] == 1
     assert filled.as_("vic").get("/api/v1/reports/99999999").status_code == 404
 

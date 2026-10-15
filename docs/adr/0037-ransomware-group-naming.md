@@ -1,6 +1,6 @@
 # ADR 0037 — Ransomware groups: one entity per group, named by a strict key
 
-Status: accepted (2026-10-15) — naming rule built; writing the entities and edges is the next step
+Status: accepted (2026-10-15) — built: naming rule, feed writer, backfill (migration 015)
 
 ## Context
 
@@ -44,11 +44,25 @@ has to give one identity per group. Measured on all 1,331 stored tracker titles 
 7. **Display name** (for the writing step): every spelling seen is kept as an alias; the shown name
    is the spaced spelling, title-cased when the tracker wrote it all lowercase (`The Gentlemen`).
 
+8. **What a posting writes** (`pipeline/ransomware.py`, called by the feed writer for feeds that
+   name victims): the group entity (first/last seen = the posting dates); a report link with a new
+   role **`group`** (migration 015), so the group is never counted as an indicator, never makes a
+   tracker report pass "with indicators" and never corroborates anything; `group --targets-->
+   victim` for each victim the title gave as a node (source = the tracker, confidence 50); the
+   curated ATT&CK edge (inferred, confidence 90) once the ATT&CK seed has run. Re-extracting a
+   posting keeps its group link. `banteay feed groups` links every stored posting (idempotent).
+9. **Integrity check** `group_links_name_ransomware_groups` (error): a `group` link must point at a
+   `ransomware_group` node.
+
 ## Consequences
 
-* Layer 0 (`indicators`) gained the type and the key; `sources/rss.py` gained the title parser.
-  Nothing is written to the database yet.
-* Next: the feed writer creates the group entity per posting, links report and victim to it, applies
-  the curated map, and a one-off pass backfills the stored reports.
+* Dev database, 2026-10-15: migration 015 applied; `banteay feed groups` linked all 1,331 stored
+  postings in 9 s → 87 groups (largest: N0n 142 postings, The Gentlemen 124, Qilin 118), 180
+  `targets` edges, the 7 curated ATT&CK edges, still 0 indicator links on tracker reports;
+  `make check` 28/29 with the one known ATT&CK warning.
+* UI: a report shows "Posted by <group>"; the group's case file lists its postings; the Threats
+  page filters `Ransomware group`; the dashboard counts groups; the graph draws groups as actors.
+* Victims that are plain company names (most of them) are not nodes, so "which victims did a group
+  post" is the group's report list, and the graph holds only victims with a domain.
 * A new spelling that the key does not catch (a renamed group, a third tracker's style) shows up as a
   second group; the fix is an alias entry, not a looser key.

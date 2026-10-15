@@ -36,9 +36,8 @@ file names) and the small footprint.
 | 6 | CLI said "served live" for a private IP that was never sent | Says "nothing sent" |
 | 7 | Revoked ATT&CK ids from feeds became nameless stubs | Feed writer maps them to the current id |
 
-Still open from the review: ransomware group names in tracker titles (`Lockbit5`) are not
-entities of their own, so "which victims did LockBit post" is answered by report search, not the
-graph.
+The one item left open by the review (ransomware groups in tracker titles were not entities) was
+closed on 2026-10-15 (ADR 0037): each group is an entity linked to its postings.
 
 ---
 
@@ -208,8 +207,10 @@ TLP:AMBER/RED left out; any logged-in user, audited. 0 errors from the OASIS val
   only, redacted case file, findings must cite it; verdict and actions stay the rules'; RAG later.** Was: **LLM summary** behind the existing validator (case file + retrieved report passages → model →
   `analysis.validate`, which drops anything the case file cannot back). After the items above; the
   rule engine stays the fallback.
-* **Ransomware groups as entities** from tracker titles (the open item from the review): needs a
-  naming rule (`Lockbit5` vs `LockBit 3.0`) before it is safe.
+* **Ransomware groups as entities — done 2026-10-15 (ADR 0037, migration 015).** One
+  `ransomware_group` per group however the two trackers spell it (`Thegentlemen` = `the gentlemen`;
+  87 groups from 1,331 postings), linked to its postings (role `group`, never an indicator) and to
+  victim domains (`targets`); ATT&CK links from a curated map only (`Chaos` the crew is not S0220).
 
 ---
 

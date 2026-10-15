@@ -31,17 +31,24 @@ on the lookup page. No migration.
    contain; otherwise it is dropped and the reason listed in `dropped`. A summary that names
    something unknown rejects the whole answer. No surviving finding = rejected. `validate()` then
    runs on the result as a last check.
-4. **Report text is attacker-controlled.** The case file goes in as JSON inside `<case_file>`
+4. **Numbers are checked** (added 2026-10-15 after the first live call). The model is given the
+   counts ready-made (`counts`: edges per relationship type, entities, reports) and told not to
+   count lists itself. Every free-standing number it writes, in digits or as a word up to
+   "twenty", must appear in what that finding cites, the aggregate or `counts`, or the finding is
+   dropped; a number in the summary must appear in the aggregate, sources, facts or `counts`, or the
+   whole answer is rejected. Numbers that are part of a name, date, address or hash (`APT-Q-27`,
+   `SHA-256`, `2026-05-22`) are not counted as numbers.
+5. **Report text is attacker-controlled.** The case file goes in as JSON inside `<case_file>`
    tags (JSON escaping means a `</case_file>` in a title cannot close the block), the system
    prompt says it is data, and the model has no tools. An injection can at most produce text,
    and the checks above decide what of it is shown.
-5. **Never raises.** `summarise()` returns `ok | no_key | refused | invalid | error`, like a source
+6. **Never raises.** `summarise()` returns `ok | no_key | refused | invalid | error`, like a source
    adapter. The API always answers with an assessment: the model's when `ok`, the rules'
    otherwise, and `status`/`message` say which and why. The model is called after the database
    session is closed.
-6. **Who may ask:** `lookup:fetch` (analyst, admin): it costs money and sends data out. Viewers
+7. **Who may ask:** `lookup:fetch` (analyst, admin): it costs money and sends data out. Viewers
    keep the free rule-based assessment. Every request is audited (`analysis.llm`).
-7. **Cost:** answers are cached in memory by (model, prompt version, redacted case file), so a
+8. **Cost:** answers are cached in memory by (model, prompt version, redacted case file), so a
    second click on an unchanged case file sends nothing. A Refresh changes the case file and
    therefore asks again.
 
@@ -68,9 +75,18 @@ on the lookup page. No migration.
 * Zero-key mode is unchanged: without `DEEPSEEK_API_KEY` the button returns the rule-based
   assessment with a note, and nothing leaves the machine.
 * The model's text is not fact-checked sentence by sentence: an answer can still misread the
-  case file in words that cite real evidence. The UI labels it "AI (checked)", keeps the rule
-  engine one click away (reload), and the verdict and actions never come from the model.
+  case file in words that cite real evidence. The number check proves a number is *in* the cited
+  evidence, not that the sentence uses it correctly ("twelve samples" passes if one of ten samples
+  has 12 detections), and no check can catch an invented description ("state-linked") or a reversed
+  edge direction. The UI labels it "AI (citations checked)", keeps the rule engine one click away
+  (reload), and the verdict and actions never come from the model.
 * Not built: retrieval over report text (RAG, the vector-store design in the project notes),
   storing assessments, LLM assessments for batches.
-* Verified offline only (mock transport, a real case file from the dev database): no live call
-  has been made, because no DeepSeek key is configured yet.
+* **Live calls, 2026-10-15** (`banteay analyse facaai3.com --llm`, ~6 s each). Prompt version 1:
+  every citation real and nothing dropped, but the summary said "twelve SHA-256 samples, eleven of
+  which carry more than a dozen detections" (there were 10 edges, 9 above 12) and called the OTX
+  attribution "state-linked" (not in the case file). Both passed the checks of the time, which led
+  to item 4; replayed through the new check, that answer is rejected (`summary: number 11, 12`).
+  Prompt version 2: the counts were right (10 files, detections 12-38, 2 entities, 0 reports),
+  nothing dropped; one wording slip remained (the file edges described as going *from* the domain;
+  they point file -> domain).

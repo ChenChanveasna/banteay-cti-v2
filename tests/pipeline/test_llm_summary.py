@@ -1,8 +1,8 @@
 """The LLM summary (ADR 0036): what reaches the model, and what of its answer reaches the analyst.
 
 No network and no database: the case file is a real one (`facaai3.com` from the dev database, all public
-data) and the model is a fake that returns what each test needs. Two tests run the real Anthropic SDK
-against a mock transport, so the request it sends and its error mapping are the real ones.
+data) and the model is a fake that returns what each test needs, on an httpx mock transport, so the
+request sent and its error mapping are the real ones.
 """
 
 from __future__ import annotations
@@ -120,6 +120,58 @@ def test_a_summary_naming_something_invented_rejects_the_whole_answer():
 def test_when_no_finding_survives_the_answer_is_rejected():
     answer = {"summary": "Malicious.", "findings": [{"kind": "fact", "text": "x", "evidence": ["report:999"]}]}
     assert llm.summarise(CASE, client=FakeModel(answer).client).status == "invalid"
+
+
+# The ten communicating files VirusTotal listed for facaai3.com on 2026-10-15 (real detection counts).
+DETECTIONS = [38, 37, 37, 29, 26, 24, 12, 26, 30, 21]
+
+
+def with_files() -> dict:
+    files = [{"id": 53068 + i, "rel_type": "communicates-with", "confidence": 75, "direction": "in", "is_inferred": False,
+              "first_seen": "2026-10-15T08:28:28+00:00", "last_seen": "2026-10-15T08:28:28+00:00",
+              "attributes": {"vt_last_analysis_stats": {"malicious": n, "undetected": 30, "timeout": 11 if i == 9 else 0,
+                                                        "type-unsupported": 12}},
+              "other_id": 39200 + i, "other_kind": "observable", "other_type": "sha256", "other_key": f"sha256:{i:064x}",
+              "other_name": f"{i:064x}", "sources": ["virustotal"]} for i, n in enumerate(DETECTIONS)]
+    return case(edges=CASE["edges"] + files)
+
+
+def test_the_model_gets_the_counts_ready_made():
+    model = FakeModel()
+    llm.summarise(with_files(), client=model.client)
+    counts = json.loads(sent(model).split("<case_file>")[1].split("</case_file>")[0])["counts"]
+    assert counts["edges"]["communicates-with"] == 10 and counts["edges"]["uses-nameserver"] == 3
+    assert counts["entities"] == 2
+
+
+def test_the_live_miscount_rejects_the_answer():
+    """DeepSeek's real answer on 2026-10-15 said twelve samples, eleven with over a dozen detections: there were 10."""
+    answer = {**GOOD, "summary": "The domain is linked to twelve SHA-256 samples, eleven of which carry more than a "
+                                 "dozen malicious detections, with an aggregate score of 97."}
+    r = llm.summarise(with_files(), client=FakeModel(answer).client)
+    assert r.status == "invalid" and r.assessment is None
+    assert r.dropped == ["summary: number 11, 12"]
+    fixed = {**GOOD, "summary": "The domain is linked to 10 SHA-256 samples, with an aggregate score of 97."}
+    assert llm.summarise(with_files(), client=FakeModel(fixed).client).status == "ok"
+
+
+def test_a_finding_with_a_number_its_evidence_lacks_is_dropped():
+    answer = {**GOOD, "findings": GOOD["findings"] + [
+        {"kind": "fact", "text": "VirusTotal: 14 of 92 engines flag it.", "evidence": ["source:virustotal"]},
+        {"kind": "fact", "text": "VirusTotal: 13 of 92 engines flag it, 4 suspicious.", "evidence": ["source:virustotal"]},
+        {"kind": "fact", "text": "OTX names it in 4 pulses.", "evidence": ["source:virustotal"]},   # 4 is VT's, too
+        {"kind": "fact", "text": "The sample has 38 detections.", "evidence": ["edge:53068"]},
+        {"kind": "fact", "text": "The sample has 39 detections.", "evidence": ["edge:53068"]},
+    ]}
+    r = llm.summarise(with_files(), client=FakeModel(answer).client)
+    assert r.status == "ok" and len(r.assessment.findings) == 6
+    assert [d.split(",")[0] for d in r.dropped] == ["finding uses 14", "finding uses 39"]
+
+
+def test_numbers_inside_names_dates_and_addresses_are_not_numbers():
+    assert llm.numbers("APT-Q-27, Win32, SHA-256, ns1.dnsowl.com, 2026-05-22T10:15:06, 154.23.182.117, 13/92") == set()
+    assert llm.numbers("twelve samples (61%), weight 2.3, score 97.") == {12, 61, 2.3, 97}
+    assert llm.numbers("Seventeen; none; someone") == {17}
 
 
 def test_the_model_cannot_change_the_verdict_whatever_it_writes():

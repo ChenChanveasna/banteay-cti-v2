@@ -319,7 +319,7 @@ function CaseFileView({ c, message, busy, cooldown, canRefresh, onRefresh, asses
         {c.entity.description && <Typography variant="body2" sx={{ whiteSpace: 'pre-line' }}>{plain(c.entity.description)}</Typography>}
       </Section>}
 
-      {shown && <Section title={`Assessment · ${shown.engine === 'llm' ? 'AI (checked)' : shown.engine}`}
+      {shown && <Section title={`Assessment · ${shown.engine === 'llm' ? 'AI (citations checked)' : shown.engine}`}
         action={canRefresh && shown.engine !== 'llm' && <Tooltip title={
           'DeepSeek writes the summary from this case file; every finding must cite it. Verdict and actions stay '
           + "the rules'. TLP:AMBER/RED data, internal values and team notes are never sent."}>

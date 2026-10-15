@@ -14,9 +14,10 @@ import { Alert, Box, Button, Chip, CircularProgress, Link as MuiLink, List, List
 import HubIcon from '@mui/icons-material/HubOutlined'
 import RefreshIcon from '@mui/icons-material/Refresh'
 import DownloadIcon from '@mui/icons-material/Download'
+import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome'
 import { Link, useSearchParams } from 'react-router-dom'
 import { ApiError, request, safeUrl, token } from '../api'
-import type { Analyst, Assessment, CaseFile, Decay, LookupResult } from '../api'
+import type { Analyst, Assessment, CaseFile, Decay, LlmSummary, LookupResult } from '../api'
 import AnalystPanel from './AnalystPanel'
 import { useAuth } from '../auth'
 import { typeColor } from '../theme'
@@ -209,6 +210,19 @@ function CaseFileView({ c, message, busy, cooldown, canRefresh, onRefresh, asses
     !['field_sources', 'updated_at'].includes(k) && v != null && !(Array.isArray(v) && v.length === 0))
   const [allEdges, setAllEdges] = useState(false)
   const problems = (c.last_job?.events ?? []).filter((e) => e.level !== 'info')
+  // AI summary (ADR 0036): written by DeepSeek, checked against this case file; the server falls back to
+  // the rules and says why. Kept per indicator, so opening another one shows its own assessment again.
+  const [ai, setAi] = useState<{ key: string; busy: boolean; note: string; assessment: Assessment | null }>(
+    { key: '', busy: false, note: '', assessment: null })
+  const mine = ai.key === ind.lookup_key
+  const shown = (mine && ai.assessment) || assessment
+  const askAi = () => {
+    const key = ind.lookup_key
+    setAi({ key, busy: true, note: '', assessment: null })
+    request<LlmSummary>('/analysis/llm', { method: 'POST', body: JSON.stringify({ q: key }) })
+      .then((r) => setAi({ key, busy: false, note: r.status === 'ok' ? '' : r.message, assessment: r.assessment }))
+      .catch((e) => setAi({ key, busy: false, note: e instanceof ApiError ? e.message : String(e), assessment: null }))
+  }
 
   return (
     <>
@@ -305,16 +319,22 @@ function CaseFileView({ c, message, busy, cooldown, canRefresh, onRefresh, asses
         {c.entity.description && <Typography variant="body2" sx={{ whiteSpace: 'pre-line' }}>{plain(c.entity.description)}</Typography>}
       </Section>}
 
-      {assessment && <Section title={`Assessment · ${assessment.engine}`}>
-        <Typography variant="body2" sx={{ mb: 1 }}>{plain(assessment.summary)}</Typography>
-        <Typography variant="caption" color="text.secondary">Confidence: {assessment.confidence_label}</Typography>
-        {assessment.findings.length > 0 && <ul style={{ margin: '8px 0', paddingLeft: 20 }}>
-          {assessment.findings.map((f, i) => <li key={i}><Typography variant="body2">{plain(f.text)}</Typography></li>)}
+      {shown && <Section title={`Assessment · ${shown.engine === 'llm' ? 'AI (checked)' : shown.engine}`}
+        action={canRefresh && shown.engine !== 'llm' && <Tooltip title={
+          'DeepSeek writes the summary from this case file; every finding must cite it. Verdict and actions stay '
+          + "the rules'. TLP:AMBER/RED data, internal values and team notes are never sent."}>
+          <span><Button size="small" startIcon={ai.busy && mine ? <CircularProgress size={14} /> : <AutoAwesomeIcon />}
+            disabled={ai.busy} onClick={askAi}>AI summary</Button></span></Tooltip>}>
+        {mine && ai.note && <Alert severity="info" sx={{ mb: 1 }}>{ai.note}</Alert>}
+        <Typography variant="body2" sx={{ mb: 1 }}>{plain(shown.summary)}</Typography>
+        <Typography variant="caption" color="text.secondary">Confidence: {shown.confidence_label}</Typography>
+        {shown.findings.length > 0 && <ul style={{ margin: '8px 0', paddingLeft: 20 }}>
+          {shown.findings.map((f, i) => <li key={i}><Typography variant="body2">{plain(f.text)}</Typography></li>)}
         </ul>}
-        {assessment.recommendations.length > 0 && <>
+        {shown.recommendations.length > 0 && <>
           <Typography variant="subtitle2" sx={{ mt: 1 }}>Recommended</Typography>
           <ul style={{ margin: '4px 0', paddingLeft: 20 }}>
-            {assessment.recommendations.map((r, i) => <li key={i}><Typography variant="body2">
+            {shown.recommendations.map((r, i) => <li key={i}><Typography variant="body2">
               <b>{r.action}</b> — {r.why}</Typography></li>)}
           </ul>
         </>}

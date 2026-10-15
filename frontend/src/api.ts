@@ -152,3 +152,9 @@ export interface Assessment {
   recommendations: { action: string; why: string }[]
   engine: string
 }
+
+/** POST /analysis/llm (ADR 0036): `assessment` is the model's when `status` is ok, else the rules'. */
+export interface LlmSummary {
+  status: 'ok' | 'no_key' | 'refused' | 'invalid' | 'error'; message: string; model: string; dropped: string[]
+  assessment: Assessment
+}

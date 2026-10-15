@@ -554,16 +554,7 @@ def validate(assessment: Assessment | dict[str, Any], case: dict[str, Any]) -> l
     must exist in the case file, every ATT&CK id must be in its graph, and the verdict must be the
     aggregate's. The rule engine must always pass; an LLM's output will have to."""
     a = assessment.as_dict() if isinstance(assessment, Assessment) else assessment
-    known = {f"source:{s['source']}" for s in case.get("sources", [])}
-    known |= {f"source:{o['source']}" for o in case["aggregate"]["opinions"] + case["aggregate"]["silent"]}
-    known |= {f"fact:{k}" for k, v in (case.get("facts") or {}).items() if v not in (None, [], "")}
-    known |= {f"entity:{e['node_id']}" for e in case.get("entities", [])}
-    known |= {f"edge:{e['id']}" for e in case.get("edges", [])}
-    known |= {f"report:{r['id']}" for r in case.get("reports", [])}
-    known |= {f"host:{case['host']['lookup_key']}"} if case.get("host") else set()
-    known |= {f"warninglist:{w['name']}" for w in case.get("warninglists", [])}
-    known |= {f"analyst:{v['id']}"} if (v := (case.get("analyst") or {}).get("verdict")) else set()
-    known |= {f"source:{e['source']}" for e in (case.get("last_job") or {}).get("events") or [] if e.get("source")}
+    known = evidence_ids(case)
     problems = [f"finding cites {ref}, which is not in the case file"
                 for f in a["findings"] for ref in f["evidence"] if ref not in known]
     graph_techniques = {str(e["name"]).upper() for e in case.get("entities", []) if e["type"] == "attack_technique"}
@@ -575,6 +566,21 @@ def validate(assessment: Assessment | dict[str, Any], case: dict[str, Any]) -> l
     if a["subject"] != case["indicator"]["lookup_key"]:
         problems.append("the assessment is about a different indicator")
     return problems
+
+
+def evidence_ids(case: dict[str, Any]) -> set[str]:
+    """Every evidence id a finding may cite for `case` (the rule engine's and the LLM's)."""
+    known = {f"source:{s['source']}" for s in case.get("sources", [])}
+    known |= {f"source:{o['source']}" for o in case["aggregate"]["opinions"] + case["aggregate"]["silent"]}
+    known |= {f"fact:{k}" for k, v in (case.get("facts") or {}).items() if v not in (None, [], "")}
+    known |= {f"entity:{e['node_id']}" for e in case.get("entities", [])}
+    known |= {f"edge:{e['id']}" for e in case.get("edges", [])}
+    known |= {f"report:{r['id']}" for r in case.get("reports", [])}
+    known |= {f"host:{case['host']['lookup_key']}"} if case.get("host") else set()
+    known |= {f"warninglist:{w['name']}" for w in case.get("warninglists", [])}
+    known |= {f"analyst:{v['id']}"} if (v := (case.get("analyst") or {}).get("verdict")) else set()
+    known |= {f"source:{e['source']}" for e in (case.get("last_job") or {}).get("events") or [] if e.get("source")}
+    return known
 
 
 # ================================================================== helpers
@@ -626,6 +632,7 @@ class AssessmentResult:
     message: str = ""
     assessment: Assessment | None = None
     problems: tuple[str, ...] = ()
+    case: dict[str, Any] | None = None   # the case file assessed (`CaseFile.as_dict()`), for the LLM engine
 
 
 def assessment_for(session: Any, query: str, *, now: dt.datetime | None = None) -> AssessmentResult:
@@ -648,4 +655,4 @@ def assessment_for(session: Any, query: str, *, now: dt.datetime | None = None) 
         return AssessmentResult("not_found", f"{indicator.value} is not in the database yet. Look it up first.")
     data = case.as_dict()
     result = assess(data)
-    return AssessmentResult("ok", assessment=result, problems=tuple(validate(result, data)))
+    return AssessmentResult("ok", assessment=result, problems=tuple(validate(result, data)), case=data)

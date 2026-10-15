@@ -204,7 +204,8 @@ TLP:AMBER/RED left out; any logged-in user, audited. 0 errors from the OASIS val
 * **Source-health panel — done 2026-10-11 (ADR 0030).** Error and timeout rate, speed and status per
   source from `jobs.events`; Admin → Source health, `banteay source health`. First finding:
   ransomware.live ran past its 15 s timeout (26.6 s).
-* **LLM summary** behind the existing validator (case file + retrieved report passages → model →
+* **LLM summary — done 2026-10-12 (ADR 0036, no migration): DeepSeek (`deepseek-flash`), TLP:CLEAR/GREEN
+  only, redacted case file, findings must cite it; verdict and actions stay the rules'; RAG later.** Was: **LLM summary** behind the existing validator (case file + retrieved report passages → model →
   `analysis.validate`, which drops anything the case file cannot back). After the items above; the
   rule engine stays the fallback.
 * **Ransomware groups as entities** from tracker titles (the open item from the review): needs a

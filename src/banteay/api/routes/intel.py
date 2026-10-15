@@ -30,6 +30,7 @@ from ...pipeline import (
 )
 from ...pipeline.analysis import assessment_for
 from ...pipeline.graph import graph_for
+from ...pipeline.llm import summarise
 from ...repository.neighbourhood import GraphQueryError
 from ...repository.users import record_search, search_history
 from ..deps import ApiContext, ApiError, SafeStr, audit, get_ctx, require
@@ -126,6 +127,33 @@ def analysis_route(q: str = Query(..., max_length=MAX_QUERY + 64),
         log.error("assessment of %r failed validation: %s", q[:200], "; ".join(result.problems))
         raise ApiError(500, "assessment_invalid", "The assessment failed its own evidence check and was not shown.")
     return json_safe(result.assessment.as_dict())
+
+
+class SummaryRequest(BaseModel):
+    q: SafeStr = Field(..., max_length=MAX_QUERY + 64)
+
+
+@router.post("/analysis/llm", summary="An LLM-written assessment of what is stored, checked against the case file")
+def llm_analysis_route(body: SummaryRequest, request: Request,
+                       user: CurrentUser = Depends(require("lookup:fetch")),
+                       ctx: ApiContext = Depends(get_ctx)) -> dict[str, Any]:
+    """ADR 0036. Analysts and admins only: it spends money and sends the (redacted) case file to a third
+    party. Always answers with an assessment: the model's if it passed the checks, else the rules'
+    (`status` says which and why). The model is called after the database session is closed."""
+    with ctx.session_scope() as session:
+        result = assessment_for(session, clean_query(body.q), now=ctx.clock())
+    if result.status == "not_found":
+        raise ApiError(404, "not_found", result.message)
+    if result.status == "unsupported":
+        raise ApiError(422, "unsupported_query", result.message)
+    assert result.assessment is not None and result.case is not None
+    if result.problems:
+        raise ApiError(500, "assessment_invalid", "The assessment failed its own evidence check and was not shown.")
+    out = summarise(result.case)
+    audit(ctx, request, user, "analysis.llm", target=result.assessment.subject[:200],
+          outcome="ok" if out.status == "ok" else "failed",
+          detail={"status": out.status, "model": out.model, "dropped": len(out.dropped)})
+    return json_safe({**out.as_dict(), "assessment": (out.assessment or result.assessment).as_dict()})
 
 
 @router.get("/graph", summary="The relationship graph around an indicator or name (database only)")

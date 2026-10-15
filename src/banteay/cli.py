@@ -7,7 +7,8 @@
     banteay quota              how much of each source's request budget is spent
     banteay source list|enable|disable <slug>   switch a source on or off for every request
     banteay source health [--days N]   is each source answering: failures, timeouts, speed
-    banteay analyse <value>    a written threat assessment of what is stored (rule-based, no source queried)
+    banteay analyse <value>    a written threat assessment of what is stored (rule-based, no source queried;
+                               --llm: written by DeepSeek, checked against the case file)
     banteay feed list          the feeds that can be run
     banteay feed run <slug>    collect a feed (cisa-kev, nvd, or an RSS feed: see `banteay feed list` / GET /feeds) into the graph
     banteay feed schedule      when each feed last ran and is next due
@@ -403,8 +404,18 @@ def cmd_analyse(args: argparse.Namespace) -> int:
     if result.problems:
         print("  the assessment failed its evidence check: " + "; ".join(result.problems), file=sys.stderr)
         return 1
-    print(json.dumps(result.assessment.as_dict(), indent=2) if args.json
-          else render_assessment(result.assessment, colour=sys.stdout.isatty()))
+    assessment = result.assessment
+    if args.llm:   # ADR 0036: the model writes it after the session is closed; the rules are the fallback
+        from .pipeline.llm import summarise
+
+        out = summarise(result.case or {})
+        if out.assessment is None:
+            print(f"  {out.message}", file=sys.stderr)
+        for reason in out.dropped:
+            print(f"  dropped: {reason}", file=sys.stderr)
+        assessment = out.assessment or assessment
+    print(json.dumps(assessment.as_dict(), indent=2) if args.json
+          else render_assessment(assessment, colour=sys.stdout.isatty()))
     return 0
 
 
@@ -931,6 +942,8 @@ def main(argv: list[str] | None = None) -> int:
     analyse = sub.add_parser("analyse", help="a written threat assessment of what is stored (no source is queried)")
     analyse.add_argument("value", help="an indicator, CVE or ATT&CK id that has been looked up")
     analyse.add_argument("--json", action="store_true", help="print the assessment as JSON")
+    analyse.add_argument("--llm", action="store_true",
+                         help="have DeepSeek write it (needs DEEPSEEK_API_KEY; TLP:AMBER/RED and internal values are never sent)")
     analyse.set_defaults(func=cmd_analyse)
 
     quota = sub.add_parser("quota", help="show each source's request budget")

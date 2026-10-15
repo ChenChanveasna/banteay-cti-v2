@@ -1,0 +1,388 @@
+{
+ "aggregate": {
+  "benign_context": false,
+  "confidence": 61,
+  "corroborated_by": [],
+  "decay": {
+   "applied": false,
+   "confidence_before": 61,
+   "floor": 0.1,
+   "grace_days": 30,
+   "half_life_days": 90,
+   "kind": "domain",
+   "newest_age_days": 0,
+   "oldest_age_days": 0
+  },
+  "disagreement": false,
+  "opinions": [
+   {
+    "age_days": 0,
+    "decay_factor": 1.0,
+    "grade": "A",
+    "name": "VirusTotal",
+    "score": 100,
+    "source": "virustotal",
+    "status": "ok",
+    "summary": "13 of 92 engines flagged this domain as malicious (4 suspicious). Registrar: NameSilo, LLC, registered 2026-05-22.",
+    "verdict": "malicious",
+    "weight": 1.5
+   },
+   {
+    "age_days": 0,
+    "decay_factor": 1.0,
+    "grade": "C",
+    "name": "AlienVault OTX",
+    "score": 90,
+    "source": "otx",
+    "status": "ok",
+    "summary": "Named in 4 OTX pulses, 1 attributed (adversary APT-Q-27; malware Trojan:Win32/GhostRAT; targeting Cambodia).",
+    "verdict": "malicious",
+    "weight": 0.8
+   }
+  ],
+  "rationale": [
+   "VirusTotal (grade A, weight 1.5): malicious 100/100 - 13 of 92 engines flagged this domain as malicious (4 suspicious). Registrar: NameSilo, LLC, registered 2026-05-22.",
+   "AlienVault OTX (grade C, weight 0.8): malicious 90/100 - Named in 4 OTX pulses, 1 attributed (adversary APT-Q-27; malware Trojan:Win32/GhostRAT; targeting Cambodia).",
+   "Confidence 61%: 2 sources with an opinion (total weight 2.3), 100% of that weight agreeing with the mean score."
+  ],
+  "score": 97,
+  "silent": [],
+  "verdict": "malicious"
+ },
+ "analyst": {
+  "history": [],
+  "notes": [],
+  "tags": [],
+  "verdict": null
+ },
+ "data_age_seconds": 36717,
+ "edges": [
+  {
+   "attributes": {
+    "from": "registry delegation (RDAP)",
+    "observed": "2026-10-10T10:42:48+00:00",
+    "ttl": 21600
+   },
+   "confidence": 90,
+   "direction": "out",
+   "first_seen": "2026-09-20T10:36:29.580917+00:00",
+   "id": 5,
+   "is_inferred": false,
+   "last_seen": "2026-10-12T15:57:04.020035+00:00",
+   "other_id": 6,
+   "other_key": "domain:ns2.dnsowl.com",
+   "other_kind": "observable",
+   "other_name": "ns2.dnsowl.com",
+   "other_type": "domain",
+   "rel_type": "uses-nameserver",
+   "sources": [
+    "rdap",
+    "virustotal"
+   ]
+  },
+  {
+   "attributes": {
+    "from": "registry delegation (RDAP)",
+    "observed": "2026-10-10T10:42:48+00:00",
+    "ttl": 21600
+   },
+   "confidence": 90,
+   "direction": "out",
+   "first_seen": "2026-09-20T10:36:29.575476+00:00",
+   "id": 4,
+   "is_inferred": false,
+   "last_seen": "2026-10-12T15:57:04.016138+00:00",
+   "other_id": 5,
+   "other_key": "domain:ns1.dnsowl.com",
+   "other_kind": "observable",
+   "other_name": "ns1.dnsowl.com",
+   "other_type": "domain",
+   "rel_type": "uses-nameserver",
+   "sources": [
+    "rdap",
+    "virustotal"
+   ]
+  },
+  {
+   "attributes": {
+    "from": "registry delegation (RDAP)",
+    "observed": "2026-10-10T10:42:48+00:00",
+    "ttl": 21600
+   },
+   "confidence": 90,
+   "direction": "out",
+   "first_seen": "2026-09-20T10:36:29.585811+00:00",
+   "id": 6,
+   "is_inferred": false,
+   "last_seen": "2026-10-12T15:57:04.012432+00:00",
+   "other_id": 7,
+   "other_key": "domain:ns3.dnsowl.com",
+   "other_kind": "observable",
+   "other_name": "ns3.dnsowl.com",
+   "other_type": "domain",
+   "rel_type": "uses-nameserver",
+   "sources": [
+    "rdap",
+    "virustotal"
+   ]
+  },
+  {
+   "attributes": {
+    "observed": "2026-10-10T10:42:48+00:00",
+    "record": "A",
+    "ttl": 3600
+   },
+   "confidence": 80,
+   "direction": "out",
+   "first_seen": "2026-09-20T10:36:29.570051+00:00",
+   "id": 3,
+   "is_inferred": false,
+   "last_seen": "2026-10-12T15:57:04.008780+00:00",
+   "other_id": 4,
+   "other_key": "ipv4:154.23.182.117",
+   "other_kind": "observable",
+   "other_name": "154.23.182.117",
+   "other_type": "ipv4",
+   "rel_type": "resolves-to",
+   "sources": [
+    "virustotal"
+   ]
+  },
+  {
+   "attributes": {
+    "pulse_count": 1,
+    "pulses": [
+     "6a4efecd184152808581efa5"
+    ]
+   },
+   "confidence": 60,
+   "direction": "out",
+   "first_seen": "2026-09-20T10:36:29.550195+00:00",
+   "id": 2,
+   "is_inferred": false,
+   "last_seen": "2026-10-12T15:57:03.970777+00:00",
+   "other_id": 3,
+   "other_key": "malware_family:trojan:win32/ghostrat",
+   "other_kind": "entity",
+   "other_name": "Trojan:Win32/GhostRAT",
+   "other_type": "malware_family",
+   "rel_type": "indicates",
+   "sources": [
+    "otx"
+   ]
+  },
+  {
+   "attributes": {
+    "pulse_count": 1,
+    "pulses": [
+     "6a4efecd184152808581efa5"
+    ]
+   },
+   "confidence": 60,
+   "direction": "out",
+   "first_seen": "2026-09-20T10:36:29.541228+00:00",
+   "id": 1,
+   "is_inferred": false,
+   "last_seen": "2026-10-12T15:57:03.961637+00:00",
+   "other_id": 2,
+   "other_key": "threat_actor:apt-q-27",
+   "other_kind": "entity",
+   "other_name": "APT-Q-27",
+   "other_type": "threat_actor",
+   "rel_type": "attributed-to",
+   "sources": [
+    "otx"
+   ]
+  }
+ ],
+ "entities": [
+  {
+   "attributes": {
+    "pulse_count": 1,
+    "pulses": [
+     "6a4efecd184152808581efa5"
+    ]
+   },
+   "confidence": 60,
+   "name": "Trojan:Win32/GhostRAT",
+   "node_id": 3,
+   "rel_type": "indicates",
+   "sources": [
+    "otx"
+   ],
+   "type": "malware_family"
+  },
+  {
+   "attributes": {
+    "pulse_count": 1,
+    "pulses": [
+     "6a4efecd184152808581efa5"
+    ]
+   },
+   "confidence": 60,
+   "name": "APT-Q-27",
+   "node_id": 2,
+   "rel_type": "attributed-to",
+   "sources": [
+    "otx"
+   ],
+   "type": "threat_actor"
+  }
+ ],
+ "entity": null,
+ "facts": {
+  "categories": [],
+  "cert_issuer": null,
+  "cert_subject": null,
+  "cert_valid_from": null,
+  "expires_at": "2027-05-22T10:15:06+00:00",
+  "field_sources": {
+   "expires_at": {
+    "at": "2026-10-12T15:57:04.006355+00:00",
+    "grade": "A",
+    "source": "virustotal"
+   },
+   "nameservers": {
+    "at": "2026-09-20T10:36:29.564929+00:00",
+    "grade": "A",
+    "source": "virustotal"
+   },
+   "registered_at": {
+    "at": "2026-10-12T15:57:04.006351+00:00",
+    "grade": "A",
+    "source": "virustotal"
+   },
+   "registrar": {
+    "at": "2026-10-12T15:57:04.006337+00:00",
+    "grade": "A",
+    "source": "virustotal"
+   },
+   "resolved_ips": {
+    "at": "2026-09-20T10:36:29.564935+00:00",
+    "grade": "A",
+    "source": "virustotal"
+   }
+  },
+  "mx_records": [],
+  "nameservers": [
+   "ns1.dnsowl.com",
+   "ns2.dnsowl.com",
+   "ns3.dnsowl.com"
+  ],
+  "popularity_rank": null,
+  "registered_at": "2026-05-22T10:15:06+00:00",
+  "registrant_org": null,
+  "registrar": "NameSilo, LLC",
+  "resolved_ips": [
+   "154.23.182.117"
+  ],
+  "updated_at": "2026-10-12T15:57:04.006369+00:00"
+ },
+ "generated_at": "2026-10-13T02:09:01.021447+00:00",
+ "host": null,
+ "hunts": [],
+ "indicator": {
+  "block_reason": null,
+  "display": "facaai3.com",
+  "first_seen": "2026-09-20T10:36:29.520876+00:00",
+  "lookup_key": "domain:facaai3.com",
+  "notes": [
+   ".com is also a file extension; read as a hostname"
+  ],
+  "raw": "facaai3.com",
+  "sendable": true,
+  "tlp": "green",
+  "type": "domain",
+  "value": "facaai3.com"
+ },
+ "last_analysed_at": "2026-10-12T15:57:04.005003+00:00",
+ "last_job": {
+  "duration_ms": 1551,
+  "errors": 0,
+  "events": [
+   {
+    "level": "info",
+    "message": "AlienVault OTX: ok - Named in 4 OTX pulses, 1 attributed (adversary APT-Q-27; malware Trojan:Win32/GhostRAT; targeting Cambodia).",
+    "source": "otx",
+    "status": "ok"
+   },
+   {
+    "level": "info",
+    "message": "RDAP: ok - Registered 2026-05-22 through NameSilo, LLC; expires 2027-05-22.",
+    "source": "rdap",
+    "status": "ok"
+   },
+   {
+    "level": "info",
+    "message": "VirusTotal: ok - 13 of 92 engines flagged this domain as malicious (4 suspicious). Registrar: NameSilo, LLC, registered 2026-05-22.",
+    "source": "virustotal",
+    "status": "ok"
+   }
+  ],
+  "id": 243,
+  "started_at": "2026-10-12T15:57:02.459751+00:00",
+  "status": "completed"
+ },
+ "node_id": 1,
+ "refresh": {
+  "available": true,
+  "cooldown_seconds": 300,
+  "last_attempt_at": "2026-10-12T15:57:02.459751+00:00",
+  "retry_after_seconds": 0
+ },
+ "report_count": 0,
+ "reports": [],
+ "served_from": "database",
+ "sources": [
+  {
+   "checked_at": "2026-10-12T15:57:03.950517+00:00",
+   "context_only": false,
+   "enabled": true,
+   "evidence_url": "https://otx.alienvault.com/indicator/domain/facaai3.com",
+   "expires_at": "2026-10-12T21:57:03.946071+00:00",
+   "fetched_at": "2026-09-20T10:36:29.531175+00:00",
+   "grade": "C",
+   "name": "AlienVault OTX",
+   "score": 90,
+   "source": "otx",
+   "stale": true,
+   "status": "ok",
+   "summary": "Named in 4 OTX pulses, 1 attributed (adversary APT-Q-27; malware Trojan:Win32/GhostRAT; targeting Cambodia).",
+   "verdict": "malicious"
+  },
+  {
+   "checked_at": "2026-10-12T15:57:03.982265+00:00",
+   "context_only": true,
+   "enabled": true,
+   "evidence_url": "https://rdap.verisign.com/com/v1/domain/facaai3.com",
+   "expires_at": "2026-10-19T15:57:03.978759+00:00",
+   "fetched_at": "2026-10-12T14:32:17.768358+00:00",
+   "grade": "A",
+   "name": "RDAP",
+   "score": null,
+   "source": "rdap",
+   "stale": false,
+   "status": "ok",
+   "summary": "Registered 2026-05-22 through NameSilo, LLC; expires 2027-05-22.",
+   "verdict": "unknown"
+  },
+  {
+   "checked_at": "2026-10-12T15:57:04.005003+00:00",
+   "context_only": false,
+   "enabled": true,
+   "evidence_url": "https://www.virustotal.com/gui/domain/facaai3.com",
+   "expires_at": "2026-10-12T21:57:04.003296+00:00",
+   "fetched_at": "2026-10-11T15:04:40.943424+00:00",
+   "grade": "A",
+   "name": "VirusTotal",
+   "score": 100,
+   "source": "virustotal",
+   "stale": true,
+   "status": "ok",
+   "summary": "13 of 92 engines flagged this domain as malicious (4 suspicious). Registrar: NameSilo, LLC, registered 2026-05-22.",
+   "verdict": "malicious"
+  }
+ ],
+ "stale": true,
+ "warninglists": []
+}

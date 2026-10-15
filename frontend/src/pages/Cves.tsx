@@ -24,11 +24,11 @@ export default function Cves() {
       <PageTitle title="Vulnerabilities" subtitle="CISA Known Exploited Vulnerabilities, NVD and FIRST EPSS. 'Patch by' is
         CISA's deadline for US federal agencies; EPSS is the chance of exploitation in the next 30 days." />
       <Paper sx={{ p: 1.5, mb: 2 }}>
-        <Stack direction={{ xs: 'column', md: 'row' }} spacing={1.5} alignItems={{ md: 'center' }}>
+        <Stack direction={{ xs: 'column', md: 'row' }} spacing={1.5} alignItems={{ md: 'flex-start' }}>
           <TextField label="CVE id, vendor, product or words" defaultValue={get('q')} sx={{ flex: 1 }} helperText="Press Enter (fortinet, log4j)"
             onKeyDown={(e) => { if (e.key === 'Enter') set('q', (e.target as HTMLInputElement).value.trim()) }} />
-          <FormControlLabel control={<Switch checked={get('kev') === 'true'} onChange={() => toggle('kev')} />} label="In KEV" />
-          <FormControlLabel control={<Switch checked={get('ransomware') === 'true'} onChange={() => toggle('ransomware')} />}
+          <FormControlLabel sx={{ minHeight: { md: 56 } }} control={<Switch checked={get('kev') === 'true'} onChange={() => toggle('kev')} />} label="In KEV" />
+          <FormControlLabel sx={{ minHeight: { md: 56 } }} control={<Switch checked={get('ransomware') === 'true'} onChange={() => toggle('ransomware')} />}
             label="Used by ransomware" />
           <TextField select label="Sort" value={get('sort') || 'added'} onChange={(e) => set('sort', e.target.value)} sx={{ minWidth: 170 }}>
             <MenuItem value="added">Added to KEV</MenuItem><MenuItem value="due">Patch deadline</MenuItem>

@@ -272,7 +272,7 @@ export default function ForceGraph({
       if (view.k > 0.55 || n.is_root || isSelected) {
         const label = shortLabel(n.label)
         const fontSize = 11 / view.k
-        ctx.font = `${fontSize}px Inter, system-ui, sans-serif`
+        ctx.font = `${fontSize}px Inter, system-ui, "Noto Sans Khmer", sans-serif`
         const tw = ctx.measureText(label).width
         const ly = n.y + r + fontSize
         // A backing plate keeps labels legible where clusters are tight.
@@ -332,6 +332,8 @@ export default function ForceGraph({
   }, [dataKey])
 
   useEffect(() => { draw() }, [draw, selectedId])
+  // A canvas does not repaint when a web font arrives: draw again once the Khmer font has loaded.
+  useEffect(() => { document.fonts.load('11px "Noto Sans Khmer"', 'ក').then(() => drawRef.current()) }, [])
 
   // ------------------------------------------------------------- viewport
   const fit = useCallback(() => {

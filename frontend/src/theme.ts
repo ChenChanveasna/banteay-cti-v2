@@ -43,7 +43,7 @@ export const theme = createTheme({
   },
   shape: { borderRadius: 6 },
   typography: {
-    fontFamily: '"Inter","Roboto","Helvetica Neue",Arial,sans-serif',
+    fontFamily: '"Inter","Roboto","Helvetica Neue",Arial,"Noto Sans Khmer",sans-serif',
     fontSize: 13,
     h4: { fontWeight: 600, letterSpacing: '-0.02em' },
     h5: { fontWeight: 600, letterSpacing: '-0.01em' },

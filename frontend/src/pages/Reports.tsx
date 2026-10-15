@@ -36,7 +36,7 @@ function ReportList() {
       <PageTitle title="Intel reports" subtitle="Collected from the feeds on their schedule. Indicators in a report's text are
         extracted and linked to the graph." />
       <Paper sx={{ p: 1.5, mb: 2 }}>
-        <Stack direction={{ xs: 'column', md: 'row' }} spacing={1.5} alignItems={{ md: 'center' }}>
+        <Stack direction={{ xs: 'column', md: 'row' }} spacing={1.5} alignItems={{ md: 'flex-start' }}>
           <TextField label="Words in the title or summary" defaultValue={get('q')} sx={{ flex: 1 }}
             helperText='Press Enter (lockbit healthcare, "new victim", -test)'
             onKeyDown={(e) => { if (e.key === 'Enter') set('q', (e.target as HTMLInputElement).value.trim()) }} />
@@ -44,7 +44,7 @@ function ReportList() {
             <MenuItem value="">Any</MenuItem>
             {feeds.data?.feeds.map((f) => <MenuItem key={f.slug} value={f.slug}>{f.name}</MenuItem>)}
           </TextField>
-          <FormControlLabel label="With indicators" control={<Switch checked={get('has_indicators') === 'true'}
+          <FormControlLabel sx={{ minHeight: { md: 56 } }} label="With indicators" control={<Switch checked={get('has_indicators') === 'true'}
             onChange={() => set('has_indicators', get('has_indicators') === 'true' ? '' : 'true')} />} />
           <TextField select label="Sort" value={get('sort') || 'newest'} onChange={(e) => set('sort', e.target.value)} sx={{ minWidth: 140 }}>
             <MenuItem value="newest">Newest</MenuItem><MenuItem value="oldest">Oldest</MenuItem>

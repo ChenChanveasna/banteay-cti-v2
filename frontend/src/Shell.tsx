@@ -6,7 +6,6 @@ import { AppBar, Avatar, Box, Chip, Divider, IconButton, InputBase, Menu, MenuIt
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import RadarIcon from '@mui/icons-material/RadarOutlined'
 import SearchIcon from '@mui/icons-material/Search'
-import TravelExploreIcon from '@mui/icons-material/TravelExploreOutlined'
 import DashboardIcon from '@mui/icons-material/GridViewOutlined'
 import HubIcon from '@mui/icons-material/HubOutlined'
 import FingerprintIcon from '@mui/icons-material/FingerprintOutlined'
@@ -25,7 +24,6 @@ import { useAuth } from './auth'
 // One entry per page. `perm` only hides the entry; the server refuses what a role may not do.
 const NAV = [
   { to: '/', label: 'Dashboard', icon: DashboardIcon, perm: 'intel:read' },
-  { to: '/lookup', label: 'Lookup', icon: TravelExploreIcon, perm: 'intel:read' },
   { to: '/graph', label: 'Graph explorer', icon: HubIcon, perm: 'intel:read' },
   { to: '/observables', label: 'Indicators', icon: FingerprintIcon, perm: 'intel:read' },
   { to: '/entities', label: 'Threats (actors, malware, ATT&CK)', icon: BugReportIcon, perm: 'intel:read' },

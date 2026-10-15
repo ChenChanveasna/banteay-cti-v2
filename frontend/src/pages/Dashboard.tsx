@@ -1,7 +1,7 @@
 /** The landing page: headline numbers and what is new, from one call (GET /dashboard, database only). */
 import { Box, Chip, Link as MuiLink, List, ListItem, ListItemText, Paper, Stack, Typography } from '@mui/material'
 import { Link } from 'react-router-dom'
-import { Loading, PageTitle, Section, VerdictChip, ago, day, lookupLink, useApi } from '../ui'
+import { Loading, PageTitle, SEARCH_EXAMPLES, Section, VerdictChip, ago, day, lookupLink, useApi } from '../ui'
 
 interface Dashboard {
   counts: Record<string, number>
@@ -33,6 +33,12 @@ export default function DashboardPage() {
   return (
     <Box sx={{ maxWidth: 1300 }}>
       <PageTitle title="Dashboard" subtitle="What is in the database, and what came in most recently." />
+      {/* The search bar is the only way in to a lookup (no "Lookup" page in the navigation): show what it takes. */}
+      <Stack direction="row" alignItems="center" sx={{ flexWrap: 'wrap', gap: 1, mb: 2 }}>
+        <Typography variant="body2" color="text.secondary">Search for an IP, domain, URL, hash, CVE, ATT&amp;CK id or
+          actor in the bar above, for example:</Typography>
+        {SEARCH_EXAMPLES.map((e) => <Chip key={e} size="small" label={e} component={Link} to={lookupLink(e)} clickable />)}
+      </Stack>
       <Loading loading={loading && !data} error={error} />
       {data && <Stack spacing={2}>
         <Box sx={{ display: 'grid', gap: 1.5, gridTemplateColumns: 'repeat(auto-fill, minmax(170px, 1fr))' }}>

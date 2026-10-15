@@ -36,6 +36,8 @@ export function qs(params: Record<string, string | number | boolean | null | und
 }
 
 export const lookupLink = (q: string) => `/lookup?q=${encodeURIComponent(q)}`
+/** What the search bar accepts, one of each kind; shown on the dashboard and an empty lookup page. */
+export const SEARCH_EXAMPLES = ['facaai3.com', '154.23.182.117', 'CVE-2021-44228', 'T1059', 'APT28', 'lockbit']
 export const graphLink = (q: string) => `/graph?q=${encodeURIComponent(q)}`
 
 export function ago(iso: string | null | undefined): string {

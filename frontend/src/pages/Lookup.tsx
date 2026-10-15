@@ -21,12 +21,10 @@ import type { Analyst, Assessment, CaseFile, Decay, LlmSummary, LookupResult } f
 import AnalystPanel from './AnalystPanel'
 import { useAuth } from '../auth'
 import { typeColor } from '../theme'
-import { Section, TlpChip, VerdictChip, ago, graphLink, lookupLink, pct, plain } from '../ui'
+import { SEARCH_EXAMPLES, Section, TlpChip, VerdictChip, ago, graphLink, lookupLink, pct, plain } from '../ui'
 import { Flag, countryName, isIp, typeText } from '../vt'
 
 const EDGES_SHOWN = 25
-const EXAMPLES = ['facaai3.com', '154.23.182.117', 'CVE-2021-44228', 'T1059', 'APT28', 'lockbit']
-
 /** "2026-05-22T10:15:06+00:00" -> "2026-05-22 10:15 UTC"; anything else unchanged. */
 const when = (v: string) => v.replace(/^(\d{4}-\d\d-\d\d)T(\d\d:\d\d)[\d:.]*\+00:00$/, '$1 $2 UTC')
 
@@ -97,7 +95,7 @@ export default function Lookup() {
         What is already in the database is shown straight away; something new is sent to the sources.
       </Typography>
       <Stack direction="row" sx={{ flexWrap: 'wrap', gap: 1 }}>
-        {EXAMPLES.map((e) => <Chip key={e} label={e} component={Link} to={lookupLink(e)} clickable />)}
+        {SEARCH_EXAMPLES.map((e) => <Chip key={e} label={e} component={Link} to={lookupLink(e)} clickable />)}
       </Stack>
     </Paper>
   }

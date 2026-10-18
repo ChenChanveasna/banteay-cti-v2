@@ -1,27 +1,27 @@
 /**
- * The relationship graph around one indicator or name (GET /graph, database only; ADR 0016).
+ * The relationship graph around one indicator or name (GET /graph, database only; ADR 0016), drawn as
+ * groups of relationships - "Communicating files", "Contacted domains", "Techniques"... (ADR 0038).
  *
  * Tier-2 relationship groups ("communicating files", "passive DNS"…) are NOT fetched on a lookup, to
  * protect the free-tier quota. They are fetched here, one page per click (POST /expand, one request,
  * analysts and admins only), and the graph is redrawn from the database.
  */
-import { useMemo, useState } from 'react'
-import { Alert, Box, Button, Chip, Link as MuiLink, MenuItem, Paper, Stack, TextField, Typography } from '@mui/material'
+import { useEffect, useMemo, useState } from 'react'
+import {
+  Alert, Box, Button, Chip, Link as MuiLink, List, ListItemButton, MenuItem, Paper, Stack, TextField, Tooltip,
+  Typography,
+} from '@mui/material'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { request } from '../api'
 import { useAuth } from '../auth'
-import ForceGraph from '../components/ForceGraph'
-import type { GraphNode } from '../components/ForceGraph'
+import GraphCanvas from '../components/GraphCanvas'
+import type { DrawNode } from '../components/GraphCanvas'
+import { buildPicture, groupTotals } from '../graphGroups'
+import type { ApiEdge, ApiNode } from '../graphGroups'
 import { VERDICT_COLORS, typeColor } from '../theme'
 import { Loading, PageTitle, Section, VerdictChip, graphLink, lookupLink, plain, qs, useApi } from '../ui'
 import { Flag, countryName, fileBadge, fileLabel, flagUrl, isFile, isIp, vtType } from '../vt'
 
-interface ApiNode { id: number; lookup_key: string; kind: string; type: string; label: string; hop: number; is_root: boolean
-                    verdict: string | null; score: number | null; external_id: string | null; description: string
-                    is_synthetic: boolean; degree: number; hidden: number
-                    country: string | null; file_type: string | null; file_name: string | null }
-interface ApiEdge { id: number; source: number; target: number; rel_type: string; confidence: number; is_inferred: boolean
-                    sources: string[] }
 interface Expansion { source: string; source_name: string; group: string; fetched: number; total: number | null
                       has_more: boolean; ever_fetched: boolean; last_status: string | null; last_summary: string }
 interface GraphResult {
@@ -40,7 +40,14 @@ const ICON: Record<string, string> = {
 }
 const GROUP_LABEL = (g: string) => g.replace(/_/g, ' ')
 
-type CanvasNode = GraphNode & { api: ApiNode }
+const toggled = (s: Set<string>, key: string) => {
+  const next = new Set(s)
+  if (next.has(key)) next.delete(key); else next.add(key)
+  return next
+}
+const Dot = ({ color, hollow = false }: { color: string; hollow?: boolean }) =>
+  <Box component="span" sx={{ display: 'inline-block', width: 9, height: 9, borderRadius: '50%', flex: 'none',
+    bgcolor: hollow ? 'transparent' : color, border: `1.5px solid ${color}` }} />
 
 export default function Graph() {
   const [params, setParams] = useSearchParams()
@@ -49,26 +56,33 @@ export default function Graph() {
   const { can } = useAuth()
   const navigate = useNavigate()
   const { data, error, loading, reload } = useApi<GraphResult>(q ? '/graph' + qs({ q, depth }) : null)
-  const [selected, setSelected] = useState<ApiNode | null>(null)
+  const [selectedKey, setSelectedKey] = useState<string | null>(null)
+  /** hubs whose members are put away, and groups left out of the picture everywhere */
+  const [folded, setFolded] = useState<Set<string>>(new Set())
+  const [hidden, setHidden] = useState<Set<string>>(new Set())
   const [expanding, setExpanding] = useState<string | null>(null)
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
+  useEffect(() => { setSelectedKey(null); setFolded(new Set()); setHidden(new Set()) }, [q])
 
-  const nodes: CanvasNode[] = useMemo(() => (data?.graph?.nodes ?? []).map((n) => {
+  const picture = useMemo(() => (data?.graph ? buildPicture(data.graph.nodes, data.graph.edges, folded, hidden) : null),
+                          [data, folded, hidden])
+  const drawn: DrawNode[] = useMemo(() => (picture?.nodes ?? []).map((p) => {
+    const n = p.node
+    if (!n) return p   // a hub: the canvas draws it from its group
     const judged = n.verdict && n.verdict !== 'unknown'
-    return {
-      id: n.id, kind: n.kind, type_label: vtType(n.type), is_root: n.is_root,
+    return { ...p, look: {
+      kind: n.kind, type_label: vtType(n.type), is_root: n.is_root,
       label: isFile(n.type) ? fileLabel(n.label, n.file_name) : n.label,
       score: n.score ?? 0, is_synthetic: n.is_synthetic, icon: ICON[n.type] ?? 'generic',
       // As in VirusTotal: an IP is its country's flag, a file its type icon (vt.tsx).
       shape: isIp(n.type) ? 'flag' as const : isFile(n.type) ? 'file' as const : 'circle' as const,
       flag: flagUrl(n.country), badge: fileBadge(n.file_type),
-      // Coloured by verdict when there is one. Unjudged files and IPs stay neutral (VirusTotal: black
-      // until something detects them); other things take their type's colour.
+      // Coloured by verdict when there is one. Unjudged files and IPs stay neutral (VirusTotal: black until
+      // something detects them); other things take their type's colour.
       color: judged ? VERDICT_COLORS[n.verdict!] : isFile(n.type) || isIp(n.type) ? '#b0bec5' : typeColor(n.type),
-      api: n,
-    }
-  }), [data])
-  const edges = useMemo(() => data?.graph?.edges ?? [], [data])
+    } }
+  }), [picture])
+  const selected = drawn.find((n) => n.key === selectedKey) ?? null
 
   const expand = async (e: Expansion, more: boolean) => {
     setExpanding(e.source + e.group); setMsg(null)
@@ -96,6 +110,9 @@ export default function Graph() {
 
   const root = data?.graph?.nodes.find((n) => n.is_root)
   const truncated = data?.graph && Object.values(data.graph.truncated).some(Boolean)
+  const sel = selected?.node
+  const hub = selected?.hub
+  const hubParent = hub && selected?.parent ? drawn.find((n) => n.key === selected.parent)?.look?.label : undefined
   return (
     <Box>
       <Stack direction={{ xs: 'column', md: 'row' }} spacing={2} alignItems={{ md: 'center' }} sx={{ mb: 1.5 }}>
@@ -103,8 +120,8 @@ export default function Graph() {
           <Typography variant="h5" sx={{ overflowWrap: 'anywhere' }}>Graph: {root?.label ?? q}</Typography>
           {data?.graph && <Typography variant="body2" color="text.secondary">
             {data.graph.counts.nodes} nodes, {data.graph.counts.edges} relationships
-            {truncated && ` (cut to ${data.graph.limits.max_nodes} nodes / ${data.graph.limits.per_node} per node)`} · drag to move,
-            scroll to zoom, click a node for details</Typography>}
+            {truncated && ` (cut to ${data.graph.limits.max_nodes} nodes / ${data.graph.limits.per_node} per node)`} · each
+            spoke is one kind of relationship · click a group or a node for details, double-click a group to fold it</Typography>}
         </Box>
         <TextField select label="Depth" value={depth} sx={{ width: 120 }}
           onChange={(e) => { const n = new URLSearchParams(params); n.set('depth', e.target.value); setParams(n) }}>
@@ -119,38 +136,65 @@ export default function Graph() {
           {data.matches.map((m) => <Chip key={m.lookup_key} label={m.name} component={Link} to={graphLink(m.lookup_key)} clickable />)}
         </Stack>}</Alert>}
 
-      {data?.graph && <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', lg: '1fr 340px' } }}>
+      {data?.graph && picture && <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', lg: '1fr 340px' } }}>
         <Paper sx={{ height: 'calc(100vh - 220px)', minHeight: 480, overflow: 'hidden' }}>
-          <ForceGraph nodes={nodes} edges={edges} selectedId={selected?.id ?? null}
-            onSelect={(n) => setSelected(n ? (n as CanvasNode).api : null)}
-            onExpand={(n) => navigate(graphLink((n as CanvasNode).api.lookup_key))} />
+          <GraphCanvas nodes={drawn} edges={picture.edges} selectedKey={selectedKey}
+            onSelect={(n) => setSelectedKey(n?.key ?? null)}
+            onOpen={(n) => { if (n.hub) setFolded((s) => toggled(s, n.key)); else if (n.node) navigate(graphLink(n.node.lookup_key)) }} />
         </Paper>
 
         <Stack spacing={2}>
-          {selected && <Section title="Selected">
-            <Chip size="small" label={isFile(selected.type) ? `file · ${selected.type}` : vtType(selected.type)}
-              sx={{ color: typeColor(selected.type), mb: 1 }} />
+          {sel && <Section title="Selected">
+            <Chip size="small" label={isFile(sel.type) ? `file · ${sel.type}` : vtType(sel.type)}
+              sx={{ color: typeColor(sel.type), mb: 1 }} />
             <Typography variant="body1" fontWeight={700} sx={{ overflowWrap: 'anywhere' }}>
-              {isFile(selected.type) ? fileLabel(selected.label, selected.file_name) : selected.label}</Typography>
-            {isFile(selected.type) && selected.file_name && <Typography variant="caption" color="text.secondary"
-              component="div" sx={{ overflowWrap: 'anywhere' }}>{selected.label}</Typography>}
-            {isFile(selected.type) && selected.file_type && <Typography variant="caption" color="text.secondary"
-              component="div">{selected.file_type}</Typography>}
-            {isIp(selected.type) && <Typography variant="body2" sx={{ mt: 0.5 }}>
-              {selected.country ? <><Flag country={selected.country} /> {countryName(selected.country)}</>
+              {isFile(sel.type) ? fileLabel(sel.label, sel.file_name) : sel.label}</Typography>
+            {isFile(sel.type) && sel.file_name && <Typography variant="caption" color="text.secondary"
+              component="div" sx={{ overflowWrap: 'anywhere' }}>{sel.label}</Typography>}
+            {isFile(sel.type) && sel.file_type && <Typography variant="caption" color="text.secondary"
+              component="div">{sel.file_type}</Typography>}
+            {isIp(sel.type) && <Typography variant="body2" sx={{ mt: 0.5 }}>
+              {sel.country ? <><Flag country={sel.country} /> {countryName(sel.country)}</>
                 : <Typography component="span" variant="caption" color="text.secondary">Country unknown</Typography>}
             </Typography>}
-            {selected.external_id && <Typography variant="caption" color="text.secondary">{selected.external_id}</Typography>}
-            {selected.kind === 'observable' && <Box sx={{ my: 1 }}><VerdictChip verdict={selected.verdict} score={selected.score} /></Box>}
-            {selected.description && <Typography variant="body2" color="text.secondary" sx={{ my: 1 }}>
-              {plain(selected.description).slice(0, 300)}</Typography>}
+            {sel.external_id && <Typography variant="caption" color="text.secondary">{sel.external_id}</Typography>}
+            {sel.kind === 'observable' && <Box sx={{ my: 1 }}><VerdictChip verdict={sel.verdict} score={sel.score} /></Box>}
+            {sel.description && <Typography variant="body2" color="text.secondary" sx={{ my: 1 }}>
+              {plain(sel.description).slice(0, 300)}</Typography>}
             <Typography variant="caption" color="text.secondary" component="div">
-              {selected.degree} relationships{selected.hidden > 0 && `, ${selected.hidden} not drawn`}</Typography>
+              {sel.degree} relationships{sel.hidden > 0 && `, ${sel.hidden} not drawn`}</Typography>
+            {/* what it has, group by group, drawn or not: "Techniques 93" says what centring on it would show */}
+            <Stack spacing={0.25} sx={{ mt: 0.5 }}>
+              {groupTotals(sel).map(({ group, total }) => <Stack key={group.key} direction="row" spacing={1} alignItems="center">
+                <Dot color={group.color} />
+                <Typography variant="caption" sx={{ flex: 1 }}>{group.label}</Typography>
+                <Typography variant="caption" color="text.secondary">{total}</Typography>
+              </Stack>)}
+            </Stack>
             <Stack direction="row" spacing={1} sx={{ mt: 1 }}>
-              <Button size="small" variant="outlined" component={Link} to={lookupLink(selected.lookup_key)}>Case file</Button>
-              {!selected.is_root && <Button size="small" variant="outlined" component={Link} to={graphLink(selected.lookup_key)}>
+              <Button size="small" variant="outlined" component={Link} to={lookupLink(sel.lookup_key)}>Case file</Button>
+              {!sel.is_root && <Button size="small" variant="outlined" component={Link} to={graphLink(sel.lookup_key)}>
                 Centre here</Button>}
             </Stack>
+          </Section>}
+
+          {hub && selected && <Section title={<Stack component="span" direction="row" spacing={1} alignItems="center">
+              <Dot color={hub.group.color} /><span>{hub.group.label}</span></Stack>}
+            action={<Button size="small" onClick={() => setFolded((s) => toggled(s, selected.key))}>
+              {hub.folded ? 'Unfold' : 'Fold'}</Button>}>
+            {hub.group.hint && <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>{hub.group.hint}</Typography>}
+            <Typography variant="caption" color="text.secondary" component="div" sx={{ mb: 0.5, overflowWrap: 'anywhere' }}>
+              {hub.members.length} {hub.folded ? 'folded away' : 'drawn'}{hub.more > 0 && `, ${hub.more} more in the database not drawn`}
+              {hubParent && ` · of ${hubParent}`}</Typography>
+            <List dense disablePadding sx={{ maxHeight: 360, overflow: 'auto' }}>
+              {hub.members.map((m) => <ListItemButton key={m.id} sx={{ px: 0.5, gap: 1, borderRadius: 1 }}
+                onClick={() => { if (hub.folded) setFolded((s) => toggled(s, selected.key)); setSelectedKey(`n${m.id}`) }}>
+                {m.kind === 'observable' ? <VerdictChip verdict={m.verdict} score={m.score} />
+                  : <Chip size="small" label={vtType(m.type)} sx={{ color: typeColor(m.type) }} />}
+                <Typography variant="body2" noWrap sx={{ minWidth: 0 }}>
+                  {isFile(m.type) ? fileLabel(m.label, m.file_name) : m.label}</Typography>
+              </ListItemButton>)}
+            </List>
           </Section>}
 
           {data.expansions.length > 0 && <Section title="Fetch more relationships">
@@ -174,15 +218,32 @@ export default function Graph() {
             </Stack>
           </Section>}
 
+          {picture.groups.length > 0 && <Section title="Groups">
+            <Stack direction="row" sx={{ flexWrap: 'wrap', gap: 0.75 }}>
+              {picture.groups.map(({ group, count }) => {
+                const off = hidden.has(group.key)
+                return <Tooltip key={group.key} title={group.hint || group.label}>
+                  <Chip size="small" variant="outlined" label={`${group.label} ${count}`} icon={<Dot color={group.color} hollow={off} />}
+                    onClick={() => setHidden((s) => toggled(s, group.key))}
+                    sx={{ color: off ? 'text.disabled' : group.color, borderColor: off ? 'divider' : `${group.color}66`,
+                          textDecoration: off ? 'line-through' : 'none', '& .MuiChip-icon': { ml: '7px' } }} />
+                </Tooltip>
+              })}
+            </Stack>
+            <Typography variant="caption" color="text.secondary" component="div" sx={{ mt: 1 }}>
+              Click a group to hide or show it everywhere in the picture.</Typography>
+          </Section>}
+
           <Section title="Legend">
             <Stack direction="row" sx={{ flexWrap: 'wrap', gap: 1 }}>
               {Object.entries(VERDICT_COLORS).map(([v, c]) => <Chip key={v} size="small" label={v} sx={{ color: c, border: '1px solid', borderColor: c }} />)}
             </Stack>
             <Typography variant="caption" color="text.secondary" component="div" sx={{ mt: 1 }}>
-              As in VirusTotal Graph: an IP address is drawn as its country's flag (black when unknown), a file as a
-              page with its type (EXE, DLL, PDF…) and named by its file name when known. Borders and icons take the
-              verdict colour. Actors, malware, techniques and CVEs are coloured by type. Dashed line: inferred.
-              Double-click a node to centre the graph on it.</Typography>
+              Each spoke is one kind of relationship: its name is on the spoke, the number of members in the circle at
+              its end, and the members fan out beyond it. Grey curves through the middle are links between nodes of
+              different groups. As in VirusTotal Graph, an IP address is drawn as its country's flag (black when
+              unknown) and a file as a page with its type (EXE, DLL, PDF…), named by its file name when known. Borders
+              and icons take the verdict colour. Dashed line: inferred. Double-click a node to centre the graph on it.</Typography>
             {data.graph.nodes.some((n) => n.type.startsWith('attack_')) && <Typography variant="caption" color="text.secondary"
               component="div" sx={{ mt: 1 }}>Includes MITRE ATT&CK® data.</Typography>}
           </Section>

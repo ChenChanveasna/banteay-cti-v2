@@ -77,14 +77,26 @@ def oracle(db: Session, root: int, *, depth=1, max_nodes=150, per_node=25, max_e
     def key(e):
         return (-e["confidence"], -e["last_seen"].timestamp(), e["id"])
 
+    def group(e, n):   # relation, direction, the other end's type
+        return (e["rel_type"], e["s"] == n, ntype[e["t"] if e["s"] == n else e["s"]])
+
+    def in_turns(cand, f):
+        """Strongest of every group first, then the second of every group...; strongest first within a turn."""
+        turn: dict[tuple, int] = {}
+        dealt = []
+        for e in sorted(cand, key=key):
+            turn[group(e, f)] = turn.get(group(e, f), 0) + 1
+            dealt.append((turn[group(e, f)], key(e), e))
+        return [e for *_, e in sorted(dealt, key=lambda x: x[:2])]
+
     hop, order, tree = {root: 0}, [root], []
     trunc = {"max_nodes": False, "per_node": False, "max_edges": False}
     frontier = [root]
     for h in range(1, depth + 1):
         new = []
         for f in frontier:
-            cand = sorted((e for e in edges if passes(e) and f in (e["s"], e["t"])
-                           and (node_types is None or ntype[e["t"] if e["s"] == f else e["s"]] in node_types)), key=key)
+            cand = in_turns([e for e in edges if passes(e) and f in (e["s"], e["t"])
+                             and (node_types is None or ntype[e["t"] if e["s"] == f else e["s"]] in node_types)], f)
             if len(cand) > per_node:
                 trunc["per_node"] = True
             for e in cand[:per_node]:
@@ -110,9 +122,15 @@ def oracle(db: Session, root: int, *, depth=1, max_nodes=150, per_node=25, max_e
     for e in chosen:
         shown[e["s"]] = shown.get(e["s"], 0) + 1
         shown[e["t"]] = shown.get(e["t"], 0) + 1
+    totals: dict[int, dict[tuple, int]] = {n: {} for n in order}
+    for e in edges:   # unfiltered, like degree
+        for n in {e["s"], e["t"]} & kept:
+            totals[n][group(e, n)] = totals[n].get(group(e, n), 0) + 1
     return {"order": order, "hop": hop, "edges": [e["id"] for e in chosen], "truncated": trunc,
             "hidden": {n: degree.get(n, 0) - shown.get(n, 0) for n in order},
-            "sources": {e["id"]: sorted(e["srcs"]) for e in chosen}}
+            "sources": {e["id"]: sorted(e["srcs"]) for e in chosen},
+            "groups": {n: sorted(((r, "out" if out else "in", t), c) for (r, out, t), c in totals[n].items())
+                       if hop[n] < depth else [] for n in order}}   # only nodes the walk went through
 
 
 def assert_invariants(g: Subgraph, root: int, *, depth: int, max_nodes: int) -> None:
@@ -180,6 +198,9 @@ def test_the_sql_walk_returns_exactly_what_the_reference_walk_computes(db: Sessi
         assert g.truncated == want["truncated"]
         assert {x["id"]: x["hidden"] for x in g.nodes} == want["hidden"]
         assert {e["id"]: e["sources"] for e in g.edges} == want["sources"], "every asserting source (ADR 0009)"
+        assert {x["id"]: sorted(((k["rel_type"], k["direction"], k["node_type"]), k["total"]) for k in x["groups"])
+                for x in g.nodes} == want["groups"]
+        assert all(x["degree"] == sum(k["total"] for k in x["groups"]) for x in g.nodes if x["hop"] < g.depth)
         assert_invariants(g, root, depth=query.get("depth", 1), max_nodes=query.get("max_nodes", 150))
         filt = g.filters
         for e in g.edges:   # filters honoured on every edge returned
@@ -190,6 +211,30 @@ def test_the_sql_walk_returns_exactly_what_the_reference_walk_computes(db: Sessi
         for x in g.nodes[1:]:
             assert filt["node_types"] is None or x["type"] in filt["node_types"]
         assert neighbourhood(db, root, **query).as_dict() == g.as_dict(), "deterministic"
+    finally:
+        if nested.is_active:
+            nested.rollback()
+
+
+# One hub with many edges in few groups (2 relations x 4 node types), so groups collide and the turns
+# decide what is drawn. In GRAPHS most groups hold one edge, and a walk that ignored the turns passed.
+HUBS = st.integers(6, 30).flatmap(lambda n: st.tuples(
+    st.just(n),
+    st.lists(st.tuples(st.just(0), st.integers(1, n - 1), st.integers(0, 1), st.sampled_from([10, 50, 80, 90, 100]),
+                       st.just(False), st.just([0])), min_size=5, max_size=40)))
+
+
+@pytest.mark.fuzz
+@settings(max_examples=80, deadline=None, derandomize=True, suppress_health_check=list(HealthCheck))
+@given(HUBS, st.integers(1, 8))
+def test_a_hub_deals_its_places_out_exactly_as_the_reference_walk_does(db: Session, graph, per_node):
+    n, edges = graph
+    nested = db.begin_nested()
+    try:
+        ids = build(db, n, edges)
+        g = neighbourhood(db, ids[0], per_node=per_node)
+        want = oracle(db, ids[0], per_node=per_node)
+        assert [x["id"] for x in g.nodes] == want["order"] and [e["id"] for e in g.edges] == want["edges"]
     finally:
         if nested.is_active:
             nested.rollback()
@@ -248,6 +293,21 @@ def test_a_hub_is_capped_ranked_and_reports_what_it_hides(db: Session):
     assert [e["confidence"] for e in g.edges] == sorted((e["confidence"] for e in g.edges), reverse=True)
     assert min(e["confidence"] for e in g.edges) >= 90, "the strongest ten were kept"
     assert g.nodes[0]["degree"] == 59 and g.nodes[0]["hidden"] == 49
+
+
+def test_every_group_gets_a_turn_so_a_strong_group_cannot_take_every_place(db: Session):
+    """APT28 drew 25 of its 29 software and none of its 93 techniques: every ATT&CK edge is 90, and
+    strongest-first let one group take all 25 places. Here 30 strong edges to files and 4 weak ones
+    to CVEs, `per_node` 10: the 4 CVEs are drawn, and each group says how many it has in total."""
+    files = [(0, 4 * k + 2, 2, 100, False, [0]) for k in range(30)]   # 2 -> sha256 (see _value)
+    cves = [(0, 4 * k + 3, 2, 20, False, [0]) for k in range(4)]      # 3 -> CVE
+    ids = build(db, 124, files + cves)
+    g = neighbourhood(db, ids[0], depth=1, per_node=10)
+    drawn = [x["type"] for x in g.nodes[1:]]
+    assert drawn.count("cve") == 4 and drawn.count("sha256") == 6, drawn
+    assert drawn[:2] == ["sha256", "cve"], "turn by turn: the strongest of each group first"
+    assert sorted((k["node_type"], k["total"]) for k in g.nodes[0]["groups"]) == [("cve", 4), ("sha256", 30)]
+    assert g.nodes[0]["degree"] == 34 and g.nodes[0]["hidden"] == 24
 
 
 def test_a_node_reachable_only_through_a_filtered_node_is_not_shown_floating(db: Session):

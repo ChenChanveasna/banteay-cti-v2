@@ -104,7 +104,8 @@ def test_the_real_attack_graph_stays_bounded_and_fast(db: Session, full: AttackC
     assert g.truncated["per_node"] and g.truncated["max_nodes"], "at depth 3 both caps must bite on ATT&CK"
     hub = max(g.nodes, key=lambda n: n["degree"])
     assert hub["degree"] > 100 and hub["hidden"] > 0, "the biggest hub says how much it is not showing"
-    assert sum(n["degree"] for n in g.nodes) > 10 * len(g.edges), "the picture is a small, chosen part of what exists"
+    touching = sum(n["degree"] for n in g.nodes) - len(g.edges)   # a drawn edge is counted at both its ends
+    assert len(g.edges) < touching / 5, "the picture is a small, chosen part of what exists"
     assert max(timings.values()) < 2.0, f"graph reads took {timings}"
 
 

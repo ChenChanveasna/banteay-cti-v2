@@ -61,5 +61,7 @@ current / stale cursors); four deliberate bugs caught.
 
 * Among edges of equal confidence the tie-break is recency then id: deterministic, not relevance.
   All ATT&CK `uses` edges are 90, so which 25 of APT29's ~110 appear first is not a judgement.
+  Since ADR 0038 the places are dealt out in turns per group (relation, direction, node type), so
+  one group can no longer take all of them; within a group the tie-break is unchanged.
 * The walk is undirected; there is no "outgoing only" filter yet.
 * Refresh still does not re-run expanded groups (ADR 0012 limit); the stored state now makes it possible.

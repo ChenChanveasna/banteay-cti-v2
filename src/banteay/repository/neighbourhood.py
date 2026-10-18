@@ -9,9 +9,14 @@ The rules, each one a lesson from the previous build's explorer or from the real
 * **Bounded twice.** `per_node` caps how many edges any single node contributes to the walk. Without
   it one hub decides the whole picture: T1059 is used by several hundred groups and software, so
   "150 nodes around APT29" came back as 150 things that use PowerShell. `max_nodes` caps the total.
-* **Ranked, deterministic.** A node's edges are taken strongest first: confidence, then most recently
-  seen, then id. New nodes are admitted in the order they were reached (frontier order, then that
-  rank). The same database always gives the same answer.
+* **Ranked, deterministic, shared between groups.** A node's edges fall into groups - same relation,
+  same direction, same type at the other end ("files that communicate with it", "techniques it
+  uses"). The `per_node` places are dealt out in turns: the strongest edge of every group, then the
+  second of every group, and so on; within a group, and between groups in one turn, strongest
+  first: confidence, then most recently seen, then id. Strongest-first alone let one group take
+  every place: APT28's 29 software filled all 25 and none of its 93 techniques was drawn (all ATT&CK
+  edges are confidence 90). New nodes are admitted in the order they were reached (frontier order,
+  then that rank). The same database always gives the same answer.
 * **Filters apply DURING the walk**, never after it: an edge or node that is filtered out is not
   walked through. Filtering after the limit (the previous build) returned far fewer nodes than asked
   for, and left nodes whose only path ran through a removed node floating, disconnected.
@@ -19,9 +24,13 @@ The rules, each one a lesson from the previous build's explorer or from the real
   returned, before any other edge competes for `max_edges` (which never cuts below that tree), so
   every node has a path to the root.
 * **Honest about what is hidden.** Every node carries `degree` (all its edges, unfiltered) and
-  `hidden` (edges not in this picture), so the UI can offer "+480 more"; `truncated` says which limit
-  cut the result. The previous build's `truncated = rows >= limit` said yes when the result was
-  exactly full.
+  `hidden` (edges not in this picture), so the UI can offer "+480 more"; a node the walk went
+  through (hop < depth: the only ones with children in the picture) also carries `groups`, its
+  `degree` split by group (relation, direction, other end's type), so the UI can say which kind is
+  hidden ("12 techniques drawn, 93 in total"). Counted for those nodes only: the outer ring of ATT&CK
+  nodes has thousands of edges, and counting them tripled the time of a one-hop picture. `truncated`
+  says which limit cut the result. The previous build's `truncated = rows >= limit` said yes when the
+  result was exactly full.
 * **Direction is preserved** (`source` -> `target` as stored); the walk itself follows edges both ways.
 * **Every source** that asserted an edge is listed (ADR 0009), not only the first.
 
@@ -76,28 +85,49 @@ def _edge_filter_sql(alias: str = "r") -> str:
 
 _NODE_FILTER = " AND (CAST(:node_types AS text[]) IS NULL OR o.node_type = ANY(CAST(:node_types AS text[])))"
 
-# One hop: every filtered edge of every frontier node, ranked per frontier node. Two branches (edge
-# starts / ends at the frontier node) so each can use its index; a self-edge cannot exist (CHECK).
+# One hop: every filtered edge of every frontier node, ranked per frontier node: first by its rank in
+# its group (relation, direction, other end's type), so the places are dealt out a turn per group.
+# Two branches (edge starts / ends at the frontier node) so each can use its index; a self-edge
+# cannot exist (CHECK).
 _HOP = text(
     f"""
     WITH frontier AS (SELECT unnest(CAST(:ids AS bigint[])) AS nid),
     cand AS (
-        SELECT f.nid AS from_id, r.id, r.target_node_id AS other, r.confidence, r.last_seen
+        SELECT f.nid AS from_id, r.id, r.target_node_id AS other, r.confidence, r.last_seen,
+               r.rel_type, true AS outgoing, o.node_type
         FROM frontier f JOIN relationships r ON r.source_node_id = f.nid
         JOIN nodes o ON o.id = r.target_node_id
         WHERE true {_edge_filter_sql()} {_NODE_FILTER}
         UNION ALL
-        SELECT f.nid, r.id, r.source_node_id, r.confidence, r.last_seen
+        SELECT f.nid, r.id, r.source_node_id, r.confidence, r.last_seen, r.rel_type, false, o.node_type
         FROM frontier f JOIN relationships r ON r.target_node_id = f.nid
         JOIN nodes o ON o.id = r.source_node_id
         WHERE true {_edge_filter_sql()} {_NODE_FILTER}
     ),
-    ranked AS (
-        SELECT *, row_number() OVER (PARTITION BY from_id ORDER BY confidence DESC, last_seen DESC, id) AS rn,
-                  count(*) OVER (PARTITION BY from_id) AS matching
+    grouped AS (
+        SELECT *, row_number() OVER (PARTITION BY from_id, rel_type, outgoing, node_type
+                                     ORDER BY confidence DESC, last_seen DESC, id) AS turn
         FROM cand
+    ),
+    ranked AS (
+        SELECT *, row_number() OVER (PARTITION BY from_id ORDER BY turn, confidence DESC, last_seen DESC, id) AS rn,
+                  count(*) OVER (PARTITION BY from_id) AS matching
+        FROM grouped
     )
     SELECT from_id, id, other, rn, matching FROM ranked WHERE rn <= :per_node
+    """
+)
+# Every edge of the given nodes, unfiltered (like `degree`), counted by group.
+_GROUPS = text(
+    """
+    SELECT n.id AS node_id, r.rel_type, true AS outgoing, o.node_type, count(*) AS total
+    FROM unnest(CAST(:ids AS bigint[])) AS n(id) JOIN relationships r ON r.source_node_id = n.id
+    JOIN nodes o ON o.id = r.target_node_id GROUP BY 1, 2, 3, 4
+    UNION ALL
+    SELECT n.id, r.rel_type, false, o.node_type, count(*)
+    FROM unnest(CAST(:ids AS bigint[])) AS n(id) JOIN relationships r ON r.target_node_id = n.id
+    JOIN nodes o ON o.id = r.source_node_id GROUP BY 1, 2, 3, 4
+    ORDER BY 1, 2, 3 DESC, 4
     """
 )
 _NODES = text(
@@ -204,6 +234,11 @@ def neighbourhood(
         frontier = new
 
     details = {r.id: r for r in session.execute(_NODES, {"ids": order}).all()}
+    groups: dict[int, list[dict[str, Any]]] = {nid: [] for nid in order}
+    walked = [nid for nid in order if hop_of[nid] < depth]
+    for g in session.execute(_GROUPS, {"ids": walked}).all() if walked else []:
+        groups[g.node_id].append({"rel_type": g.rel_type, "direction": "out" if g.outgoing else "in",
+                                  "node_type": g.node_type, "total": int(g.total)})
     # Tree edges sort first and are never cut: `max_edges` bounds the total but never below the tree,
     # or a small cap would disconnect nodes from the root.
     edge_cap = max(max_edges, len(tree_edges))
@@ -226,13 +261,15 @@ def neighbourhood(
     for nid in order:
         d = details[nid]
         scored = d.verdict not in (None, "unknown") and d.assessed_at is not None
+        degree = int(d.degree)
         nodes.append({
             "id": nid, "lookup_key": d.lookup_key, "kind": d.kind, "type": d.node_type, "label": d.display_name,
             "hop": hop_of[nid], "is_root": nid == root_id,
             "verdict": d.verdict if d.kind == "observable" else None,
             "score": d.threat_score if scored else None,
             "external_id": d.external_id, "severity": d.severity, "description": d.description or "",
-            "is_synthetic": bool(d.is_synthetic), "degree": int(d.degree), "hidden": int(d.degree) - shown.get(nid, 0),
+            "is_synthetic": bool(d.is_synthetic), "degree": degree, "hidden": degree - shown.get(nid, 0),
+            "groups": groups[nid],
             # what the UI draws the node with, VirusTotal-style (ADR 0021): an IP as its country's flag,
             # a file as its type icon and name. None when no source has said.
             "country": d.country, "file_type": d.file_type, "file_name": d.file_name,

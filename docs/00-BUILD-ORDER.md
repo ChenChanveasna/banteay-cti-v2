@@ -185,6 +185,7 @@ are right this is mostly serialisation. ADR 0017.
 | Admin source switches honoured by every request; per-search source choice (`?sources=`) | **done** (ADR 0020) |
 | Supabase for login | **rejected** (ADR 0017: second DB, needs internet, offline demo) |
 | UI (React + TS + Vite + MUI, `frontend/`, `make ui`): login, dashboard, lookup, graph + expand, indicators, threats, reports, CVEs, ATT&CK matrix, bulk lookup, history, admin (users, sources, feeds, audit) | **done** (ADR 0021); per-search source choice and graph filters not in the UI |
+| Graph explorer drawn in relationship groups (hubs per group, radial layout, fold/hide, per-group places and counts in the API) | **done** (ADR 0038) |
 
 Done when: every route but health/login refuses an anonymous caller; each role is refused what it
 may not do, on the server; a viewer never spends quota; the API tests run the real routes against

@@ -109,7 +109,9 @@ export interface CaseFile {
   report_count: number
   last_analysed_at: string | null
   stale: boolean
-  refresh: { available: boolean; retry_after_seconds: number; cooldown_seconds: number }
+  /** Per source (ADR 0039): `sources` a Refresh would ask, `cooling` those still in their cooldown (seconds left). */
+  refresh: { available: boolean; retry_after_seconds: number; cooldown_seconds: number
+             sources?: string[]; cooling?: Record<string, number> }
   last_job: { events: { level: string; source: string; message: string }[] } | null
   entity: { ent_type: string; name: string; aliases: string[]; description: string | null
             external_id: string | null; external_url: string | null } | null

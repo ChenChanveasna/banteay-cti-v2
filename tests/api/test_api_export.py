@@ -1,4 +1,4 @@
-"""STIX export over HTTP (ADR 0029).
+"""STIX and Markdown export over HTTP (ADR 0029, ADR 0040).
 
 The decisions under test: anyone logged in may export (a viewer too: it is what the case file
 already shows, and it spends no quota), nobody anonymous; the answer is a file (STIX media type,
@@ -68,3 +68,41 @@ def test_a_refused_export_is_audited_too(api: Api):
 def test_hostile_queries_are_never_a_500(api: Api, q: str):
     api.user("vic", "viewer")
     assert 400 <= api.as_("vic").get(URL, params={"q": q}).status_code < 500
+
+
+# ------------------------------------------------------------- Markdown (ADR 0040)
+MD = "/api/v1/export/markdown"
+
+
+def test_a_viewer_downloads_a_markdown_report_and_it_is_audited(api: Api):
+    api.user("ana", "analyst")
+    api.user("vic", "viewer")
+    assert api.as_("ana").get("/api/v1/lookup", params={"q": "facaai3.com"}).status_code == 200
+    r = api.as_("vic").get(MD, params={"q": "facaai3.com"})
+    assert r.status_code == 200, r.text
+    assert r.headers["content-type"].startswith("text/markdown")
+    assert r.headers["content-disposition"] == 'attachment; filename="banteay-facaai3.com.md"'
+    assert r.text.startswith("# facaai3\\[.\\]com") and "## Sources" in r.text
+    entry = api.db.scalars(select(AuditLog).where(AuditLog.action == "export.markdown")).one()
+    assert entry.username == "vic" and entry.outcome == "ok" and entry.target == "domain:facaai3.com"
+
+
+@pytest.mark.parametrize("q, status, code", [
+    ("never-seen.example.org", 404, "not_found"),
+    ("10.0.0.5", 422, "internal_value"),
+    ("198.51.100.5", 403, "restricted_tlp"),
+    ("APT29 and friends", 422, "not_an_indicator"),
+])
+def test_markdown_refuses_what_stix_refuses_and_audits_it(api: Api, q: str, status: int, code: str):
+    api.user("vic", "viewer")
+    upsert_observable(api.db, detect("10.0.0.5"))
+    upsert_observable(api.db, detect("198.51.100.5"), tlp="red")
+    r = api.as_("vic").get(MD, params={"q": q})
+    assert r.status_code == status and r.json()["error"]["code"] == code, r.text
+    if code != "not_an_indicator":
+        entry = api.db.scalars(select(AuditLog).where(AuditLog.action == "export.markdown")).one()
+        assert entry.outcome == "failed" and entry.detail == {"reason": code}
+
+
+def test_markdown_needs_a_login(api: Api):
+    assert api.as_(None).get(MD, params={"q": "facaai3.com"}).status_code == 401

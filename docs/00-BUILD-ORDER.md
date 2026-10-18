@@ -180,11 +180,11 @@ are right this is mostly serialisation. ADR 0017.
 | Browse lists: reports (+ detail), CVEs/KEV, observables, entities (`repository/browse.py`) | **done** (24 paths in total) |
 | History (migration 007), dashboard, ATT&CK matrix | **done** |
 | AI analysis endpoint: rule-based engine for single lookups (`pipeline/analysis.py`, `GET /analysis`, `banteay analyse`) | **done** (ADR 0019); LLM engine **done** (ADR 0036: DeepSeek, `POST /analysis/llm`, `banteay analyse --llm`) |
-| Export (STIX 2.1 / Markdown) | STIX 2.1 **done** (ADR 0029: `GET /export/stix`, `banteay export stix`); Markdown not started |
+| Export (STIX 2.1 / Markdown) | STIX 2.1 **done** (ADR 0029: `GET /export/stix`, `banteay export stix`); Markdown **done** (ADR 0040: `GET /export/markdown`, `banteay export markdown`) |
 | `banteay serve`, `make serve` | **done** |
 | Admin source switches honoured by every request; per-search source choice (`?sources=`) | **done** (ADR 0020) |
 | Supabase for login | **rejected** (ADR 0017: second DB, needs internet, offline demo) |
-| UI (React + TS + Vite + MUI, `frontend/`, `make ui`): login, dashboard, lookup, graph + expand, indicators, threats, reports, CVEs, ATT&CK matrix, bulk lookup, history, admin (users, sources, feeds, audit) | **done** (ADR 0021); per-search source choice and graph filters not in the UI |
+| UI (React + TS + Vite + MUI, `frontend/`, `make ui`): login, dashboard, lookup, graph + expand, indicators, threats, reports, CVEs, ATT&CK matrix, bulk lookup, history, admin (users, sources, feeds, audit) | **done** (ADR 0021); per-search source choice ("Refresh only…") and graph filters **done** (ADR 0040) |
 | Graph explorer drawn in relationship groups (hubs per group, radial layout, fold/hide, per-group places and counts in the API) | **done** (ADR 0038) |
 
 Done when: every route but health/login refuses an anonymous caller; each role is refused what it

@@ -31,6 +31,7 @@
     banteay alert test         send a test message to the team chat
     banteay alert notify <schedule id> on|off   alerts for one scheduled search
     banteay export stix <value> [-o file]   the case file as a STIX 2.1 bundle (database only)
+    banteay export markdown <value> [-o file]   the case file as a Markdown report (database only)
 """
 
 from __future__ import annotations
@@ -538,11 +539,13 @@ def cmd_alert(args: argparse.Namespace) -> int:
 
 
 def cmd_export(args: argparse.Namespace) -> int:
-    """STIX 2.1 export (ADR 0029). Same rules as the API: internal values and TLP:AMBER/RED never exported."""
+    """STIX 2.1 (ADR 0029) or Markdown (ADR 0040) export. Same rules as the API: internal values and
+    TLP:AMBER/RED never exported."""
     import json
     from pathlib import Path
 
     from .indicators import IocType, detect
+    from .pipeline.markdown import export_markdown
     from .pipeline.stix import ExportRefused, export_stix
 
     indicator = detect(args.value)
@@ -551,10 +554,19 @@ def cmd_export(args: argparse.Namespace) -> int:
         return 2
     with session_scope() as session:
         try:
-            out = export_stix(session, indicator)
+            if args.format == "markdown":
+                md = export_markdown(session, indicator)
+            else:
+                out = export_stix(session, indicator)
         except ExportRefused as exc:
             print(f"  ! {exc}", file=sys.stderr)
             return 2
+    if args.format == "markdown":
+        path = Path(args.output or md.filename)
+        path.write_text(md.text, encoding="utf-8")
+        print(f"  wrote {path} ({len(md.text.splitlines())} lines"
+              + (f", {md.withheld} withheld: internal or TLP:AMBER/RED" if md.withheld else "") + ")")
+        return 0
     path = Path(args.output or out.filename)
     path.write_text(json.dumps(out.bundle, indent=2), encoding="utf-8")
     print(f"  wrote {path} ({len(out.bundle['objects'])} STIX objects"
@@ -944,10 +956,10 @@ def main(argv: list[str] | None = None) -> int:
     alert.add_argument("state", nargs="?", help="notify: on or off")
     alert.set_defaults(func=cmd_alert)
 
-    export = sub.add_parser("export", help="export a case file (STIX 2.1)")
-    export.add_argument("format", choices=["stix"])
+    export = sub.add_parser("export", help="export a case file (STIX 2.1 or Markdown)")
+    export.add_argument("format", choices=["stix", "markdown"])
     export.add_argument("value", help="an indicator, CVE or ATT&CK id already in the database")
-    export.add_argument("-o", "--output", help="file to write (default banteay-<value>.stix.json)")
+    export.add_argument("-o", "--output", help="file to write (default banteay-<value>.stix.json or .md)")
     export.set_defaults(func=cmd_export)
 
     analyse = sub.add_parser("analyse", help="a written threat assessment of what is stored (no source is queried)")

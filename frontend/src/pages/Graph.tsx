@@ -2,6 +2,9 @@
  * The relationship graph around one indicator or name (GET /graph, database only; ADR 0016), drawn as
  * groups of relationships - "Communicating files", "Contacted domains", "Techniques"... (ADR 0038).
  *
+ * Filters (node types, sources, minimum confidence) live in the URL and are applied by the server DURING the
+ * walk (ADR 0016), so a filtered graph is still connected.
+ *
  * Tier-2 relationship groups ("communicating files", "passive DNS"…) are NOT fetched on a lookup, to
  * protect the free-tier quota. They are fetched here, one page per click (POST /expand, one request,
  * analysts and admins only), and the graph is redrawn from the database.
@@ -19,7 +22,7 @@ import type { DrawNode } from '../components/GraphCanvas'
 import { buildPicture, groupTotals } from '../graphGroups'
 import type { ApiEdge, ApiNode } from '../graphGroups'
 import { VERDICT_COLORS, typeColor } from '../theme'
-import { Loading, PageTitle, Section, VerdictChip, graphLink, lookupLink, plain, qs, useApi } from '../ui'
+import { Loading, PageTitle, Section, VerdictChip, graphLink, lookupLink, plain, useApi } from '../ui'
 import { Flag, countryName, fileBadge, fileLabel, flagUrl, isFile, isIp, vtType } from '../vt'
 
 interface Expansion { source: string; source_name: string; group: string; fetched: number; total: number | null
@@ -39,6 +42,15 @@ const ICON: Record<string, string> = {
   attack_technique: 'technique', attack_tactic: 'technique', cve: 'vuln',
 }
 const GROUP_LABEL = (g: string) => g.replace(/_/g, ' ')
+/** The node-type filter, in families an analyst thinks in; each is sent as its node types. */
+const TYPE_FAMILIES: Record<string, [string, string[]]> = {
+  ip: ['IP addresses', ['ipv4', 'ipv6', 'cidr', 'asn']], domain: ['Domains', ['domain']], url: ['URLs', ['url']],
+  file: ['Files', ['md5', 'sha1', 'sha256', 'sha512', 'file_name']],
+  actor: ['Actors and groups', ['threat_actor', 'attack_group', 'ransomware_group']],
+  malware: ['Malware and tools', ['malware_family', 'attack_software']],
+  technique: ['Techniques', ['attack_technique', 'attack_tactic']], cve: ['CVEs', ['cve']],
+}
+const CONFIDENCE = ['', '50', '70', '90']
 
 const toggled = (s: Set<string>, key: string) => {
   const next = new Set(s)
@@ -53,9 +65,29 @@ export default function Graph() {
   const [params, setParams] = useSearchParams()
   const q = (params.get('q') ?? '').trim()
   const depth = params.get('depth') ?? '1'
+  const families = params.getAll('type').filter((f) => f in TYPE_FAMILIES)
+  const onlySources = params.getAll('source')
+  const minConfidence = params.get('minconf') ?? ''
   const { can } = useAuth()
   const navigate = useNavigate()
-  const { data, error, loading, reload } = useApi<GraphResult>(q ? '/graph' + qs({ q, depth }) : null)
+  const graphUrl = useMemo(() => {
+    if (!q) return null
+    const sp = new URLSearchParams({ q, depth })
+    families.forEach((f) => TYPE_FAMILIES[f][1].forEach((t) => sp.append('type', t)))
+    onlySources.forEach((s) => sp.append('source', s))
+    if (minConfidence) sp.set('min_confidence', minConfidence)
+    return `/graph?${sp}`
+  }, [q, depth, params]) // eslint-disable-line react-hooks/exhaustive-deps
+  const { data, error, loading, reload } = useApi<GraphResult>(graphUrl)
+  const sourceList = useApi<{ sources: { slug: string; name: string }[] }>(q ? '/sources' : null).data?.sources ?? []
+  const setFilter = (key: string, values: string[]) => {
+    const n = new URLSearchParams(params)
+    n.delete(key)
+    values.filter(Boolean).forEach((v) => n.append(key, v))
+    setParams(n)
+  }
+  const filtered = families.length > 0 || onlySources.length > 0 || minConfidence !== ''
+
   const [selectedKey, setSelectedKey] = useState<string | null>(null)
   /** hubs whose members are put away, and groups left out of the picture everywhere */
   const [folded, setFolded] = useState<Set<string>>(new Set())
@@ -127,6 +159,23 @@ export default function Graph() {
           onChange={(e) => { const n = new URLSearchParams(params); n.set('depth', e.target.value); setParams(n) }}>
           <MenuItem value="1">1 hop</MenuItem><MenuItem value="2">2 hops</MenuItem><MenuItem value="3">3 hops</MenuItem>
         </TextField>
+        <TextField select label="Types" value={families} sx={{ width: 170 }}
+          slotProps={{ select: { multiple: true, renderValue: (v) => (v as string[]).length ? `${(v as string[]).length} chosen` : 'All' } }}
+          onChange={(e) => setFilter('type', e.target.value as unknown as string[])}>
+          {Object.entries(TYPE_FAMILIES).map(([key, [label]]) => <MenuItem key={key} value={key}>{label}</MenuItem>)}
+        </TextField>
+        <TextField select label="Asserted by" value={onlySources} sx={{ width: 170 }}
+          slotProps={{ select: { multiple: true, renderValue: (v) => (v as string[]).length ? `${(v as string[]).length} chosen` : 'Any source' } }}
+          onChange={(e) => setFilter('source', e.target.value as unknown as string[])}>
+          {sourceList.map((s) => <MenuItem key={s.slug} value={s.slug}>{s.name}</MenuItem>)}
+        </TextField>
+        <TextField select label="Min. confidence" value={minConfidence} sx={{ width: 140 }}
+          slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }}
+          onChange={(e) => setFilter('minconf', [e.target.value])}>
+          {CONFIDENCE.map((c) => <MenuItem key={c} value={c}>{c ? `${c}+` : 'Any'}</MenuItem>)}
+        </TextField>
+        {filtered && <Button onClick={() => { const n = new URLSearchParams(params); ['type', 'source', 'minconf'].forEach((k) => n.delete(k)); setParams(n) }}>
+          Clear filters</Button>}
         {root && <Button variant="outlined" component={Link} to={lookupLink(root.lookup_key)}>Open case file</Button>}
       </Stack>
 

@@ -146,7 +146,7 @@ _ENTITY_STIX = {"cve": "vulnerability", "attack_technique": "attack-pattern", "a
                 "threat_actor": "threat-actor", "attack_software": "malware", "malware_family": "malware"}
 
 
-def _node_rows(session: Session, node_ids: list[int]) -> dict[int, dict[str, Any]]:
+def node_rows(session: Session, node_ids: list[int]) -> dict[int, dict[str, Any]]:
     """Per node: type, lookup key, canonical value, TLP, synthetic flag, and the entity columns."""
     if not node_ids:
         return {}
@@ -174,7 +174,7 @@ def export_stix(session: Session, indicator: Indicator, *, now: dt.datetime | No
         raise ExportRefused("not_found", f"{indicator.value} is not in the database. Look it up first.")
     if indicator.outbound_block_reason:
         raise ExportRefused("internal_value", f"Not exported: {indicator.outbound_block_reason}.")
-    rows = _node_rows(session, [cf.node_id] + [e["other_id"] for e in cf.edges])
+    rows = node_rows(session, [cf.node_id] + [e["other_id"] for e in cf.edges])
     subject = rows.get(cf.node_id) or {}
     if subject.get("tlp") in RESTRICTED_TLP:
         raise ExportRefused("restricted_tlp", f"Not exported: {indicator.value} is TLP:{subject['tlp'].upper()}.")

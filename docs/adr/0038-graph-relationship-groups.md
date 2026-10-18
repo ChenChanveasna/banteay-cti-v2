@@ -109,4 +109,5 @@ addresses, name servers, the file that contacts it and the malware families it i
 * Not built: VirusTotal's file relations `contacted_domains`, `contacted_ips`, `dropped_files` are
   not fetched yet, so *Contacted…* groups appear only for edges learnt from the host side
   (`communicating_files`) and *Dropped files* only once a source provides `drops` edges. Graph
-  filters (relation, type, source, confidence) are still API-only.
+  filters (relation, type, source, confidence) are still API-only. (Type, source and confidence
+  filters: ADR 0040.)

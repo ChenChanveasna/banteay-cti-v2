@@ -79,4 +79,5 @@ a forced Refresh answered 429 with `Retry-After` and the case file.
 
 * Long neighbourhoods are cut to 25 edges with "Show all" (APT28 has 100 `uses` edges).
 * Not built yet: choosing sources for one search (`?sources=`, ADR 0020) in the UI; graph filters (`rel`, `type`, `source`, `min_confidence` exist in the API).
+  (Both built in ADR 0040.)
 * No automated UI tests: checks were run by hand with a headless browser, as above.

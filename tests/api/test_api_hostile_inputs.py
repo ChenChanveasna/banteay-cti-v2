@@ -52,6 +52,7 @@ GET_ROUTES = {
     # added with Tier 1/2 (ADR 0019-0031); routes that take no parameter get "q" to prove it is ignored
     "/api/v1/analysis": ["q"],
     "/api/v1/export/stix": ["q"],
+    "/api/v1/export/markdown": ["q"],
     "/api/v1/sources": ["q"],
     "/api/v1/sources/health": ["days"],
     "/api/v1/attack/status": ["q"],
@@ -75,11 +76,11 @@ ID_ROUTES = [("get", "/api/v1/reports/{}"), ("get", "/api/v1/batches/{}"), ("get
 
 
 def assert_answered(r, where: str) -> None:
-    """The contract: a 2xx with JSON (or CSV), or a 4xx with the error shape. Never 5xx."""
+    """The contract: a 2xx with JSON (or a CSV / Markdown file), or a 4xx with the error shape. Never 5xx."""
     assert r.status_code < 500, f"{where} -> {r.status_code}"
     if r.status_code == 204:
         return
-    if r.headers.get("content-type", "").startswith("text/csv"):
+    if r.headers.get("content-type", "").startswith(("text/csv", "text/markdown")):
         return
     body = r.json()
     if r.status_code >= 400 and r.status_code != 429:
@@ -265,7 +266,8 @@ def node_of(api: Api, q: str = "facaai3.com") -> int:
 def reads_still_work(api: Api, where: str) -> None:
     """What was stored must not break the pages that show it (a 500 there would hide every indicator)."""
     for path, params in (("/api/v1/lookup", {"q": "facaai3.com"}), ("/api/v1/analysis", {"q": "facaai3.com"}),
-                         ("/api/v1/export/stix", {"q": "facaai3.com"}), ("/api/v1/tags", {}),
+                         ("/api/v1/export/stix", {"q": "facaai3.com"}), ("/api/v1/export/markdown", {"q": "facaai3.com"}),
+                         ("/api/v1/tags", {}),
                          ("/api/v1/analyst/decisions", {}), ("/api/v1/analyst/activity", {}),
                          ("/api/v1/schedules", {}), ("/api/v1/observables", {})):
         r = api.as_("root").get(path, params=params)

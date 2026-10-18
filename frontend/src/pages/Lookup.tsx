@@ -6,15 +6,18 @@
  *  - "Last analysis date" is when WE last pulled the data (`last_analysed_at`), not the source's date;
  *  - a source that did not answer is listed as such, never shown as clean;
  *  - Refresh is refused by the server during the cooldown (429). The body still carries the case file,
- *    so the page keeps showing it and counts down to when Refresh is allowed again.
+ *    so the page keeps showing it and counts down to when Refresh is allowed again. Each source cools
+ *    down on its own (ADR 0039): Refresh asks the ones that are free, "Refresh only…" picks some.
  */
 import { useEffect, useRef, useState } from 'react'
-import { Alert, Box, Button, Chip, CircularProgress, Link as MuiLink, List, ListItemButton, ListItemText, Paper,
+import { Alert, Box, Button, ButtonGroup, Checkbox, Chip, CircularProgress, Link as MuiLink, List, ListItemButton,
+  ListItemText, Menu, MenuItem, Paper,
   Stack, Table, TableBody, TableCell, TableHead, TableRow, Tooltip, Typography } from '@mui/material'
 import HubIcon from '@mui/icons-material/HubOutlined'
 import RefreshIcon from '@mui/icons-material/Refresh'
 import DownloadIcon from '@mui/icons-material/Download'
 import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome'
+import ArrowDropDownIcon from '@mui/icons-material/ArrowDropDown'
 import { Link, useSearchParams } from 'react-router-dom'
 import { ApiError, request, safeUrl, token } from '../api'
 import type { Analyst, Assessment, CaseFile, Decay, LlmSummary, LookupResult } from '../api'
@@ -40,13 +43,14 @@ export default function Lookup() {
   const [cooldown, setCooldown] = useState(0)
   const latest = useRef(0)   // answers to an older query that arrive late are dropped
 
-  const run = async (refresh: boolean) => {
+  const run = async (refresh: boolean, only: string[] = []) => {
     const id = ++latest.current
     setBusy(true); setError(null); setNotice(null)
     if (!refresh) { setResult(null); setAssessment(null) }
     let res: LookupResult | null = null
     try {
-      res = await request<LookupResult>(`/lookup?q=${encodeURIComponent(q)}${refresh ? '&refresh=true' : ''}`)
+      res = await request<LookupResult>(`/lookup?q=${encodeURIComponent(q)}${refresh ? '&refresh=true' : ''}`
+        + only.map((s) => `&sources=${encodeURIComponent(s)}`).join(''))
     } catch (err) {
       if (id !== latest.current) return
       if (err instanceof ApiError && err.status === 429 && err.body) {
@@ -147,7 +151,7 @@ export default function Lookup() {
       </Stack>}
 
       {c && <CaseFileView c={c} message={result!.message} busy={busy} cooldown={cooldown}
-        canRefresh={can('lookup:fetch')} onRefresh={() => void run(true)} assessment={assessment} onAnalyst={onAnalyst} />}
+        canRefresh={can('lookup:fetch')} onRefresh={(only) => void run(true, only)} assessment={assessment} onAnalyst={onAnalyst} />}
     </Stack>
   )
 }
@@ -162,20 +166,28 @@ function decayText(d: Decay): string {
     + 'The score and verdict are unchanged. Refresh re-checks the sources.'
 }
 
-/** "Download as STIX" (ADR 0029). The route needs the token, so the file is fetched and saved rather
- *  than opened as a plain link. Internal values and TLP:AMBER/RED data are never in it (server-side). */
-function StixButton({ lookupKey }: { lookupKey: string }) {
+const EXPORTS = {
+  stix: { label: 'STIX', file: 'banteay.stix.json',
+          help: 'STIX 2.1 bundle for OpenCTI, MISP or a SIEM: this indicator, its relationships, actors, ATT&CK techniques and reports' },
+  markdown: { label: 'Markdown', file: 'banteay.md',
+              help: 'A report to paste into a ticket or wiki: the verdict and why, the assessment, sources, facts, '
+                + 'relationships and reports. Indicator values are made unclickable.' },
+}
+
+/** "Download as STIX" (ADR 0029) or as Markdown (ADR 0040). The route needs the token, so the file is fetched
+ *  and saved rather than opened as a plain link. Internal values and TLP:AMBER/RED data are never in it (server-side). */
+function ExportButton({ lookupKey, format }: { lookupKey: string; format: keyof typeof EXPORTS }) {
   const [state, setState] = useState<{ busy: boolean; note: string | null; error: boolean }>({ busy: false, note: null, error: false })
   const download = async () => {
     setState({ busy: true, note: null, error: false })
     try {
-      const res = await fetch(`/api/v1/export/stix?q=${encodeURIComponent(lookupKey)}`,
+      const res = await fetch(`/api/v1/export/${format}?q=${encodeURIComponent(lookupKey)}`,
         { headers: { Authorization: `Bearer ${token.get()}` } })
       if (!res.ok) {
         const body = await res.json().catch(() => null)
         setState({ busy: false, note: body?.error?.message ?? `Export failed (${res.status})`, error: true }); return
       }
-      const name = /filename="([^"]+)"/.exec(res.headers.get('content-disposition') ?? '')?.[1] ?? 'banteay.stix.json'
+      const name = /filename="([^"]+)"/.exec(res.headers.get('content-disposition') ?? '')?.[1] ?? EXPORTS[format].file
       const withheld = Number(res.headers.get('x-banteay-withheld') ?? 0)
       const a = document.createElement('a')
       a.href = URL.createObjectURL(await res.blob())
@@ -187,11 +199,63 @@ function StixButton({ lookupKey }: { lookupKey: string }) {
     } catch { setState({ busy: false, note: 'The server cannot be reached.', error: true }) }
   }
   return <>
-    <Tooltip title="STIX 2.1 bundle for OpenCTI, MISP or a SIEM: this indicator, its relationships, actors, ATT&CK techniques and reports">
+    <Tooltip title={EXPORTS[format].help}>
       <Button sx={{ mt: 1, mr: 1 }} variant="outlined" disabled={state.busy} onClick={download}
-        startIcon={state.busy ? <CircularProgress size={14} /> : <DownloadIcon />}>STIX</Button>
+        startIcon={state.busy ? <CircularProgress size={14} /> : <DownloadIcon />}>{EXPORTS[format].label}</Button>
     </Tooltip>
     {state.note && <Typography variant="caption" component="div" color={state.error ? 'error' : 'text.secondary'}>{state.note}</Typography>}
+  </>
+}
+
+const SOURCE_NAMES: Record<string, string> = { virustotal: 'VirusTotal', abuseipdb: 'AbuseIPDB', otx: 'AlienVault OTX',
+  'shodan-internetdb': 'Shodan InternetDB', rdap: 'RDAP', nvd: 'NVD' }
+const mmss = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
+
+/** Refresh asks every source that is not cooling down; the menu asks only the ones ticked (ADR 0020, 0039).
+ *  The server decides: a cooling source is skipped there too, whatever this page shows. */
+function RefreshButtons({ c, busy, cooldown, onRefresh }: {
+  c: CaseFile; busy: boolean; cooldown: number; onRefresh: (only?: string[]) => void
+}) {
+  const sources = c.refresh.sources ?? []
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null)
+  const [picked, setPicked] = useState<string[]>([])
+  // seconds left per cooling source, counted down from when this case file arrived
+  const [since, setSince] = useState(() => Date.now())
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => { setSince(Date.now()); setNow(Date.now()); setPicked([]) }, [c])
+  const left = (slug: string) => Math.max(0, (c.refresh.cooling?.[slug] ?? 0) - Math.floor((now - since) / 1000))
+  const cooling = sources.filter((s) => left(s) > 0)
+  useEffect(() => {
+    if (!cooling.length) return
+    const t = setTimeout(() => setNow(Date.now()), 1000)
+    return () => clearTimeout(t)
+  }, [now, cooling.length])
+  const name = (slug: string) => c.sources.find((s) => s.source === slug)?.name ?? SOURCE_NAMES[slug] ?? slug
+  const note = cooling.length && cooling.length < sources.length
+    ? `Still cooling down: ${cooling.map((s) => `${name(s)} ${mmss(left(s))}`).join(', ')}. Refresh asks the others.` : ''
+  return <>
+    <Tooltip title={note}>
+      <ButtonGroup sx={{ mt: 1 }} variant="outlined" disabled={busy}>
+        <Button startIcon={busy ? <CircularProgress size={14} /> : <RefreshIcon />} disabled={busy || cooldown > 0}
+          onClick={() => onRefresh()}>
+          {busy ? 'Refreshing…' : cooldown > 0 ? `Refresh in ${mmss(cooldown)}` : 'Refresh'}
+        </Button>
+        {sources.length > 1 && <Button size="small" aria-label="Refresh only some sources"
+          onClick={(e) => setAnchor(e.currentTarget)}><ArrowDropDownIcon /></Button>}
+      </ButtonGroup>
+    </Tooltip>
+    <Menu anchorEl={anchor} open={anchor !== null} onClose={() => setAnchor(null)}>
+      <Typography variant="caption" color="text.secondary" sx={{ px: 2, display: 'block' }}>Refresh only…</Typography>
+      {sources.map((s) => <MenuItem key={s} dense disabled={left(s) > 0}
+        onClick={() => setPicked((p) => (p.includes(s) ? p.filter((x) => x !== s) : [...p, s]))}>
+        <Checkbox size="small" checked={picked.includes(s)} sx={{ p: 0.5, mr: 1 }} />
+        <ListItemText primary={name(s)} secondary={left(s) > 0 ? `cooling down, ${mmss(left(s))}` : null} />
+      </MenuItem>)}
+      <Box sx={{ px: 2, pt: 1 }}>
+        <Button size="small" variant="contained" disabled={!picked.length}
+          onClick={() => { setAnchor(null); onRefresh(picked) }}>Refresh {picked.length || ''} selected</Button>
+      </Box>
+    </Menu>
   </>
 }
 
@@ -200,7 +264,7 @@ const TLP_HELP = 'How freely this indicator may be shared, from its most restric
 
 function CaseFileView({ c, message, busy, cooldown, canRefresh, onRefresh, assessment, onAnalyst }: {
   c: CaseFile; message: string; busy: boolean; cooldown: number; canRefresh: boolean
-  onRefresh: () => void; assessment: Assessment | null; onAnalyst: (a: Analyst) => void
+  onRefresh: (only?: string[]) => void; assessment: Assessment | null; onAnalyst: (a: Analyst) => void
 }) {
   const ind = c.indicator
   const agg = c.aggregate
@@ -286,14 +350,9 @@ function CaseFileView({ c, message, busy, cooldown, canRefresh, onRefresh, asses
             </Tooltip>}
             <Button sx={{ mt: 1, mr: 1 }} variant="outlined" startIcon={<HubIcon />} component={Link}
               to={graphLink(ind.lookup_key)}>Graph</Button>
-            {!ind.block_reason && <StixButton lookupKey={ind.lookup_key} />}
-            {canRefresh && ind.sendable && (
-              <Button sx={{ mt: 1 }} variant="outlined" startIcon={busy ? <CircularProgress size={14} /> : <RefreshIcon />}
-                disabled={busy || cooldown > 0} onClick={onRefresh}>
-                {busy ? 'Refreshing…' : cooldown > 0
-                  ? `Refresh in ${Math.floor(cooldown / 60)}:${String(cooldown % 60).padStart(2, '0')}` : 'Refresh'}
-              </Button>
-            )}
+            {!ind.block_reason && <><ExportButton lookupKey={ind.lookup_key} format="stix" />
+              <ExportButton lookupKey={ind.lookup_key} format="markdown" /></>}
+            {canRefresh && ind.sendable && <RefreshButtons c={c} busy={busy} cooldown={cooldown} onRefresh={onRefresh} />}
           </Box>
         </Stack>
       </Paper>

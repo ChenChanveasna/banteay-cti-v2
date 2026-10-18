@@ -1,4 +1,5 @@
-"""STIX 2.1 export of a case file (ADR 0029): GET /export/stix?q=<indicator>.
+"""Export of a case file: GET /export/stix?q=<indicator> (STIX 2.1, ADR 0029) and
+GET /export/markdown?q=<indicator> (a Markdown report, ADR 0040).
 
 Anyone logged in may export (`intel:read`): the file holds only what the case file already shows,
 from the database, and spends no quota. Internal values and TLP:AMBER/RED data are never in it.
@@ -8,11 +9,13 @@ Every export is audited, because a file can leave the building.
 from __future__ import annotations
 
 import json
+from typing import Literal
 
 from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import Response
 
 from ...indicators import IocType, detect
+from ...pipeline.markdown import export_markdown
 from ...pipeline.stix import ExportRefused, export_stix
 from ..deps import ApiContext, ApiError, audit, get_ctx, require
 from ..security import CurrentUser
@@ -25,6 +28,17 @@ STATUS = {"not_found": 404, "restricted_tlp": 403, "internal_value": 422, "unsup
 @router.get("/stix", summary="Download an indicator's case file as a STIX 2.1 bundle (database only)")
 def stix_route(request: Request, q: str = Query(..., max_length=MAX_QUERY + 64),
                user: CurrentUser = Depends(require("intel:read")), ctx: ApiContext = Depends(get_ctx)) -> Response:
+    return export(request, "stix", q, user, ctx)
+
+
+@router.get("/markdown", summary="Download an indicator's case file as a Markdown report (database only)")
+def markdown_route(request: Request, q: str = Query(..., max_length=MAX_QUERY + 64),
+                   user: CurrentUser = Depends(require("intel:read")), ctx: ApiContext = Depends(get_ctx)) -> Response:
+    return export(request, "markdown", q, user, ctx)
+
+
+def export(request: Request, fmt: Literal["stix", "markdown"], q: str, user: CurrentUser, ctx: ApiContext) -> Response:
+    """Both formats: the same refusals, the same audit entry (`export.stix` / `export.markdown`)."""
     indicator = detect(clean_query(q))
     if indicator.type is IocType.KEYWORD:
         raise ApiError(422, "not_an_indicator",
@@ -32,16 +46,23 @@ def stix_route(request: Request, q: str = Query(..., max_length=MAX_QUERY + 64),
     refused: ExportRefused | None = None
     with ctx.session_scope() as session:
         try:
-            out = export_stix(session, indicator, now=ctx.clock())
+            if fmt == "stix":
+                stix = export_stix(session, indicator, now=ctx.clock())
+                body, media, filename, withheld = (json.dumps(stix.bundle, indent=2), "application/stix+json;version=2.1",
+                                                   stix.filename, stix.withheld)
+                detail = {"objects": len(stix.bundle["objects"])}
+            else:
+                md = export_markdown(session, indicator, now=ctx.clock())
+                body, media, filename, withheld = md.text, "text/markdown; charset=utf-8", md.filename, md.withheld
+                detail = {"lines": len(md.text.splitlines())}
         except ExportRefused as exc:
             refused = exc
         else:
-            audit(ctx, request, user, "export.stix", session=session, target=indicator.lookup_key[:200],
-                  detail={"objects": len(out.bundle["objects"]), "withheld": out.withheld})
+            audit(ctx, request, user, f"export.{fmt}", session=session, target=indicator.lookup_key[:200],
+                  detail={**detail, "withheld": withheld})
     if refused is not None:     # audited outside the request's transaction, so the entry is kept
-        audit(ctx, request, user, "export.stix", outcome="failed", target=indicator.lookup_key[:200],
+        audit(ctx, request, user, f"export.{fmt}", outcome="failed", target=indicator.lookup_key[:200],
               detail={"reason": refused.code})
         raise ApiError(STATUS.get(refused.code, 422), refused.code, str(refused))
-    return Response(json.dumps(out.bundle, indent=2), media_type="application/stix+json;version=2.1",
-                    headers={"Content-Disposition": f'attachment; filename="{out.filename}"',
-                             "X-Banteay-Withheld": str(out.withheld)})
+    return Response(body, media_type=media, headers={"Content-Disposition": f'attachment; filename="{filename}"',
+                                                     "X-Banteay-Withheld": str(withheld)})

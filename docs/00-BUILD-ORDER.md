@@ -134,6 +134,7 @@ Step 3 is **not** VirusTotal alone: AbuseIPDB and OTX followed the same way, and
 | 5 | `sources/otx.py` | **done** — 100 offline tests + 3-source DB tests, 32,000-case corruption fuzz, live suite; new `EntityMention` contract (ADR 0011) |
 | 6 | Quota enforcement against `source_quota_usage` | with Step 4 (the pipeline reserves on the calling thread; adapters cannot touch the DB) |
 | 7 | `sources/threatfox.py`, `urlhaus.py`, `malwarebazaar.py` (+ `abusech.py`): abuse.ch, one Auth-Key, POST lookups | **done** (ADR 0042; 60 offline tests on recorded answers, 12,000-case corruption run, pipeline tests) |
+| 8 | `sources/urlscan.py`: urlscan.io public-scan search, keyless, context only, never submits a scan | **done** (ADR 0043) |
 
 Done when (met for VirusTotal, `tests/integrity/test_virustotal_end_to_end.py`): a
 real VT lookup writes one `source_observations` row with its raw payload, merges into

@@ -75,11 +75,13 @@ def test_a_source_that_hangs_is_cut_off_and_the_others_still_answer(db: Session,
     phases["total"] = time.perf_counter() - started
     assert 0.3 <= phases["fan_out"] < 0.6, f"fan-out not cut at the 0.3 s timeout: {phases}"
     assert phases["total"] < 1.5, f"the lookup waited for the hung source: {phases}"
-    assert r.plan == {"virustotal": "requested", "otx": "requested", "rdap": "requested", "threatfox": "no_key", "urlhaus": "no_key"}
+    assert r.plan == {"virustotal": "requested", "otx": "requested", "rdap": "requested", "urlscan": "requested",
+                      "threatfox": "no_key", "urlhaus": "no_key"}
     statuses = {s: e["level"] for s in ("otx",) for e in db.get(Job, r.job_id).events if e["source"] == s}
     assert statuses == {"otx": "error"}
     assert any("did not finish within 0.3s" in e["message"] for e in db.get(Job, r.job_id).events)
-    assert {s["source"] for s in r.casefile.sources} == {"virustotal", "rdap"}, "VirusTotal and RDAP answered; OTX did not"
+    assert {s["source"] for s in r.casefile.sources} == {"virustotal", "rdap", "urlscan"}, \
+        "VirusTotal, RDAP and urlscan.io answered; OTX did not"
     assert r.casefile.aggregate.verdict == "malicious"
 
 
@@ -266,7 +268,7 @@ def test_two_users_looking_up_the_same_new_indicator_at_once_do_not_crash_or_dup
             s.execute(text("delete from sources where slug in ('virustotal','abuseipdb','otx')"))
             s.commit()
     assert not errors, errors
-    assert counts == {"nodes": 1, "current_obs": 5, "facts_rows": 1}, counts
+    assert counts == {"nodes": 1, "current_obs": 6, "facts_rows": 1}, counts   # VT, AbuseIPDB, OTX, InternetDB, RDAP, urlscan.io
 
 
 # ================================================ two users, two RELATED indicators, real commits

@@ -194,7 +194,8 @@ TLP:AMBER/RED left out; any logged-in user, audited. 0 errors from the OASIS val
 ## Tier 2 — feasible, more work
 
 * **More free sources** (IntelOwl's analyzers as the model): Shodan InternetDB (no key: open ports
-  and CVEs per IP) — **done 2026-10-12 (ADR 0032): context only, never a verdict**; crt.sh (certificates) — **done 2026-10-12 (ADR 0035): keyless, on-demand only (graph "Fetch more relationships" → crt.sh subdomains), `subdomain-of` edges from Certificate Transparency; too slow (up to 52 s) for the lookup**, RDAP (registration data) — **done 2026-10-12 (ADR 0034): keyless, context only; a domain's registrar, dates and nameservers (zero-key mode now gets domain age), an address's block, holder and abuse contact**, urlscan.io (free key),
+  and CVEs per IP) — **done 2026-10-12 (ADR 0032): context only, never a verdict**; crt.sh (certificates) — **done 2026-10-12 (ADR 0035): keyless, on-demand only (graph "Fetch more relationships" → crt.sh subdomains), `subdomain-of` edges from Certificate Transparency; too slow (up to 52 s) for the lookup**, RDAP (registration data) — **done 2026-10-12 (ADR 0034): keyless, context only; a domain's registrar, dates and nameservers (zero-key mode now gets domain age), an address's block, holder and abuse contact**, urlscan.io — **done 2026-10-18 (ADR 0043): keyless search of
+  public scans (30/min), context only (verdicts need a paid plan), never submits a scan**,
   abuse.ch ThreatFox / URLhaus / MalwareBazaar — **done 2026-10-18 (ADR 0042): one Auth-Key (`ABUSECH_API_KEY`), in every
   lookup; ThreatFox names a C2's malware family, URLhaus says whether a URL is still online and joins URLs to
   payloads, MalwareBazaar gives a file's family, YARA hits and sandbox verdicts**.

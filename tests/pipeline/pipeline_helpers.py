@@ -96,6 +96,13 @@ class FakeNetwork:
         path = request.url.path
         if host.endswith("abuse.ch"):
             return _abusech(request)
+        if host == "urlscan.io":
+            field, _, value = request.url.params.get("q", "").partition(":")
+            kind = {"page.domain": "domain", "page.url": "url", "page.ip": "ip"}.get(field, "?")
+            safe = "".join(c if c.isalnum() or c in "._-" else "_" for c in value.strip('"'))[:80]
+            fixture = GOLDEN / f"urlscan_{kind}_{safe}.json"
+            return httpx.Response(200, json=golden(fixture.name) if fixture.is_file() else
+                                  {"results": [], "total": 0, "took": 1, "has_more": False, "search_date_limit_days": 30})
         if request.url.path.endswith(".xml") or "rss" in request.url.path:
             xml = {"ransomware.live": "ransomware-live_rss_feed.xml", "ransomlook.io": "ransomlook_rss_feed.xml",
                    "talosintelligence.com": "cisco-talos_rss_feed.xml",

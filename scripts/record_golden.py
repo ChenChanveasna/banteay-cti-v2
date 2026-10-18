@@ -97,6 +97,10 @@ ENDPOINTS: dict[tuple[str, str], tuple[str, str | None, str | None]] = {
     # crt.sh (Certificate Transparency search), no key. Answers a JSON LIST, saved as {"_list": [...]};
     # deduplicate=Y merges each precertificate with its certificate (231 -> 148 rows for one domain)
     ("crt-sh", "domain"): ("https://crt.sh/?q={value}&output=json&deduplicate=Y", None, None),
+    # urlscan.io search, anonymous (ADR 0043): the scans whose PAGE is the value; never a scan submission
+    ("urlscan", "domain"): ("https://urlscan.io/api/v1/search/?q=page.domain:%22{value}%22&size=10", None, None),
+    ("urlscan", "url"): ("https://urlscan.io/api/v1/search/?q=page.url:%22{value}%22&size=10", None, None),
+    ("urlscan", "ip"): ("https://urlscan.io/api/v1/search/?q=page.ip:%22{value}%22&size=10", None, None),
     # abuse.ch (one Auth-Key for all three). Lookups are POSTs: the body is in POSTS below.
     ("threatfox", "ioc"): (TF, "ABUSECH_API_KEY", "Auth-Key"),
     ("threatfox", "hash"): (TF, "ABUSECH_API_KEY", "Auth-Key"),

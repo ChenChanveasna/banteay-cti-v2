@@ -49,7 +49,7 @@ written in their ASCII (punycode) form, and the original is available at the add
 
 `tests/fixtures/golden/` holds responses recorded from VirusTotal, AbuseIPDB, AlienVault OTX, NIST
 NVD, CISA (KEV catalogue, advisories feed), ransomware.live, RansomLook, Shodan InternetDB, crt.sh, abuse.ch
-(ThreatFox, URLhaus, MalwareBazaar) and RDAP registries (Verisign, PIR, CentralNic, Nominet, ARIN, RIPE NCC, registro.br), used only to test the
+(ThreatFox, URLhaus, MalwareBazaar), urlscan.io and RDAP registries (Verisign, PIR, CentralNic, Nominet, ARIN, RIPE NCC, registro.br), used only to test the
 parsers offline. API keys are scrubbed. NVD and CISA content is a U.S. government work in the public
 domain; the other providers' content is used for testing under their terms and is not redistributed
 as a data product.
@@ -58,8 +58,8 @@ as a data product.
 
 ## 2. Data retrieved at runtime (not redistributed)
 
-VirusTotal, AbuseIPDB, AlienVault OTX, abuse.ch (ThreatFox, URLhaus, MalwareBazaar), Shodan InternetDB, RDAP
-registries, crt.sh, NIST NVD, CISA KEV and advisories, ransomware.live and RansomLook are queried at runtime with the
+VirusTotal, AbuseIPDB, AlienVault OTX, abuse.ch (ThreatFox, URLhaus, MalwareBazaar), urlscan.io (search only), Shodan
+InternetDB, RDAP registries, crt.sh, NIST NVD, CISA KEV and advisories, ransomware.live and RansomLook are queried at runtime with the
 operator's own keys where required. abuse.ch's terms allow authenticated use for not-for-profit purposes (§3.1);
 commercial use needs a paid subscription (§4). CVE® is a registered
 trademark of The MITRE Corporation, used nominatively.

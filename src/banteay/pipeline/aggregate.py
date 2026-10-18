@@ -62,7 +62,7 @@ DEFAULT_SCORE = {"malicious": 90, "suspicious": 50, "benign": 0}
 #: CVEs are exposure, not malice; ADR 0034: RDAP - registration data says who and when, not whether). Left out of the aggregate entirely: not a vote, and not "silent"
 #: either, which would make "2 of 4 sources flag it" read weaker than "2 of 3". The case file still
 #: lists them, with their summary, beside the sources that do vote.
-CONTEXT_ONLY = frozenset({"shodan-internetdb", "rdap"})
+CONTEXT_ONLY = frozenset({"shodan-internetdb", "rdap", "urlscan"})
 #: A report counts for this share of its publisher's weight (a report is not an analysis of it).
 REPORT_WEIGHT_SHARE = 0.5
 #: At most this many distinct publishers corroborate; news re-reporting one post adds nothing new.

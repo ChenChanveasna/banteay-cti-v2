@@ -170,7 +170,7 @@ def test_zero_key_mode_still_completes_the_batch(db: Session):
     net = FakeNetwork()
     r = go(db, create_batch(db, ["facaai3.com", "154.23.182.117"]).job_id, net, key_for=keys())
     assert r.status == "completed" and net.hosts() == {"otx.alienvault.com", "internetdb.shodan.io",
-                                                    "rdap.verisign.com", "rdap.afrinic.net", "rdap.arin.net"}
+                                                    "rdap.verisign.com", "rdap.afrinic.net", "rdap.arin.net", "urlscan.io"}
 
 
 # ================================================================ quota: pause, wait, resume

@@ -25,6 +25,7 @@ from . import (
     rdap,
     threatfox,
     urlhaus,
+    urlscan,
     virustotal,
 )
 from .base import SourceSpec
@@ -32,7 +33,7 @@ from .rss import RSS_FEEDS
 
 #: Every source the code knows how to query. Add each adapter's SPEC here.
 SPECS: tuple[SourceSpec, ...] = (virustotal.SPEC, abuseipdb.SPEC, otx.SPEC, threatfox.SPEC, urlhaus.SPEC, malwarebazaar.SPEC,
-                                internetdb.SPEC, rdap.SPEC, crtsh.SPEC, kev.SPEC, nvd.SPEC, epss.SPEC, *RSS_FEEDS.values(),
+                                internetdb.SPEC, rdap.SPEC, urlscan.SPEC, crtsh.SPEC, kev.SPEC, nvd.SPEC, epss.SPEC, *RSS_FEEDS.values(),
                                 attack.SPEC)
 
 

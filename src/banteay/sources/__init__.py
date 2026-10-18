@@ -18,6 +18,7 @@ from .rdap import RDAPAdapter
 from .rss import RSS_FEEDS, RSSAdapter
 from .threatfox import ThreatFoxAdapter
 from .urlhaus import URLhausAdapter
+from .urlscan import URLScanAdapter
 from .virustotal import VirusTotalAdapter
 
-__all__ = ["RSS_FEEDS", "AbuseIPDBAdapter", "CisaKevAdapter", "CrtShAdapter", "EpssAdapter", "FeedAdapter", "InternetDBAdapter", "MalwareBazaarAdapter", "NVDAdapter", "OTXAdapter", "RDAPAdapter", "RSSAdapter", "SourceAdapter", "SourceSpec", "ThreatFoxAdapter", "URLhausAdapter", "VirusTotalAdapter", "non_answer", "precheck"]
+__all__ = ["RSS_FEEDS", "AbuseIPDBAdapter", "CisaKevAdapter", "CrtShAdapter", "EpssAdapter", "FeedAdapter", "InternetDBAdapter", "MalwareBazaarAdapter", "NVDAdapter", "OTXAdapter", "RDAPAdapter", "RSSAdapter", "SourceAdapter", "SourceSpec", "ThreatFoxAdapter", "URLScanAdapter", "URLhausAdapter", "VirusTotalAdapter", "non_answer", "precheck"]

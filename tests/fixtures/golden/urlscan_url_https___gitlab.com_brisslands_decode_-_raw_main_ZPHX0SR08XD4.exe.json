@@ -1,0 +1,152 @@
+{
+  "results": [
+    {
+      "canonical": {
+        "task": {
+          "url": "gitlab.com/brisslands/decode/-/raw/main/ZPHX0SR08XD4.exe"
+        },
+        "page": {
+          "url": "gitlab.com/brisslands/decode/-/raw/main/ZPHX0SR08XD4.exe"
+        }
+      },
+      "task": {
+        "visibility": "public",
+        "method": "automatic",
+        "domain": "gitlab.com",
+        "apexDomain": "gitlab.com",
+        "time": "2026-10-18T07:01:46.547Z",
+        "source": "urlhaus",
+        "uuid": "01a14dd0-888a-74dd-a75d-ace7d526cced",
+        "url": "https://gitlab.com/brisslands/decode/-/raw/main/ZPHX0SR08XD4.exe"
+      },
+      "stats": {
+        "uniqIPs": 1,
+        "uniqCountries": 1,
+        "dataLength": 0,
+        "encodedDataLength": 0,
+        "requests": 1
+      },
+      "files": [
+        {
+          "filename": "ZPHX0SR08XD4.exe",
+          "sha256": "e1deea1ed7bb74a68f6fefedc1859ee7aeb8f5a0565bd6b749fe06f1f4bf8be8",
+          "filesize": 2096640,
+          "state": "completed",
+          "mimeType": "application/x-dosexec",
+          "mimeDescription": "PE32+ executable (GUI) x86-64, for MS Windows",
+          "url": "https://gitlab.com/brisslands/decode/-/raw/main/ZPHX0SR08XD4.exe"
+        }
+      ],
+      "page": {
+        "server": "cloudflare",
+        "ip": "2606:4700:90:0:f22e:fbec:5bed:a9b9",
+        "apexDomainAgeDays": 4953,
+        "mimeType": "application/octet-stream",
+        "url": "https://gitlab.com/brisslands/decode/-/raw/main/ZPHX0SR08XD4.exe",
+        "tlsValidDays": 198,
+        "tlsAgeDays": 175,
+        "domainAgeDays": 4953,
+        "tlsValidFrom": "2026-04-26T00:00:00.000Z",
+        "domain": "gitlab.com",
+        "umbrellaRank": 19212,
+        "apexDomain": "gitlab.com",
+        "asnname": "CLOUDFLARENET - Cloudflare, Inc., US",
+        "asn": "AS13335",
+        "tlsIssuer": "Sectigo Public Server Authentication CA DV R36",
+        "status": "200"
+      },
+      "labels": [],
+      "_id": "01a14dd0-888a-74dd-a75d-ace7d526cced",
+      "_score": null,
+      "sort": [
+        1792306906547,
+        "01a14dd0-888a-74dd-a75d-ace7d526cced"
+      ],
+      "result": "https://urlscan.io/api/v1/result/01a14dd0-888a-74dd-a75d-ace7d526cced/",
+      "screenshot": "https://urlscan.io/screenshots/01a14dd0-888a-74dd-a75d-ace7d526cced.png"
+    },
+    {
+      "submitter": {},
+      "canonical": {
+        "task": {
+          "url": "gitlab.com/brisslands/decode/-/raw/main/ZPHX0SR08XD4.exe"
+        },
+        "page": {
+          "url": "gitlab.com/brisslands/decode/-/raw/main/ZPHX0SR08XD4.exe"
+        }
+      },
+      "task": {
+        "visibility": "public",
+        "method": "api",
+        "domain": "gitlab.com",
+        "apexDomain": "gitlab.com",
+        "time": "2026-10-18T06:58:33.881Z",
+        "uuid": "01a14dcd-9851-751d-b08a-0e3bbdcf435d",
+        "url": "https://gitlab.com/brisslands/decode/-/raw/main/ZPHX0SR08XD4.exe"
+      },
+      "stats": {
+        "uniqIPs": 1,
+        "uniqCountries": 1,
+        "dataLength": 0,
+        "encodedDataLength": 0,
+        "requests": 1
+      },
+      "files": [
+        {
+          "filename": "ZPHX0SR08XD4.exe",
+          "sha256": "e1deea1ed7bb74a68f6fefedc1859ee7aeb8f5a0565bd6b749fe06f1f4bf8be8",
+          "filesize": 2096640,
+          "state": "completed",
+          "mimeType": "application/x-dosexec",
+          "mimeDescription": "PE32+ executable (GUI) x86-64, for MS Windows",
+          "url": "https://gitlab.com/brisslands/decode/-/raw/main/ZPHX0SR08XD4.exe"
+        }
+      ],
+      "page": {
+        "server": "cloudflare",
+        "ip": "172.65.251.78",
+        "apexDomainAgeDays": 4953,
+        "mimeType": "application/octet-stream",
+        "url": "https://gitlab.com/brisslands/decode/-/raw/main/ZPHX0SR08XD4.exe",
+        "tlsValidDays": 198,
+        "tlsAgeDays": 175,
+        "domainAgeDays": 4953,
+        "tlsValidFrom": "2026-04-26T00:00:00.000Z",
+        "domain": "gitlab.com",
+        "umbrellaRank": 19212,
+        "apexDomain": "gitlab.com",
+        "asnname": "CLOUDFLARENET - Cloudflare, Inc., US",
+        "asn": "AS13335",
+        "tlsIssuer": "Sectigo Public Server Authentication CA DV R36",
+        "status": "200"
+      },
+      "labels": [],
+      "_id": "01a14dcd-9851-751d-b08a-0e3bbdcf435d",
+      "_score": null,
+      "sort": [
+        1792306713881,
+        "01a14dcd-9851-751d-b08a-0e3bbdcf435d"
+      ],
+      "result": "https://urlscan.io/api/v1/result/01a14dcd-9851-751d-b08a-0e3bbdcf435d/",
+      "screenshot": "https://urlscan.io/screenshots/01a14dcd-9851-751d-b08a-0e3bbdcf435d.png"
+    }
+  ],
+  "total": 2,
+  "took": 17,
+  "has_more": false,
+  "search_date_limit_days": 30,
+  "_meta": {
+    "kind": "recorded",
+    "source": "urlscan",
+    "endpoint": "https://urlscan.io/api/v1/search/?q=page.url:%22{value}%22&size=10",
+    "ioc_type": "url",
+    "queried": "https://gitlab.com/brisslands/decode/-/raw/main/ZPHX0SR08XD4.exe",
+    "deliberately_wrong_key": false,
+    "deliberately_no_key": false,
+    "http_status": 200,
+    "served_by": null,
+    "recorded_on": "2026-10-18",
+    "trimmed": null,
+    "note": "Recorded from the live API. API key scrubbed by exact match. Review before committing."
+  }
+}

@@ -1,0 +1,666 @@
+{
+  "results": [
+    {
+      "canonical": {
+        "task": {
+          "url": "gitlab.com/sixtons/edge/-/raw/main/stage_2.exe"
+        },
+        "page": {
+          "url": "gitlab.com/sixtons/edge/-/raw/main/stage_2.exe"
+        }
+      },
+      "task": {
+        "visibility": "public",
+        "method": "automatic",
+        "domain": "gitlab.com",
+        "apexDomain": "gitlab.com",
+        "time": "2026-10-18T07:04:05.053Z",
+        "source": "urlhaus",
+        "uuid": "01a14dd2-a604-70ce-8796-5d8c48c757b4",
+        "url": "https://gitlab.com/sixtons/edge/-/raw/main/stage_2.exe"
+      },
+      "stats": {
+        "uniqIPs": 1,
+        "uniqCountries": 1,
+        "dataLength": 0,
+        "encodedDataLength": 0,
+        "requests": 1
+      },
+      "files": [
+        {
+          "filename": "stage_2.exe",
+          "sha256": "5995a8c818812bda6fe0d154da94c34a6a3619aa2797edbaea69c40b81f4639e",
+          "filesize": 36352,
+          "state": "completed",
+          "mimeType": "application/x-dosexec",
+          "mimeDescription": "PE32 executable (GUI) Intel 80386 Mono/.Net assembly, for MS Windows",
+          "url": "https://gitlab.com/sixtons/edge/-/raw/main/stage_2.exe"
+        }
+      ],
+      "page": {
+        "server": "cloudflare",
+        "ip": "172.65.251.78",
+        "apexDomainAgeDays": 4953,
+        "mimeType": "application/octet-stream",
+        "url": "https://gitlab.com/sixtons/edge/-/raw/main/stage_2.exe",
+        "tlsValidDays": 198,
+        "tlsAgeDays": 175,
+        "domainAgeDays": 4953,
+        "tlsValidFrom": "2026-04-26T00:00:00.000Z",
+        "domain": "gitlab.com",
+        "umbrellaRank": 19212,
+        "apexDomain": "gitlab.com",
+        "asnname": "CLOUDFLARENET - Cloudflare, Inc., US",
+        "asn": "AS13335",
+        "tlsIssuer": "Sectigo Public Server Authentication CA DV R36",
+        "status": "200"
+      },
+      "labels": [],
+      "_id": "01a14dd2-a604-70ce-8796-5d8c48c757b4",
+      "_score": null,
+      "sort": [
+        1792307045053,
+        "01a14dd2-a604-70ce-8796-5d8c48c757b4"
+      ],
+      "result": "https://urlscan.io/api/v1/result/01a14dd2-a604-70ce-8796-5d8c48c757b4/",
+      "screenshot": "https://urlscan.io/screenshots/01a14dd2-a604-70ce-8796-5d8c48c757b4.png"
+    },
+    {
+      "canonical": {
+        "task": {
+          "url": "gitlab.com/brisslands/decode/-/raw/main/7M260NMM3NQF.exe"
+        },
+        "page": {
+          "url": "gitlab.com/brisslands/decode/-/raw/main/7M260NMM3NQF.exe"
+        }
+      },
+      "task": {
+        "visibility": "public",
+        "method": "automatic",
+        "domain": "gitlab.com",
+        "apexDomain": "gitlab.com",
+        "time": "2026-10-18T07:03:59.055Z",
+        "source": "urlhaus",
+        "uuid": "01a14dd2-8fe8-716f-93e2-8ea72c5ff906",
+        "url": "https://gitlab.com/brisslands/decode/-/raw/main/7M260NMM3NQF.exe"
+      },
+      "stats": {
+        "uniqIPs": 1,
+        "uniqCountries": 1,
+        "dataLength": 0,
+        "encodedDataLength": 0,
+        "requests": 1
+      },
+      "files": [
+        {
+          "filename": "7M260NMM3NQF.exe",
+          "sha256": "0a5c86ee3956ef4bf3349adaef85208809b41de2f98aefd7956645e7e9ea5342",
+          "filesize": 2096640,
+          "state": "completed",
+          "mimeType": "application/x-dosexec",
+          "mimeDescription": "PE32+ executable (GUI) x86-64, for MS Windows",
+          "url": "https://gitlab.com/brisslands/decode/-/raw/main/7M260NMM3NQF.exe"
+        }
+      ],
+      "page": {
+        "server": "cloudflare",
+        "ip": "2606:4700:90:0:f22e:fbec:5bed:a9b9",
+        "apexDomainAgeDays": 4953,
+        "mimeType": "application/octet-stream",
+        "url": "https://gitlab.com/brisslands/decode/-/raw/main/7M260NMM3NQF.exe",
+        "tlsValidDays": 198,
+        "tlsAgeDays": 175,
+        "domainAgeDays": 4953,
+        "tlsValidFrom": "2026-04-26T00:00:00.000Z",
+        "domain": "gitlab.com",
+        "umbrellaRank": 19212,
+        "apexDomain": "gitlab.com",
+        "asnname": "CLOUDFLARENET - Cloudflare, Inc., US",
+        "asn": "AS13335",
+        "tlsIssuer": "Sectigo Public Server Authentication CA DV R36",
+        "status": "200"
+      },
+      "labels": [],
+      "_id": "01a14dd2-8fe8-716f-93e2-8ea72c5ff906",
+      "_score": null,
+      "sort": [
+        1792307039055,
+        "01a14dd2-8fe8-716f-93e2-8ea72c5ff906"
+      ],
+      "result": "https://urlscan.io/api/v1/result/01a14dd2-8fe8-716f-93e2-8ea72c5ff906/",
+      "screenshot": "https://urlscan.io/screenshots/01a14dd2-8fe8-716f-93e2-8ea72c5ff906.png"
+    },
+    {
+      "canonical": {
+        "task": {
+          "url": "gitlab.com/brisslands/decode/-/raw/main/505HFZIN80F5.exe"
+        },
+        "page": {
+          "url": "gitlab.com/brisslands/decode/-/raw/main/505HFZIN80F5.exe"
+        }
+      },
+      "task": {
+        "visibility": "public",
+        "method": "automatic",
+        "domain": "gitlab.com",
+        "apexDomain": "gitlab.com",
+        "time": "2026-10-18T07:03:58.036Z",
+        "source": "urlhaus",
+        "uuid": "01a14dd2-8b46-760e-a3c1-cfe86471508f",
+        "url": "https://gitlab.com/brisslands/decode/-/raw/main/505HFZIN80F5.exe"
+      },
+      "stats": {
+        "uniqIPs": 1,
+        "uniqCountries": 1,
+        "dataLength": 0,
+        "encodedDataLength": 0,
+        "requests": 1
+      },
+      "files": [
+        {
+          "filename": "505HFZIN80F5.exe",
+          "sha256": "ee224045a89b4bb62af10c017ec15fe966b72fc23de2f6fa13b79cf232a31958",
+          "filesize": 2096640,
+          "state": "completed",
+          "mimeType": "application/x-dosexec",
+          "mimeDescription": "PE32+ executable (GUI) x86-64, for MS Windows",
+          "url": "https://gitlab.com/brisslands/decode/-/raw/main/505HFZIN80F5.exe"
+        }
+      ],
+      "page": {
+        "server": "cloudflare",
+        "ip": "2606:4700:90:0:f22e:fbec:5bed:a9b9",
+        "apexDomainAgeDays": 4953,
+        "mimeType": "application/octet-stream",
+        "url": "https://gitlab.com/brisslands/decode/-/raw/main/505HFZIN80F5.exe",
+        "tlsValidDays": 198,
+        "tlsAgeDays": 175,
+        "domainAgeDays": 4953,
+        "tlsValidFrom": "2026-04-26T00:00:00.000Z",
+        "domain": "gitlab.com",
+        "umbrellaRank": 19212,
+        "apexDomain": "gitlab.com",
+        "asnname": "CLOUDFLARENET - Cloudflare, Inc., US",
+        "asn": "AS13335",
+        "tlsIssuer": "Sectigo Public Server Authentication CA DV R36",
+        "status": "200"
+      },
+      "labels": [],
+      "_id": "01a14dd2-8b46-760e-a3c1-cfe86471508f",
+      "_score": null,
+      "sort": [
+        1792307038036,
+        "01a14dd2-8b46-760e-a3c1-cfe86471508f"
+      ],
+      "result": "https://urlscan.io/api/v1/result/01a14dd2-8b46-760e-a3c1-cfe86471508f/",
+      "screenshot": "https://urlscan.io/screenshots/01a14dd2-8b46-760e-a3c1-cfe86471508f.png"
+    },
+    {
+      "canonical": {
+        "task": {
+          "url": "gitlab.com/sixtons/edge/-/raw/main/W52UE52XBY31.exe"
+        },
+        "page": {
+          "url": "gitlab.com/sixtons/edge/-/raw/main/W52UE52XBY31.exe"
+        }
+      },
+      "task": {
+        "visibility": "public",
+        "method": "automatic",
+        "domain": "gitlab.com",
+        "apexDomain": "gitlab.com",
+        "time": "2026-10-18T07:03:56.447Z",
+        "source": "urlhaus",
+        "uuid": "01a14dd2-6bf0-711a-a370-32eba5ac8ebe",
+        "url": "https://gitlab.com/sixtons/edge/-/raw/main/W52UE52XBY31.exe"
+      },
+      "stats": {
+        "uniqIPs": 1,
+        "uniqCountries": 1,
+        "dataLength": 0,
+        "encodedDataLength": 0,
+        "requests": 1
+      },
+      "files": [
+        {
+          "filename": "W52UE52XBY31.exe",
+          "sha256": "8daf63d256788702648f1699d1909d7a862bb9859ca93bbf96fd73f70bc107a9",
+          "filesize": 2096640,
+          "state": "completed",
+          "mimeType": "application/x-dosexec",
+          "mimeDescription": "PE32+ executable (GUI) x86-64, for MS Windows",
+          "url": "https://gitlab.com/sixtons/edge/-/raw/main/W52UE52XBY31.exe"
+        }
+      ],
+      "page": {
+        "server": "cloudflare",
+        "ip": "172.65.251.78",
+        "apexDomainAgeDays": 4953,
+        "mimeType": "application/octet-stream",
+        "url": "https://gitlab.com/sixtons/edge/-/raw/main/W52UE52XBY31.exe",
+        "tlsValidDays": 198,
+        "tlsAgeDays": 175,
+        "domainAgeDays": 4953,
+        "tlsValidFrom": "2026-04-26T00:00:00.000Z",
+        "domain": "gitlab.com",
+        "umbrellaRank": 19212,
+        "apexDomain": "gitlab.com",
+        "asnname": "CLOUDFLARENET - Cloudflare, Inc., US",
+        "asn": "AS13335",
+        "tlsIssuer": "Sectigo Public Server Authentication CA DV R36",
+        "status": "200"
+      },
+      "labels": [],
+      "_id": "01a14dd2-6bf0-711a-a370-32eba5ac8ebe",
+      "_score": null,
+      "sort": [
+        1792307036447,
+        "01a14dd2-6bf0-711a-a370-32eba5ac8ebe"
+      ],
+      "result": "https://urlscan.io/api/v1/result/01a14dd2-6bf0-711a-a370-32eba5ac8ebe/",
+      "screenshot": "https://urlscan.io/screenshots/01a14dd2-6bf0-711a-a370-32eba5ac8ebe.png"
+    },
+    {
+      "canonical": {
+        "task": {
+          "url": "gitlab.com/brisslands/decode/-/raw/main/74L814BW31FX.exe"
+        },
+        "page": {
+          "url": "gitlab.com/brisslands/decode/-/raw/main/74L814BW31FX.exe"
+        }
+      },
+      "task": {
+        "visibility": "public",
+        "method": "automatic",
+        "domain": "gitlab.com",
+        "apexDomain": "gitlab.com",
+        "time": "2026-10-18T07:03:51.134Z",
+        "source": "urlhaus",
+        "uuid": "01a14dd2-712c-740d-bb4c-cadeb1db22b2",
+        "url": "https://gitlab.com/brisslands/decode/-/raw/main/74L814BW31FX.exe"
+      },
+      "stats": {
+        "uniqIPs": 1,
+        "uniqCountries": 1,
+        "dataLength": 0,
+        "encodedDataLength": 0,
+        "requests": 1
+      },
+      "files": [
+        {
+          "filename": "74L814BW31FX.exe",
+          "sha256": "057cd337d7c3f70e1c6dd516e7d475986ecf90e97a4d1b2635cd68146bc5104c",
+          "filesize": 2115072,
+          "state": "completed",
+          "mimeType": "application/x-dosexec",
+          "mimeDescription": "PE32+ executable (GUI) x86-64, for MS Windows",
+          "url": "https://gitlab.com/brisslands/decode/-/raw/main/74L814BW31FX.exe"
+        }
+      ],
+      "page": {
+        "server": "cloudflare",
+        "ip": "172.65.251.78",
+        "apexDomainAgeDays": 4953,
+        "mimeType": "application/octet-stream",
+        "url": "https://gitlab.com/brisslands/decode/-/raw/main/74L814BW31FX.exe",
+        "tlsValidDays": 198,
+        "tlsAgeDays": 175,
+        "domainAgeDays": 4953,
+        "tlsValidFrom": "2026-04-26T00:00:00.000Z",
+        "domain": "gitlab.com",
+        "umbrellaRank": 19212,
+        "apexDomain": "gitlab.com",
+        "asnname": "CLOUDFLARENET - Cloudflare, Inc., US",
+        "asn": "AS13335",
+        "tlsIssuer": "Sectigo Public Server Authentication CA DV R36",
+        "status": "200"
+      },
+      "labels": [],
+      "_id": "01a14dd2-712c-740d-bb4c-cadeb1db22b2",
+      "_score": null,
+      "sort": [
+        1792307031134,
+        "01a14dd2-712c-740d-bb4c-cadeb1db22b2"
+      ],
+      "result": "https://urlscan.io/api/v1/result/01a14dd2-712c-740d-bb4c-cadeb1db22b2/",
+      "screenshot": "https://urlscan.io/screenshots/01a14dd2-712c-740d-bb4c-cadeb1db22b2.png"
+    },
+    {
+      "canonical": {
+        "task": {
+          "url": "gitlab.com/brisslands/decode/-/raw/main/E4J3Q5825I7F.exe"
+        },
+        "page": {
+          "url": "gitlab.com/brisslands/decode/-/raw/main/E4J3Q5825I7F.exe"
+        }
+      },
+      "task": {
+        "visibility": "public",
+        "method": "automatic",
+        "domain": "gitlab.com",
+        "apexDomain": "gitlab.com",
+        "time": "2026-10-18T07:03:38.421Z",
+        "source": "urlhaus",
+        "uuid": "01a14dd2-3c85-76f9-9b26-16ba1685de93",
+        "url": "https://gitlab.com/brisslands/decode/-/raw/main/E4J3Q5825I7F.exe"
+      },
+      "stats": {
+        "uniqIPs": 1,
+        "uniqCountries": 1,
+        "dataLength": 0,
+        "encodedDataLength": 0,
+        "requests": 1
+      },
+      "files": [
+        {
+          "filename": "E4J3Q5825I7F.exe",
+          "sha256": "83da0e8a179cf390198e2576f2c2a0046367e8f5b5bfa02835ba9cdaca50be97",
+          "filesize": 33033216,
+          "state": "completed",
+          "mimeType": "application/x-dosexec",
+          "mimeDescription": "PE32+ executable (GUI) x86-64 (stripped to external PDB), for MS Windows",
+          "url": "https://gitlab.com/brisslands/decode/-/raw/main/E4J3Q5825I7F.exe"
+        }
+      ],
+      "page": {
+        "server": "cloudflare",
+        "ip": "2606:4700:90:0:f22e:fbec:5bed:a9b9",
+        "apexDomainAgeDays": 4953,
+        "mimeType": "application/octet-stream",
+        "url": "https://gitlab.com/brisslands/decode/-/raw/main/E4J3Q5825I7F.exe",
+        "tlsValidDays": 198,
+        "tlsAgeDays": 175,
+        "domainAgeDays": 4953,
+        "tlsValidFrom": "2026-04-26T00:00:00.000Z",
+        "domain": "gitlab.com",
+        "umbrellaRank": 19212,
+        "apexDomain": "gitlab.com",
+        "asnname": "CLOUDFLARENET - Cloudflare, Inc., US",
+        "asn": "AS13335",
+        "tlsIssuer": "Sectigo Public Server Authentication CA DV R36",
+        "status": "200"
+      },
+      "labels": [],
+      "_id": "01a14dd2-3c85-76f9-9b26-16ba1685de93",
+      "_score": null,
+      "sort": [
+        1792307018421,
+        "01a14dd2-3c85-76f9-9b26-16ba1685de93"
+      ],
+      "result": "https://urlscan.io/api/v1/result/01a14dd2-3c85-76f9-9b26-16ba1685de93/",
+      "screenshot": "https://urlscan.io/screenshots/01a14dd2-3c85-76f9-9b26-16ba1685de93.png"
+    },
+    {
+      "canonical": {
+        "task": {
+          "url": "gitlab.com/brisslands/decode/-/raw/main/79ERS.exe"
+        },
+        "page": {
+          "url": "gitlab.com/brisslands/decode/-/raw/main/79ERS.exe"
+        }
+      },
+      "task": {
+        "visibility": "public",
+        "method": "automatic",
+        "domain": "gitlab.com",
+        "apexDomain": "gitlab.com",
+        "time": "2026-10-18T07:03:37.705Z",
+        "source": "urlhaus",
+        "uuid": "01a14dd2-2716-708d-92d3-ef265be09469",
+        "url": "https://gitlab.com/brisslands/decode/-/raw/main/79ERS.exe"
+      },
+      "stats": {
+        "uniqIPs": 1,
+        "uniqCountries": 1,
+        "dataLength": 0,
+        "encodedDataLength": 0,
+        "requests": 1
+      },
+      "files": [
+        {
+          "filename": "79ERS.exe",
+          "filesize": 97972224,
+          "state": "canceled",
+          "url": "https://gitlab.com/brisslands/decode/-/raw/main/79ERS.exe"
+        }
+      ],
+      "page": {
+        "server": "cloudflare",
+        "ip": "2606:4700:90:0:f22e:fbec:5bed:a9b9",
+        "apexDomainAgeDays": 4953,
+        "mimeType": "application/octet-stream",
+        "url": "https://gitlab.com/brisslands/decode/-/raw/main/79ERS.exe",
+        "tlsValidDays": 198,
+        "tlsAgeDays": 175,
+        "domainAgeDays": 4953,
+        "tlsValidFrom": "2026-04-26T00:00:00.000Z",
+        "domain": "gitlab.com",
+        "umbrellaRank": 19212,
+        "apexDomain": "gitlab.com",
+        "asnname": "CLOUDFLARENET - Cloudflare, Inc., US",
+        "asn": "AS13335",
+        "tlsIssuer": "Sectigo Public Server Authentication CA DV R36",
+        "status": "200"
+      },
+      "labels": [],
+      "_id": "01a14dd2-2716-708d-92d3-ef265be09469",
+      "_score": null,
+      "sort": [
+        1792307017705,
+        "01a14dd2-2716-708d-92d3-ef265be09469"
+      ],
+      "result": "https://urlscan.io/api/v1/result/01a14dd2-2716-708d-92d3-ef265be09469/",
+      "screenshot": "https://urlscan.io/screenshots/01a14dd2-2716-708d-92d3-ef265be09469.png"
+    },
+    {
+      "canonical": {
+        "task": {
+          "url": "gitlab.com/brisslands/decode/-/raw/main/EM1S573K9Q2C.exe"
+        },
+        "page": {
+          "url": "gitlab.com/brisslands/decode/-/raw/main/EM1S573K9Q2C.exe"
+        }
+      },
+      "task": {
+        "visibility": "public",
+        "method": "automatic",
+        "domain": "gitlab.com",
+        "apexDomain": "gitlab.com",
+        "time": "2026-10-18T07:03:37.273Z",
+        "source": "urlhaus",
+        "uuid": "01a14dd2-3689-710e-b20b-f373d97ae5c3",
+        "url": "https://gitlab.com/brisslands/decode/-/raw/main/EM1S573K9Q2C.exe"
+      },
+      "stats": {
+        "uniqIPs": 1,
+        "uniqCountries": 1,
+        "dataLength": 0,
+        "encodedDataLength": 0,
+        "requests": 1
+      },
+      "files": [
+        {
+          "filename": "EM1S573K9Q2C.exe",
+          "sha256": "3224bd9e353ac59908f6b49ba5687a5da6a376608ec95f12259d89fb2d3c2203",
+          "filesize": 33601536,
+          "state": "completed",
+          "mimeType": "application/x-dosexec",
+          "mimeDescription": "PE32+ executable (GUI) x86-64 (stripped to external PDB), for MS Windows",
+          "url": "https://gitlab.com/brisslands/decode/-/raw/main/EM1S573K9Q2C.exe"
+        }
+      ],
+      "page": {
+        "server": "cloudflare",
+        "ip": "2606:4700:90:0:f22e:fbec:5bed:a9b9",
+        "apexDomainAgeDays": 4953,
+        "mimeType": "application/octet-stream",
+        "url": "https://gitlab.com/brisslands/decode/-/raw/main/EM1S573K9Q2C.exe",
+        "tlsValidDays": 198,
+        "tlsAgeDays": 175,
+        "domainAgeDays": 4953,
+        "tlsValidFrom": "2026-04-26T00:00:00.000Z",
+        "domain": "gitlab.com",
+        "umbrellaRank": 19212,
+        "apexDomain": "gitlab.com",
+        "asnname": "CLOUDFLARENET - Cloudflare, Inc., US",
+        "asn": "AS13335",
+        "tlsIssuer": "Sectigo Public Server Authentication CA DV R36",
+        "status": "200"
+      },
+      "labels": [],
+      "_id": "01a14dd2-3689-710e-b20b-f373d97ae5c3",
+      "_score": null,
+      "sort": [
+        1792307017273,
+        "01a14dd2-3689-710e-b20b-f373d97ae5c3"
+      ],
+      "result": "https://urlscan.io/api/v1/result/01a14dd2-3689-710e-b20b-f373d97ae5c3/",
+      "screenshot": "https://urlscan.io/screenshots/01a14dd2-3689-710e-b20b-f373d97ae5c3.png"
+    },
+    {
+      "canonical": {
+        "task": {
+          "url": "gitlab.com/brisslands/decode/-/raw/main/3Qz7AatRN_q.exe"
+        },
+        "page": {
+          "url": "gitlab.com/brisslands/decode/-/raw/main/3Qz7AatRN_q.exe"
+        }
+      },
+      "task": {
+        "visibility": "public",
+        "method": "automatic",
+        "domain": "gitlab.com",
+        "apexDomain": "gitlab.com",
+        "time": "2026-10-18T07:03:34.178Z",
+        "source": "urlhaus",
+        "uuid": "01a14dd2-219e-77e4-986c-2973bca085b9",
+        "url": "https://gitlab.com/brisslands/decode/-/raw/main/3Qz7AatRN_q.exe"
+      },
+      "stats": {
+        "uniqIPs": 1,
+        "uniqCountries": 1,
+        "dataLength": 0,
+        "encodedDataLength": 0,
+        "requests": 1
+      },
+      "files": [
+        {
+          "filename": "3Qz7AatRN_q.exe",
+          "filesize": 97852928,
+          "state": "canceled",
+          "url": "https://gitlab.com/brisslands/decode/-/raw/main/3Qz7AatRN_q.exe"
+        }
+      ],
+      "page": {
+        "server": "cloudflare",
+        "ip": "2606:4700:90:0:f22e:fbec:5bed:a9b9",
+        "apexDomainAgeDays": 4953,
+        "mimeType": "application/octet-stream",
+        "url": "https://gitlab.com/brisslands/decode/-/raw/main/3Qz7AatRN_q.exe",
+        "tlsValidDays": 198,
+        "tlsAgeDays": 175,
+        "domainAgeDays": 4953,
+        "tlsValidFrom": "2026-04-26T00:00:00.000Z",
+        "domain": "gitlab.com",
+        "umbrellaRank": 19212,
+        "apexDomain": "gitlab.com",
+        "asnname": "CLOUDFLARENET - Cloudflare, Inc., US",
+        "asn": "AS13335",
+        "tlsIssuer": "Sectigo Public Server Authentication CA DV R36",
+        "status": "200"
+      },
+      "labels": [],
+      "_id": "01a14dd2-219e-77e4-986c-2973bca085b9",
+      "_score": null,
+      "sort": [
+        1792307014178,
+        "01a14dd2-219e-77e4-986c-2973bca085b9"
+      ],
+      "result": "https://urlscan.io/api/v1/result/01a14dd2-219e-77e4-986c-2973bca085b9/",
+      "screenshot": "https://urlscan.io/screenshots/01a14dd2-219e-77e4-986c-2973bca085b9.png"
+    },
+    {
+      "canonical": {
+        "task": {
+          "url": "gitlab.com/brisslands/decode/-/raw/main/ZPHX0SR08XD4.exe"
+        },
+        "page": {
+          "url": "gitlab.com/brisslands/decode/-/raw/main/ZPHX0SR08XD4.exe"
+        }
+      },
+      "task": {
+        "visibility": "public",
+        "method": "automatic",
+        "domain": "gitlab.com",
+        "apexDomain": "gitlab.com",
+        "time": "2026-10-18T07:01:46.547Z",
+        "source": "urlhaus",
+        "uuid": "01a14dd0-888a-74dd-a75d-ace7d526cced",
+        "url": "https://gitlab.com/brisslands/decode/-/raw/main/ZPHX0SR08XD4.exe"
+      },
+      "stats": {
+        "uniqIPs": 1,
+        "uniqCountries": 1,
+        "dataLength": 0,
+        "encodedDataLength": 0,
+        "requests": 1
+      },
+      "files": [
+        {
+          "filename": "ZPHX0SR08XD4.exe",
+          "sha256": "e1deea1ed7bb74a68f6fefedc1859ee7aeb8f5a0565bd6b749fe06f1f4bf8be8",
+          "filesize": 2096640,
+          "state": "completed",
+          "mimeType": "application/x-dosexec",
+          "mimeDescription": "PE32+ executable (GUI) x86-64, for MS Windows",
+          "url": "https://gitlab.com/brisslands/decode/-/raw/main/ZPHX0SR08XD4.exe"
+        }
+      ],
+      "page": {
+        "server": "cloudflare",
+        "ip": "2606:4700:90:0:f22e:fbec:5bed:a9b9",
+        "apexDomainAgeDays": 4953,
+        "mimeType": "application/octet-stream",
+        "url": "https://gitlab.com/brisslands/decode/-/raw/main/ZPHX0SR08XD4.exe",
+        "tlsValidDays": 198,
+        "tlsAgeDays": 175,
+        "domainAgeDays": 4953,
+        "tlsValidFrom": "2026-04-26T00:00:00.000Z",
+        "domain": "gitlab.com",
+        "umbrellaRank": 19212,
+        "apexDomain": "gitlab.com",
+        "asnname": "CLOUDFLARENET - Cloudflare, Inc., US",
+        "asn": "AS13335",
+        "tlsIssuer": "Sectigo Public Server Authentication CA DV R36",
+        "status": "200"
+      },
+      "labels": [],
+      "_id": "01a14dd0-888a-74dd-a75d-ace7d526cced",
+      "_score": null,
+      "sort": [
+        1792306906547,
+        "01a14dd0-888a-74dd-a75d-ace7d526cced"
+      ],
+      "result": "https://urlscan.io/api/v1/result/01a14dd0-888a-74dd-a75d-ace7d526cced/",
+      "screenshot": "https://urlscan.io/screenshots/01a14dd0-888a-74dd-a75d-ace7d526cced.png"
+    }
+  ],
+  "total": 8365,
+  "took": 33,
+  "has_more": false,
+  "search_date_limit_days": 30,
+  "_meta": {
+    "kind": "recorded",
+    "source": "urlscan",
+    "endpoint": "https://urlscan.io/api/v1/search/?q=page.domain:%22{value}%22&size=10",
+    "ioc_type": "domain",
+    "queried": "gitlab.com",
+    "deliberately_wrong_key": false,
+    "deliberately_no_key": false,
+    "http_status": 200,
+    "served_by": null,
+    "recorded_on": "2026-10-18",
+    "trimmed": null,
+    "note": "Recorded from the live API. API key scrubbed by exact match. Review before committing."
+  }
+}

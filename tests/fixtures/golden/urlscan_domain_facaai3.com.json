@@ -1,0 +1,21 @@
+{
+  "results": [],
+  "total": 0,
+  "took": 74,
+  "has_more": false,
+  "search_date_limit_days": 30,
+  "_meta": {
+    "kind": "recorded",
+    "source": "urlscan",
+    "endpoint": "https://urlscan.io/api/v1/search/?q=page.domain:%22{value}%22&size=10",
+    "ioc_type": "domain",
+    "queried": "facaai3.com",
+    "deliberately_wrong_key": false,
+    "deliberately_no_key": false,
+    "http_status": 200,
+    "served_by": null,
+    "recorded_on": "2026-10-18",
+    "trimmed": null,
+    "note": "Recorded from the live API. API key scrubbed by exact match. Review before committing."
+  }
+}

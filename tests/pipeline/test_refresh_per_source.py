@@ -89,7 +89,8 @@ def test_the_case_file_says_which_sources_are_cooling(db: Session):
     net = FakeNetwork()
     case = run(db, IP, net, now=at(0), only={"abuseipdb"}).casefile
     assert case.refresh.available is True and set(case.refresh.cooling) == {"abuseipdb"}
-    assert case.refresh.sources == ["virustotal", "abuseipdb", "otx", "shodan-internetdb", "rdap"]
+    assert case.refresh.sources == ["virustotal", "abuseipdb", "otx", "shodan-internetdb", "rdap", "urlscan"], \
+        "abuse.ch has no key in ALL_KEYS, so a Refresh would not ask it"
     assert 295 <= case.refresh.cooling["abuseipdb"] <= 300 and case.refresh.retry_after_seconds == 0
     case = run(db, IP, net, now=at(60), refresh=True).casefile
     assert case.refresh.available is False, "every source a Refresh would ask is cooling"
@@ -132,7 +133,7 @@ def test_a_refresh_re_fetches_the_groups_an_analyst_expanded_and_only_those(db: 
     assert sorted(paths) == ["/api/v3/domains/facaai3.com", "/api/v3/domains/facaai3.com/resolutions"], \
         "communicating_files was never expanded, so it is not fetched"
     job = db.get(Job, r.job_id)
-    assert job.parameters["groups"] == {"virustotal/resolutions": "ok"} and job.parameters["asked"] == ["otx", "rdap", "virustotal"]
+    assert job.parameters["groups"] == {"virustotal/resolutions": "ok"} and job.parameters["asked"] == ["otx", "rdap", "urlscan", "virustotal"]
     row = db.execute(text("SELECT x.last_success_at, x.fetched, x.total FROM relation_expansions x "
                           "JOIN sources s ON s.id = x.source_id WHERE s.slug = 'virustotal' AND x.group_name = 'resolutions'")).one()
     assert row.last_success_at == at(COOLDOWN + 5) and row.fetched == 1 and row.total == 1

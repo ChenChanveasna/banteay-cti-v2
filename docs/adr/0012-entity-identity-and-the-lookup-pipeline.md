@@ -55,8 +55,8 @@ crosses a transaction boundary needs a real-connection test.
 ## Known limits (deliberate, recorded)
 
 * The cooldown is per indicator, not per source: after an OTX-only lookup, adding a VirusTotal key
-  needs the cooldown to pass before Refresh will query VirusTotal.
-* Refresh re-runs tier 1 only; previously expanded groups are not re-fetched.
+  needs the cooldown to pass before Refresh will query VirusTotal. (Changed by ADR 0039: per source.)
+* Refresh re-runs tier 1 only; previously expanded groups are not re-fetched. (Changed by ADR 0039.)
 * `merge_facts` reads-then-inserts the fact row; two sessions creating the *same node's* fact row at
   once can collide. Today `record_observation`'s per-(node, source) advisory lock serialises the
   lookup path (locks are taken in sorted-slug order, so it cannot deadlock), but other callers are not

@@ -160,7 +160,8 @@ def test_an_expansion_does_not_start_a_refresh_cooldown(db: Session):
     domain_lookup(db, net)
     later = at(COOLDOWN + 10)
     expand(db, "facaai3.com", source="virustotal", group="resolutions", adapters=default_adapters(net.client), key_for=ALL_KEYS, now=later)
-    assert refresh_state(db, "domain:facaai3.com", now=later, cooldown_seconds=COOLDOWN).available is True
+    state = refresh_state(db, "domain:facaai3.com", sources=["virustotal", "otx", "rdap"], now=later, cooldown_seconds=COOLDOWN)
+    assert state.available is True and state.cooling == {}
     job = db.execute(text("select parameters from jobs where parameters ? 'expand'")).scalar()
     assert job == {"expand": "resolutions", "source": "virustotal", "cursor": None}
 

@@ -50,15 +50,19 @@ def observable_row(session: Session, node_id: int) -> dict[str, Any] | None:
     return dict(row) if row else None
 
 
-def last_live_attempt(session: Session, lookup_key: str) -> dt.datetime | None:
-    """When sources were last really queried for this indicator - the moment the Refresh
-    cooldown counts from. Only jobs that sent at least one request count (`live`), so a
-    lookup that failed for want of a key does not lock out the retry after the key is added."""
-    return session.execute(
-        text("SELECT max(started_at) FROM jobs WHERE kind = 'lookup' AND query = :k "
-             "AND parameters ->> 'live' = 'true'"),
+def last_asked(session: Session, lookup_key: str) -> dict[str, dt.datetime]:
+    """When each source was last really sent a request for this indicator, by slug: what the
+    per-source Refresh cooldown counts from (ADR 0039). A lookup job lists those sources in
+    `parameters.asked`; one that was not sent a request (no key, quota refused, switched off) is
+    not in it, so it is not cooling. Expansion jobs have no `asked` and never start a cooldown."""
+    rows = session.execute(
+        text("SELECT a.slug, max(j.started_at) FROM jobs j CROSS JOIN LATERAL jsonb_array_elements_text("
+             "  CASE WHEN jsonb_typeof(j.parameters -> 'asked') = 'array' THEN j.parameters -> 'asked' "
+             "  ELSE CAST('[]' AS jsonb) END) AS a(slug) "
+             "WHERE j.kind = 'lookup' AND j.query = :k GROUP BY a.slug"),
         {"k": lookup_key},
-    ).scalar()
+    ).all()
+    return {slug: at for slug, at in rows}
 
 
 def latest_lookup_job(session: Session, lookup_key: str) -> dict[str, Any] | None:

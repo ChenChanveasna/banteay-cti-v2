@@ -19,15 +19,16 @@ failed refresh (docs/adr/0005 addendum).
 from __future__ import annotations
 
 import datetime as dt
+from collections.abc import Callable, Collection, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from ..config import settings
+from ..config import secret, settings
 from ..db.jsonsafe import json_safe
-from ..indicators import EntityType, Indicator, IocType, detect
+from ..indicators import EntityType, Indicator, IocType, Kind, detect
 from ..indicators.normalise import url_host
 from ..repository import source_map
 from ..repository.annotations import annotations_for
@@ -36,7 +37,7 @@ from ..repository.graph import node_id_for
 from ..repository.observations import answered_observations, last_analysed_at
 from ..repository.reads import (
     edges_of,
-    last_live_attempt,
+    last_asked,
     latest_lookup_job,
     observable_row,
     report_count,
@@ -45,6 +46,7 @@ from ..repository.reads import (
 )
 from .aggregate import CONTEXT_ONLY, Aggregate, Opinion, aggregate, benign_context_from
 from .hunt import hunts_for_node
+from .registry import default_adapters
 from .warninglists import is_counterweight, listings
 
 UTC = dt.UTC
@@ -53,28 +55,54 @@ _ENTITY_TYPES = frozenset(t.value for t in EntityType)
 
 @dataclass(frozen=True, slots=True)
 class RefreshState:
-    """Whether the Refresh button may be pressed, decided by the SERVER."""
+    """Whether the Refresh button may be pressed, decided by the SERVER.
+
+    `sources`: the ones a Refresh would ask. `cooling`: those still in their cooldown, with the seconds
+    left. A Refresh skips them and asks the rest; it is refused only when every one is cooling (ADR 0039)."""
 
     available: bool
     retry_after_seconds: int
     cooldown_seconds: int
     last_attempt_at: dt.datetime | None
+    cooling: dict[str, int] = field(default_factory=dict)
+    sources: list[str] = field(default_factory=list)
 
     def as_dict(self) -> dict[str, Any]:
         return {"available": self.available, "retry_after_seconds": self.retry_after_seconds,
-                "cooldown_seconds": self.cooldown_seconds,
+                "cooldown_seconds": self.cooldown_seconds, "cooling": self.cooling, "sources": self.sources,
                 "last_attempt_at": self.last_attempt_at.isoformat() if self.last_attempt_at else None}
 
 
-def refresh_state(session: Session, lookup_key: str, *, now: dt.datetime | None = None,
+def refresh_state(session: Session, lookup_key: str, *, sources: Collection[str], now: dt.datetime | None = None,
                   cooldown_seconds: int | None = None) -> RefreshState:
+    """Each source cools down on its own, from the last time it was really sent a request for this
+    indicator. `sources` are the ones a Refresh would ask; it is available while one of them is not
+    cooling, and always when there are none (an ATT&CK id, an internal address: nothing to cool)."""
     now = now or dt.datetime.now(UTC)
     cooldown = settings.refresh_cooldown_seconds if cooldown_seconds is None else cooldown_seconds
-    last = last_live_attempt(session, lookup_key)
-    if last is None or cooldown <= 0:
-        return RefreshState(True, 0, cooldown, last)
-    wait = int((last + dt.timedelta(seconds=cooldown) - now).total_seconds())
-    return RefreshState(wait <= 0, max(0, wait), cooldown, last)
+    asked = last_asked(session, lookup_key)
+    cooling = {}
+    for slug in sources:
+        wait = int((asked[slug] + dt.timedelta(seconds=cooldown) - now).total_seconds()) if slug in asked else 0
+        if cooldown > 0 and wait > 0:
+            cooling[slug] = wait
+    available = not sources or any(slug not in cooling for slug in sources)
+    last = max((asked[s] for s in sources if s in asked), default=None)
+    return RefreshState(available, 0 if available else min(cooling.values()), cooldown, last, cooling, list(sources))
+
+
+def refresh_sources(session: Session, indicator: Indicator, *, adapters: Sequence[Any] | None = None,
+                    key_for: Callable[[str], str] = secret) -> list[str]:
+    """The sources a Refresh of `indicator` would send a request to, before cooldown and quota: the ones
+    that cover it, are switched on, and would not answer on their own (no key, internal value)."""
+    enabled = {slug: row.is_enabled for slug, row in source_map(session).items()}
+    if indicator.type is IocType.CVE:
+        return ["nvd"] if enabled.get("nvd", True) else []
+    if indicator.kind is Kind.ENTITY or indicator.type is IocType.KEYWORD:
+        return []
+    return [a.spec.slug for a in (adapters if adapters is not None else default_adapters())
+            if a.supports(indicator) and enabled.get(a.spec.slug, True)
+            and a.will_request(indicator, api_key=key_for(a.spec.api_key_env) if a.spec.api_key_env else None)]
 
 
 @dataclass(slots=True)
@@ -170,8 +198,10 @@ def _host_context(session: Session, indicator: Indicator, by_id: dict[int, Any],
 def build_casefile(
     session: Session, indicator: Indicator, *, served_from: str = "database",
     now: dt.datetime | None = None, cooldown_seconds: int | None = None, max_edges: int = 100,
+    adapters: Sequence[Any] | None = None, key_for: Callable[[str], str] = secret,
 ) -> CaseFile | None:
-    """The case file for `indicator`, or None if the platform has never seen it."""
+    """The case file for `indicator`, or None if the platform has never seen it. `adapters` and `key_for`
+    only decide which sources a Refresh would ask (the Refresh state); the lookup passes its own."""
     now = now or dt.datetime.now(UTC)
     node_id = node_id_for(session, indicator)
     if node_id is None:
@@ -212,7 +242,8 @@ def build_casefile(
         # later, so a just-fetched answer would otherwise read as -2 seconds old.
         data_age_seconds=max(0, int((now - latest).total_seconds())) if latest else None,
         stale=any(line["stale"] for line in lines),
-        refresh=refresh_state(session, indicator.lookup_key, now=now, cooldown_seconds=cooldown_seconds),
+        refresh=refresh_state(session, indicator.lookup_key, now=now, cooldown_seconds=cooldown_seconds,
+                              sources=refresh_sources(session, indicator, adapters=adapters, key_for=key_for)),
         last_job=None if job is None else {
             "id": job["id"], "status": job["status"], "started_at": job["started_at"],
             "duration_ms": job["duration_ms"], "errors": job["errors_count"],

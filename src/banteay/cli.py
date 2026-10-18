@@ -213,7 +213,10 @@ def render_lookup(result: object, *, colour: bool = True) -> str:
     for w in case.warninglists:
         out.append(f"  listed      {w['title']} [{w['kind']}]" + (f"  (host {w['matched']})" if w["via_host"] else ""))
     r = case.refresh
-    out.append("  refresh     " + ("not applicable" if not ind.get("sendable", True) else "available" if r.available else f"available in {r.retry_after_seconds}s (cooldown {r.cooldown_seconds}s)"))
+    cooling = ", ".join(f"{slug} {wait}s" for slug, wait in sorted(r.cooling.items()))
+    out.append("  refresh     " + ("not applicable" if not ind.get("sendable", True)
+                                   else (f"available (still cooling: {cooling})" if cooling else "available") if r.available
+                                   else f"available in {r.retry_after_seconds}s (cooldown {r.cooldown_seconds}s per source)"))
     out.append("")
     out.append("  why:")
     out.extend(f"    - {line}" for line in agg.rationale)

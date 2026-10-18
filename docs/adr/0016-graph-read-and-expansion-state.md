@@ -65,3 +65,4 @@ current / stale cursors); four deliberate bugs caught.
   one group can no longer take all of them; within a group the tie-break is unchanged.
 * The walk is undirected; there is no "outgoing only" filter yet.
 * Refresh still does not re-run expanded groups (ADR 0012 limit); the stored state now makes it possible.
+  (Done in ADR 0039: a Refresh re-fetches the first page of every expanded group.)

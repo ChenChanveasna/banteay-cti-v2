@@ -6,8 +6,10 @@ The flow decided with the user (docs/00-BUILD-ORDER.md, CLAUDE.md "Lookup flow")
      a CVE / ATT&CK id is served from the graph if it is there.
   2. **DB first.** An indicator with at least one *answered* observation is served from the
      database, whatever its age. No API call. `expires_at` only drives a "stale" hint.
-  3. Otherwise - or on Refresh - fetch. Refresh is **cooled down server-side**, measured from
-     the last attempt that actually sent a request.
+  3. Otherwise - or on Refresh - fetch. Refresh is **cooled down server-side, per source**, measured
+     from the last request really sent to that source (ADR 0039): sources still cooling are left
+     out, and a Refresh is refused only when every source it would ask is cooling. A Refresh also
+     re-fetches the first page of each relationship group an analyst expanded before.
   4. Fetch = plan on the calling thread (keys, quota, will-a-request-be-made), fan out on a
      thread pool with plain data only (ADR 0002), then persist on the calling thread.
   5. Aggregate, record the verdict on the observable, return the case file.
@@ -54,7 +56,7 @@ from ..sources.catalogue import SPECS, register_sources
 from ..validation.contracts import Observation, RelationPage
 from .aggregate import CONTEXT_ONLY
 from .attack import attack_status, resolve_attack_id
-from .casefile import CaseFile, RefreshState, build_casefile, refresh_state
+from .casefile import CaseFile, RefreshState, build_casefile, refresh_sources, refresh_state
 from .feeds import sync_cve
 from .quota import QuotaDecision, refund, reserve
 from .registry import default_adapters
@@ -70,7 +72,8 @@ class LookupResult:
 
     status: `served`      - answered from the database, no API call
             `fetched`     - sources were queried and the answer persisted
-            `cooldown`    - a Refresh was refused; `casefile` is the existing answer
+            `cooldown`    - a Refresh was refused: every source it would ask is still cooling;
+                            `casefile` is the existing answer
             `unsupported` - no configured source answers for this kind of value
             `not_found`   - a CVE / ATT&CK id the graph has not loaded yet
             `keyword`     - free text: `matches` holds the entities whose name, alias or text matched;
@@ -164,31 +167,45 @@ def _select(adapters: Sequence[SourceAdapter], indicator: Indicator, sources: di
     return use, left_out
 
 
-def _fan_out(indicator: Indicator, tasks: list[tuple[SourceAdapter, str | None]],
-             timeout: float) -> dict[str, Observation]:
-    """Run `adapter.fetch` for each task concurrently. PLAIN DATA ONLY in and out: no
-    Session, no ORM object (ADR 0002). Never raises."""
-    if not tasks:
-        return {}
-    pool = ThreadPoolExecutor(max_workers=len(tasks), thread_name_prefix="lookup")
-    futures = {pool.submit(adapter.fetch, indicator, api_key=key): adapter for adapter, key in tasks}
-    done, pending = wait(futures, timeout=timeout)
-    out: dict[str, Observation] = {}
-    for future in done:
-        adapter = futures[future]
-        try:
-            out[adapter.spec.slug] = future.result()
-        except Exception as exc:
-            out[adapter.spec.slug] = non_answer(
-                adapter.spec, "error", f"{adapter.spec.name} raised {type(exc).__name__}: {str(exc)[:200]}",
-                is_live=True, latency_ms=0)
-    for future in pending:
-        adapter = futures[future]
-        out[adapter.spec.slug] = non_answer(
-            adapter.spec, "error", f"{adapter.spec.name} did not finish within {timeout:g}s.",
-            is_live=True, latency_ms=int(timeout * 1000))
+GroupTask = tuple[SourceAdapter, str | None, str]   # adapter, key, relationship group
+
+
+def _fan_out(indicator: Indicator, tasks: list[tuple[SourceAdapter, str | None]], timeout: float,
+             groups: Sequence[GroupTask] = ()) -> tuple[dict[str, Observation], dict[tuple[str, str], RelationPage]]:
+    """Run `adapter.fetch` for each task, and `fetch_relations` for each group a Refresh re-fetches,
+    concurrently. PLAIN DATA ONLY in and out: no Session, no ORM object (ADR 0002). Never raises."""
+    if not tasks and not groups:
+        return {}, {}
+    pool = ThreadPoolExecutor(max_workers=len(tasks) + len(groups), thread_name_prefix="lookup")
+    futures: dict[Any, tuple[SourceAdapter, str | None]] = {
+        pool.submit(adapter.fetch, indicator, api_key=key): (adapter, None) for adapter, key in tasks}
+    futures.update({pool.submit(adapter.fetch_relations, indicator, group, api_key=key): (adapter, group)  # type: ignore[attr-defined]
+                    for adapter, key, group in groups})
+    done, _ = wait(futures, timeout=timeout)
+    answers: dict[str, Observation] = {}
+    pages: dict[tuple[str, str], RelationPage] = {}
+    for future, (adapter, group) in futures.items():
+        spec, what = adapter.spec, adapter.spec.name + (f" {group}" if group else "")
+        if future not in done:
+            failure, latency = f"{what} did not finish within {timeout:g}s.", int(timeout * 1000)
+        else:
+            try:
+                result = future.result()
+            except Exception as exc:
+                failure, latency = f"{what} raised {type(exc).__name__}: {str(exc)[:200]}", 0
+            else:
+                if group is None:
+                    answers[spec.slug] = result
+                else:
+                    pages[(spec.slug, group)] = result
+                continue
+        if group is None:
+            answers[spec.slug] = non_answer(spec, "error", failure, is_live=True, latency_ms=latency)
+        else:
+            pages[(spec.slug, group)] = RelationPage(source=spec.slug, group=group, status="error", summary=failure,
+                                                     is_live=True, latency_ms=latency)
     pool.shutdown(wait=False, cancel_futures=True)
-    return out
+    return answers, pages
 
 
 def _plan(session: Session, indicator: Indicator, adapters: Sequence[SourceAdapter],
@@ -245,24 +262,25 @@ def planned_requests(
         return []
     node_id = node_id_for(session, indicator)
 
-    def cooled_down() -> bool:
-        return node_id is not None and not refresh_state(
-            session, indicator.lookup_key, now=now, cooldown_seconds=cooldown_seconds).available
+    def not_cooling(slugs: list[str]) -> list[str]:
+        if node_id is None:
+            return slugs
+        state = refresh_state(session, indicator.lookup_key, sources=slugs, now=now, cooldown_seconds=cooldown_seconds)
+        return [slug for slug in slugs if slug not in state.cooling]
 
     sources = ensure_sources(session)
     if indicator.type is IocType.CVE:
         has_facts = _has_nvd_facts(session, node_id)
         nvd_on = "nvd" not in sources or sources["nvd"].is_enabled
-        return [] if (has_facts and not refresh) or cooled_down() or not nvd_on else ["nvd"]
+        return [] if (has_facts and not refresh) or not nvd_on else not_cooling(["nvd"])
     if indicator.kind is Kind.ENTITY:
         return []
     supporting, _ = _select(adapters if adapters is not None else default_adapters(), indicator, sources, only)
     if not supporting:
         return []
-    if (_served(session, node_id, supporting, sources) and not refresh) or cooled_down():
+    if _served(session, node_id, supporting, sources) and not refresh:
         return []
-    return [a.spec.slug for a in supporting
-            if a.will_request(indicator, api_key=key_for(a.spec.api_key_env) if a.spec.api_key_env else None)]
+    return not_cooling(refresh_sources(session, indicator, adapters=supporting, key_for=key_for))
 
 
 # ------------------------------------------------------------------------ lookup
@@ -292,7 +310,8 @@ def lookup(
     are never asked, with or without `only`."""
     now = now or dt.datetime.now(UTC)
     indicator = detect(query)
-    common: dict[str, Any] = {"now": now, "cooldown_seconds": cooldown_seconds, "max_edges": max_edges}
+    common: dict[str, Any] = {"now": now, "cooldown_seconds": cooldown_seconds, "max_edges": max_edges,
+                              "adapters": adapters, "key_for": key_for}
 
     if indicator.type is IocType.KEYWORD:
         return _search(session, query, common)
@@ -335,14 +354,20 @@ def lookup(
 
     # About to spend requests. A known indicator is subject to the cooldown - whether this is a
     # Refresh, or a retry after an attempt that stored no answer (it would hammer a failing source).
+    # Each source cools down on its own (ADR 0039): the ones still cooling are left out of this request.
+    cooling: dict[str, int] = {}
     if node_id is not None:
-        state: RefreshState = refresh_state(session, indicator.lookup_key, now=now, cooldown_seconds=cooldown_seconds)
+        state: RefreshState = refresh_state(session, indicator.lookup_key, now=now, cooldown_seconds=cooldown_seconds,
+                                            sources=refresh_sources(session, indicator, adapters=usable, key_for=key_for))
         if not state.available:
             return LookupResult(
-                "cooldown", build_casefile(session, indicator, **common) if node_id else None,
+                "cooldown", build_casefile(session, indicator, **common),
                 message=(f"Sources were queried {int((now - state.last_attempt_at).total_seconds())}s ago "  # type: ignore[operator]
                          f"(cooldown {state.cooldown_seconds}s). Try again in {state.retry_after_seconds}s."),
                 retry_after_seconds=state.retry_after_seconds)
+        cooling = state.cooling
+        left_out.update(dict.fromkeys(cooling, "cooldown"))
+        usable = [a for a in usable if a.spec.slug not in cooling]
 
     job = start_job(session, kind="lookup", trigger="manual", query=indicator.lookup_key,
                     parameters={"refresh": refresh, "live": False, **({"only": sorted(only)} if only is not None else {})},
@@ -350,12 +375,29 @@ def lookup(
     target = add_job_target(session, job, raw_input=query, ioc_type=indicator.type.value)
     for slug, why in sorted(left_out.items()):
         # Recorded so the case file and the assessment can say who was not asked, and why.
+        reason = {"disabled": "switched off by an admin.", "excluded": "left out of this search.",
+                  "cooldown": f"asked recently; it can be asked again in {cooling.get(slug, 0)}s."}[why]
         log_event(session, job, level="info", source=slug, detail={"status": why},
-                  message=f"{sources[slug].name}: not asked - "
-                          + ("switched off by an admin." if why == "disabled" else "left out of this search."))
+                  message=f"{sources[slug].name}: not asked - {reason}")
 
     tasks, immediate, plan = _plan(session, indicator, usable, sources, key_for, now)
-    fetched = _fan_out(indicator, tasks, timeout_seconds if timeout_seconds is not None else settings.lookup_timeout_seconds)
+    plan.update(dict.fromkeys(cooling, "cooldown"))
+    # A Refresh also re-fetches the first page of each group an analyst expanded before (ADR 0039), for
+    # the sources it asks. Reserved after the sources' own requests, so a group never takes their quota.
+    groups: list[GroupTask] = []
+    refused: dict[str, str] = {}
+    if refresh and node_id is not None:
+        expanded = {(r["source"], r["group"]) for r in expansion_rows(session, node_id) if r["last_success_at"]}
+        for adapter, key in tasks:
+            for group in adapter.relation_groups(indicator) if hasattr(adapter, "relation_groups") else ():
+                if (adapter.spec.slug, group) in expanded:
+                    decision = reserve(session, sources[adapter.spec.slug], now=now)
+                    if decision.allowed:
+                        groups.append((adapter, key, group))
+                    else:
+                        refused[f"{adapter.spec.slug}/{group}"] = decision.reason
+    fetched, pages = _fan_out(indicator, tasks, timeout_seconds if timeout_seconds is not None else settings.lookup_timeout_seconds,
+                              groups)
     observations = {**immediate, **fetched}
 
     # ---- persist, on this thread (one writer at a time: see lock_graph_writes)
@@ -366,11 +408,33 @@ def lookup(
     target.node_id, target.status = node_id, "done"
     for slug in sorted(observations):
         persist_answer(session, job, indicator, node_id, sources[slug], observations[slug], stats)
+    for (slug, group), page in sorted(pages.items()):
+        row = sources[slug]
+        if not page.is_live:
+            refund(session, row, now=now)   # the adapter answered on its own: nothing was sent
+        if page.status == "ok":
+            write_relations(session, node_id, row, list(page.relations), stats)
+        # A first page: the counts start over ("10 of 66"); edges from pages loaded earlier stay in the graph.
+        record_expansion(session, node_id=node_id, source_id=row.id, group=group, status=page.status,
+                         total=page.total, fetched=len(page.relations), next_cursor=page.next_cursor,
+                         summary=page.summary, cursor_used=None, now=now)
+        log_event(session, job, level="error" if page.status == "error" else "info", source=slug,
+                  message=f"{row.name} {group}: {page.status} - {page.summary[:300]}",
+                  detail={"group": group, "total": page.total, "status": page.status, "live": page.is_live,
+                          "latency_ms": page.latency_ms, "http_status": page.http_status})
+    for name, reason in sorted(refused.items()):
+        slug, group = name.split("/", 1)
+        log_event(session, job, level="warning", source=slug, message=f"{sources[slug].name} {group}: not re-fetched - {reason}",
+                  detail={"group": group, "status": "rate_limited", "live": False})
 
     live = any(o.is_live for o in observations.values())
     job.items_fetched, job.nodes_created = stats.answers, stats.nodes_created
     job.relationships_created = stats.relationships_created
-    job.parameters = {**job.parameters, "live": live, "sources": {s: o.status for s, o in sorted(observations.items())}}
+    job.parameters = {**job.parameters, "live": live, "sources": {s: o.status for s, o in sorted(observations.items())},
+                      # what the per-source cooldown counts from (repository.reads.last_asked)
+                      "asked": sorted(adapter.spec.slug for adapter, _ in tasks),
+                      **({"groups": {**{f"{s}/{g}": p.status for (s, g), p in sorted(pages.items())},
+                                     **dict.fromkeys(refused, "rate_limited")}} if pages or refused else {})}
     finish_job(session, job)
 
     case = build_casefile(session, indicator, served_from="live", **common)
@@ -449,7 +513,8 @@ def _lookup_cve(session: Session, indicator: Indicator, node_id: int | None, *, 
         return LookupResult("served", build_casefile(session, indicator, **common),
                             message="Served from the database; NVD was not queried.")
     if node_id is not None:
-        state = refresh_state(session, indicator.lookup_key, now=now, cooldown_seconds=common["cooldown_seconds"])
+        state = refresh_state(session, indicator.lookup_key, now=now, cooldown_seconds=common["cooldown_seconds"],
+                              sources=["nvd"])
         if not state.available:
             return LookupResult("cooldown", build_casefile(session, indicator, **common) if node_id else None,
                                 message=f"NVD was queried recently. Try again in {state.retry_after_seconds}s.",

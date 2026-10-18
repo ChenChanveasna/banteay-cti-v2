@@ -343,7 +343,7 @@ def sync_cve(session: Session, cve_id: str, *, adapter: Any, key_for: KeyFor = s
              now: dt.datetime | None = None, epss_adapter: Any = None) -> CveSync:
     """Fetch ONE CVE from NVD (a graph miss, or a Refresh) and write it.
 
-    Recorded as a `lookup` job with `live` set, so the Refresh cooldown that protects an indicator
+    Recorded as a `lookup` job that `asked` NVD, so the Refresh cooldown that protects an indicator
     protects a CVE the same way. With `epss_adapter`, its EPSS score is fetched in the same job, so a
     CVE looked up for the first time shows its likelihood at once instead of after the daily run.
     EPSS is best-effort: switched off, out of quota or failing, it is noted in the job and the NVD
@@ -357,7 +357,8 @@ def sync_cve(session: Session, cve_id: str, *, adapter: Any, key_for: KeyFor = s
         return CveSync("rate_limited", decision.reason, retry_after_seconds=decision.retry_after_seconds)
     key = key_for(spec.api_key_env) if spec.api_key_env else None
     job = start_job(session, kind="lookup", trigger="manual", query=indicator.lookup_key,
-                    parameters={"refresh": False, "live": True, "source": spec.slug}, started_at=now)
+                    parameters={"refresh": False, "live": True, "source": spec.slug, "asked": [spec.slug]},
+                    started_at=now)
     batch: FeedBatch = adapter.fetch_cve(cve_id, api_key=key)
     stats = FeedStats(requests=1)
     level = {"ok": "info", "not_found": "info", "rate_limited": "warning"}.get(batch.status, "error")

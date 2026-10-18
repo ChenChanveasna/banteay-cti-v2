@@ -18,6 +18,7 @@ from banteay.repository.observations import content_hash
 from banteay.sources.virustotal import (
     assess,
     parse_communicating_files,
+    parse_file_relations,
     parse_mitre_trees,
     parse_object,
     parse_resolutions,
@@ -233,3 +234,44 @@ def test_edges_never_point_at_a_keyword():
     ]:
         for r in fn(golden(name))[0]:
             assert detect(r.target_value).type is not IocType.KEYWORD
+
+
+# ------------------------------------------------- a file's sandbox relations (ADR 0041)
+def test_a_files_contacted_domains_point_out_from_the_file_with_their_own_detections():
+    relations, total, cursor = parse_file_relations("contacted_domains", golden(f"virustotal_file_contacted_domains_{SHA}.json"))
+    assert total == 7 and cursor is None and len(relations) == 7
+    by = {r.target_value: r for r in relations}
+    c2 = by["facaai3.com"]
+    assert (c2.rel_type, c2.direction) == (RelType.COMMUNICATES_WITH, "out")
+    assert c2.attributes["vt_last_analysis_stats"]["malicious"] == 14
+    assert by["time.windows.com"].attributes["vt_last_analysis_stats"]["malicious"] == 0, \
+        "the sandbox's own Windows traffic is kept, told apart by its stats"
+
+
+def test_a_files_contacted_ips_come_in_pages():
+    relations, total, cursor = parse_file_relations("contacted_ips", golden(f"virustotal_file_contacted_ips_{SHA}.json"))
+    assert total == 20 and cursor and len(relations) == 10, "the UI says '10 of 20' and can load more"
+    assert {detect(r.target_value).type for r in relations} == {IocType.IPV4}
+    c2 = next(r for r in relations if r.target_value == "154.23.182.117")
+    assert c2.attributes["vt_last_analysis_stats"]["malicious"] == 9
+
+
+def test_contacted_urls_are_read_from_the_url_and_an_odd_item_is_skipped_not_fatal():
+    empty, total, _ = parse_file_relations("contacted_urls", golden(f"virustotal_file_contacted_urls_{SHA}.json"))
+    assert (empty, total) == ([], 0), "the real page for this file is empty"
+    relations, total, _ = parse_file_relations(
+        "contacted_urls", golden(f"virustotal_file_contacted_urls_constructed_{SHA}.json"))
+    assert total == 3 and [r.target_value for r in relations] == ["http://payload.example.com/stage2.bin"]
+    assert relations[0].attributes["vt_last_analysis_stats"]["malicious"] == 14
+
+
+def test_dropped_files_carry_file_facts_and_an_unanalysed_one_still_makes_an_edge():
+    relations, total, cursor = parse_file_relations("dropped_files", golden(f"virustotal_file_dropped_files_{SHA}.json"))
+    assert total == 6 and cursor is None and len(relations) == 6
+    assert {(r.rel_type, r.direction, r.target_type) for r in relations} == {(RelType.DROPS, "out", IocType.SHA256)}
+    by = {r.target_value: r for r in relations}
+    bad = by["4a759b3b2dc5eadf704e70cf0ef1b133b77b630ae88180ab622d37e4d6fe4550"]
+    assert bad.target_facts["detection_ratio"] == "41/68" and bad.target_facts["names"][0] == "WIWTeFCoxpS.exe"
+    stub = by["38c4a4e10de77aae0e9e17ffdcfb2473f74d7799abc410355d2e60f582b6b460"]
+    assert stub.target_facts == {} and stub.attributes["vt_last_analysis_stats"] == {}
+    assert all(len(r.model_dump_json()) < 3000 for r in relations), "a 25 KB file object must not ride on the edge"

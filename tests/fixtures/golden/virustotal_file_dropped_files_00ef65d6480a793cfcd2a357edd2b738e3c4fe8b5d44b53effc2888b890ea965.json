@@ -1,0 +1,777 @@
+{
+  "data": [
+    {
+      "id": "388a796580234efc95f3b1c70ad4cb44bfddc7ba0f9203bf4902b9929b136f95",
+      "type": "file",
+      "links": {
+        "self": "https://www.virustotal.com/api/v3/files/388a796580234efc95f3b1c70ad4cb44bfddc7ba0f9203bf4902b9929b136f95"
+      },
+      "attributes": {
+        "vhash": "063056551d0515505017zc9z35z102jz",
+        "meaningful_name": "HELPER_EXE_AMD64",
+        "tags": [
+          "long-sleeps",
+          "peexe",
+          "assembly",
+          "idle",
+          "detect-debug-environment",
+          "legit",
+          "trusted",
+          "known-distributor",
+          "64bits"
+        ],
+        "type_extension": "exe",
+        "type_tag": "peexe",
+        "detectiteasy": {
+          "filetype": "PE64",
+          "values": [
+            {
+              "info": "C",
+              "version": "14.00.50727",
+              "type": "Compiler",
+              "name": "Microsoft Visual C/C++"
+            },
+            {
+              "version": "8.00.50727",
+              "type": "Linker",
+              "name": "Microsoft Linker"
+            },
+            {
+              "version": "2005",
+              "type": "Tool",
+              "name": "Visual Studio"
+            }
+          ]
+        },
+        "magika": "PEBIN",
+        "sha1": "019cd56ba687d39d12d4b13991c9a42ea6ba03da",
+        "known_distributors": {
+          "distributors": [
+            "Microsoft"
+          ],
+          "filenames": [
+            "HELPER_EXE_AMD64",
+            "f"
+          ],
+          "products": [
+            "Windows 10 Home - virtual machine installation"
+          ],
+          "data_sources": [
+            "Microsoft Corporation",
+            "National Software Reference Library (NSRL)"
+          ]
+        },
+        "last_submission_date": 1792266948,
+        "total_votes": {
+          "harmless": 15,
+          "malicious": 11
+        },
+        "last_modification_date": 1792303861,
+        "last_analysis_date": 1792172158,
+        "times_submitted": 38163,
+        "first_seen_itw_date": 1452908647,
+        "last_analysis_stats": {
+          "malicious": 0,
+          "suspicious": 0,
+          "undetected": 68,
+          "harmless": 0,
+          "timeout": 1,
+          "confirmed-timeout": 0,
+          "failure": 2,
+          "type-unsupported": 4
+        },
+        "reputation": 156,
+        "tlsh": "T198C1E80ECA279263FD5A09B79E8219C46FFC262339C6623FCF0045D667C1E4E59A17B0",
+        "first_submission_date": 1418587561,
+        "ssdeep": "96:sfkcXegaJ/ZAYNzcld1xaX12p+gt1sONA0:sfJEVYlvxaX12C6A0",
+        "size": 6144,
+        "md5": "e4211d6d009757c078a9fac7ff4f03d4",
+        "sha256": "388a796580234efc95f3b1c70ad4cb44bfddc7ba0f9203bf4902b9929b136f95",
+        "saferpickle": {
+          "classification": "unknown",
+          "justification": "Not a pickle file"
+        },
+        "unique_sources": 1063,
+        "type_tags": [
+          "executable",
+          "windows",
+          "win32",
+          "pe",
+          "peexe"
+        ],
+        "sandbox_verdicts": {
+          "Zenbox": {
+            "category": "harmless",
+            "malware_classification": [
+              "CLEAN"
+            ],
+            "sandbox_name": "Zenbox",
+            "confidence": 100
+          },
+          "C2AE": {
+            "category": "undetected",
+            "sandbox_name": "C2AE",
+            "malware_classification": [
+              "UNKNOWN_VERDICT"
+            ]
+          },
+          "Dr.Web vxCube": {
+            "category": "malicious",
+            "sandbox_name": "Dr.Web vxCube",
+            "malware_classification": [
+              "MALWARE"
+            ]
+          }
+        },
+        "filecondis": {
+          "dhash": "f8f8f890c8000000",
+          "raw_md5": "c585f69e1b7da16c02141c8935740fdf"
+        },
+        "names": [
+          "HELPER_EXE_AMD64",
+          "_setup64.tmp"
+        ],
+        "magic": "PE32+ executable (console) x86-64, for MS Windows",
+        "trid": [
+          {
+            "file_type": "Win64 Executable (generic)",
+            "probability": 33.1
+          },
+          {
+            "file_type": "Win16 NE executable (generic)",
+            "probability": 25.6
+          },
+          {
+            "file_type": "Windows Icons Library (generic)",
+            "probability": 10.4
+          },
+          {
+            "file_type": "OS/2 Executable (generic)",
+            "probability": 10.3
+          },
+          {
+            "file_type": "Generic Win/DOS Executable",
+            "probability": 10.1
+          }
+        ],
+        "trusted_verdict": {
+          "organization": "Microsoft Corporation",
+          "verdict": "goodware",
+          "generator": "Microsoft Corporation",
+          "filename": "f"
+        },
+        "authentihash": "c5c47a98dcd82738fd2937e5541a1fff447d3a49a10ce01c92dab2f7d2c245dd",
+        "type_description": "Win32 EXE",
+        "creation_date": 1377607893,
+        "crowdsourced_ai_results": [
+          {
+            "analysis": "The analyzed binary is a command-driven worker utility, likely an installer helper or a system maintenance tool. It functions by receiving commands from a parent process via a handle (pipe) provided in the command-line arguments, validated by a 'magic' integer (0x69). Its primary functionalities include programmatic modification of Access Control Lists (ACLs) using GetNamedSecurityInfoW and SetNamedSecurityInfoW, and the registration or unregistration of COM Type Libraries using LoadTypeLib and RegisterTypeLib. These activities are standard for privileged setup operations and lack indicators of malicious intent such as persistence, network communication, or credential theft.",
+            "verdict": "benign",
+            "category": "code_insight",
+            "source": "palm",
+            "id": "388a796580234efc95f3b1c70ad4cb44bfddc7ba0f9203bf4902b9929b136f95-file-palm"
+          }
+        ]
+      }
+    },
+    {
+      "id": "4a759b3b2dc5eadf704e70cf0ef1b133b77b630ae88180ab622d37e4d6fe4550",
+      "type": "file",
+      "links": {
+        "self": "https://www.virustotal.com/api/v3/files/4a759b3b2dc5eadf704e70cf0ef1b133b77b630ae88180ab622d37e4d6fe4550"
+      },
+      "attributes": {
+        "vhash": "156076656d755675156bz2=zad",
+        "meaningful_name": "WIWTeFCoxpS.exe",
+        "tags": [
+          "64bits",
+          "spreader",
+          "pedll"
+        ],
+        "type_extension": "dll",
+        "type_tag": "pedll",
+        "detectiteasy": {
+          "filetype": "PE64",
+          "values": [
+            {
+              "info": "DS",
+              "version": "new 22 jmp 17",
+              "type": "Protector",
+              "name": "VMProtect"
+            }
+          ]
+        },
+        "popular_threat_classification": {
+          "suggested_threat_label": "trojan.yogi/silverfox",
+          "popular_threat_name": [
+            {
+              "count": 6,
+              "value": "yogi"
+            },
+            {
+              "count": 4,
+              "value": "silverfox"
+            },
+            {
+              "count": 3,
+              "value": "midie"
+            }
+          ],
+          "popular_threat_category": [
+            {
+              "count": 15,
+              "value": "trojan"
+            },
+            {
+              "count": 7,
+              "value": "dropper"
+            }
+          ]
+        },
+        "magika": "PEBIN",
+        "sha1": "00b6d1ee23c9d006b2e7ac617b5683f6dd1367ba",
+        "last_submission_date": 1781451995,
+        "total_votes": {
+          "harmless": 0,
+          "malicious": 0
+        },
+        "last_modification_date": 1784690332,
+        "signature_info": {
+          "file version": "6.11.1529.150",
+          "description": "Contoso Runtime Application",
+          "original name": "WIWTeFCoxpS.exe",
+          "product": "Contoso Runtime",
+          "copyright": "Copyright (C) 2024 CoreBridge Solutions. All rights reserved.",
+          "internal name": "Androws"
+        },
+        "last_analysis_date": 1782043908,
+        "times_submitted": 1,
+        "last_analysis_stats": {
+          "malicious": 41,
+          "suspicious": 0,
+          "undetected": 27,
+          "harmless": 0,
+          "timeout": 0,
+          "confirmed-timeout": 0,
+          "failure": 2,
+          "type-unsupported": 4
+        },
+        "reputation": 0,
+        "tlsh": "T18A46D00FF6C81175D232C0B6962F8A47F199301A85B1DC636BE917294E73783AB66F1C",
+        "first_submission_date": 1781451995,
+        "ssdeep": "49152:6lD92a5sPa/VlizysjGrfnQsXz6SO7C9UzSPqQ5gmlXEzj7adfwqORnjxQtb91tk:8iPjq9fn1oYaYR9HpkVtKyVHo+Ws3",
+        "size": 5686272,
+        "md5": "dbfc4f3d48e64bf1e63b8b4bf5080b17",
+        "sha256": "4a759b3b2dc5eadf704e70cf0ef1b133b77b630ae88180ab622d37e4d6fe4550",
+        "unique_sources": 1,
+        "type_tags": [
+          "executable",
+          "windows",
+          "win32",
+          "pe",
+          "pedll"
+        ],
+        "sandbox_verdicts": {
+          "C2AE": {
+            "category": "undetected",
+            "malware_classification": [
+              "UNKNOWN_VERDICT"
+            ],
+            "sandbox_name": "C2AE"
+          }
+        },
+        "filecondis": {
+          "dhash": "00001c1e1e1d1a00",
+          "raw_md5": "1b79d4ad01554679b041568e0d10e875"
+        },
+        "names": [
+          "is-51f9d.tmp",
+          "is-5q8lj.tmp",
+          "Androws",
+          "WIWTeFCoxpS.exe",
+          "is-4vjbn.tmp",
+          "is-ulinu.tmp",
+          "is-95064.tmp",
+          "r.y",
+          "ackuvy.exe",
+          "is-70rvr.tmp",
+          "R.Y (copy)"
+        ],
+        "magic": "PE32+ executable (DLL) (console) x86-64, for MS Windows",
+        "trid": [
+          {
+            "file_type": "Win64 Executable (generic)",
+            "probability": 33.1
+          },
+          {
+            "file_type": "Win16 NE executable (generic)",
+            "probability": 25.6
+          },
+          {
+            "file_type": "Windows Icons Library (generic)",
+            "probability": 10.4
+          },
+          {
+            "file_type": "OS/2 Executable (generic)",
+            "probability": 10.3
+          },
+          {
+            "file_type": "Generic Win/DOS Executable",
+            "probability": 10.1
+          }
+        ],
+        "authentihash": "6e9b6d0aff41d09b8908170ba9b3ce80a79bbf2958284d59a051ff1afbd969a5",
+        "type_description": "Win32 DLL",
+        "creation_date": 1636092543
+      }
+    },
+    {
+      "id": "8adbf7db04988bc71a8a71a843d49ac1bfd84d9599016cf5c97a1b185fa1c6b0",
+      "type": "file",
+      "links": {
+        "self": "https://www.virustotal.com/api/v3/files/8adbf7db04988bc71a8a71a843d49ac1bfd84d9599016cf5c97a1b185fa1c6b0"
+      },
+      "attributes": {
+        "vhash": "0360a6666d6c0d5d151c0161e020051z9401023zf125z92zbe03cz3",
+        "meaningful_name": "uuxm.tmp",
+        "tags": [
+          "peexe"
+        ],
+        "type_extension": "exe",
+        "type_tag": "peexe",
+        "detectiteasy": {
+          "filetype": "PE32",
+          "values": [
+            {
+              "info": "Professional",
+              "version": "10.3 Rio",
+              "type": "Compiler",
+              "name": "Embarcadero Delphi"
+            },
+            {
+              "info": "GUI32",
+              "version": "2.25*,Delphi",
+              "type": "Linker",
+              "name": "Turbo Linker"
+            }
+          ]
+        },
+        "magika": "PEBIN",
+        "sha1": "553a70370eb538bed446960c9db54912323b1b5d",
+        "last_submission_date": 1781451991,
+        "total_votes": {
+          "harmless": 0,
+          "malicious": 0
+        },
+        "last_modification_date": 1785240698,
+        "signature_info": {
+          "product": "T16mV.exe",
+          "file version": "51.1052.0.0",
+          "comments": "This installation was built with Inno Setup.",
+          "description": "Setup/Uninstall"
+        },
+        "last_analysis_date": 1785214953,
+        "times_submitted": 1,
+        "last_analysis_stats": {
+          "malicious": 1,
+          "suspicious": 0,
+          "undetected": 68,
+          "harmless": 0,
+          "timeout": 0,
+          "confirmed-timeout": 0,
+          "failure": 1,
+          "type-unsupported": 4
+        },
+        "reputation": 0,
+        "tlsh": "T1DFE55A27F7887D3ED46B0B364A37C690983BB7627A128D575BF0090C8F355942E3EA46",
+        "first_submission_date": 1781451991,
+        "ssdeep": "49152:4LJwSihjOb6GLb4SKEs3DyOMC2DlUt0+yO3A32ASNTvDr:UwSi0b67zeCzt0+yO3kS5",
+        "size": 3051520,
+        "md5": "ebded7d912b588e36dcdf14d246d2a07",
+        "sha256": "8adbf7db04988bc71a8a71a843d49ac1bfd84d9599016cf5c97a1b185fa1c6b0",
+        "unique_sources": 1,
+        "type_tags": [
+          "executable",
+          "windows",
+          "win32",
+          "pe",
+          "peexe"
+        ],
+        "sandbox_verdicts": {
+          "C2AE": {
+            "category": "undetected",
+            "malware_classification": [
+              "UNKNOWN_VERDICT"
+            ],
+            "sandbox_name": "C2AE"
+          }
+        },
+        "filecondis": {
+          "dhash": "00383c3e1e0f0400",
+          "raw_md5": "7033d6798c7e2c18bacd7154b2df8634"
+        },
+        "names": [
+          "uuxm.tmp",
+          "amwjwgp6d.exe",
+          "iedinjs.tmp",
+          "WinBox-Windows.tmp",
+          "8adbf7db04988bc71a8a71a843d49ac1bfd84d9599016cf5c97a1b185fa1c6b0-dropped.bin"
+        ],
+        "magic": "PE32 executable (GUI) Intel 80386, for MS Windows",
+        "trid": [
+          {
+            "file_type": "Inno Setup installer",
+            "probability": 63.8
+          },
+          {
+            "file_type": "Win32 EXE PECompact compressed (generic)",
+            "probability": 24.7
+          },
+          {
+            "file_type": "Win64 Executable (generic)",
+            "probability": 3.8
+          },
+          {
+            "file_type": "Win32 Executable (generic)",
+            "probability": 2.6
+          },
+          {
+            "file_type": "Win16/32 Executable Delphi generic",
+            "probability": 1.2
+          }
+        ],
+        "authentihash": "4249f6eda8ba57850b03eb7955ef6bea78d8ad5f172720df9849de57839b28ff",
+        "type_description": "Win32 EXE",
+        "creation_date": 1605433712
+      }
+    },
+    {
+      "id": "ac56a6ed090ceade7df144c51f9fca0d03f64a8cf12420821d521fc551385690",
+      "type": "file",
+      "links": {
+        "self": "https://www.virustotal.com/api/v3/files/ac56a6ed090ceade7df144c51f9fca0d03f64a8cf12420821d521fc551385690"
+      },
+      "attributes": {
+        "vhash": "016056755d15555~z14",
+        "meaningful_name": "is-a197e.tmp",
+        "tags": [
+          "overlay",
+          "64bits",
+          "peexe"
+        ],
+        "type_extension": "exe",
+        "type_tag": "peexe",
+        "detectiteasy": {
+          "filetype": "PE64",
+          "values": [
+            {
+              "info": "C++",
+              "version": "16.00.40219",
+              "type": "Compiler",
+              "name": "Microsoft Visual C/C++"
+            },
+            {
+              "version": "10.00.40219",
+              "type": "Linker",
+              "name": "Microsoft Linker"
+            },
+            {
+              "version": "2010",
+              "type": "Tool",
+              "name": "Visual Studio"
+            },
+            {
+              "info": "PKCS #7",
+              "version": "2.0",
+              "type": "Sign tool",
+              "name": "Windows Authenticode"
+            }
+          ]
+        },
+        "popular_threat_classification": {
+          "suggested_threat_label": "trojan.falsesign/timw",
+          "popular_threat_name": [
+            {
+              "count": 1,
+              "value": "falsesign"
+            },
+            {
+              "count": 1,
+              "value": "timw"
+            }
+          ],
+          "popular_threat_category": [
+            {
+              "count": 1,
+              "value": "trojan"
+            }
+          ]
+        },
+        "magika": "PEBIN",
+        "sha1": "a067090021f9bb03c41d73d8f9d5f1126e04cb66",
+        "last_submission_date": 1781451994,
+        "total_votes": {
+          "harmless": 0,
+          "malicious": 0
+        },
+        "last_modification_date": 1784690744,
+        "signature_info": {
+          "verified": "The digital signature of the object did not verify.",
+          "x509": [
+            {
+              "valid usage": "Code Signing",
+              "thumbprint_sha256": "46011EDE1C147EB2BC731A539B7C047B7EE93E48B9D3C3BA710CE132BBDFAC6B",
+              "name": "DigiCert Trusted G4 Code Signing RSA4096 SHA384 2021 CA1",
+              "algorithm": "sha384RSA",
+              "thumbprint_md5": "D91299E84355CD8D5A86795A0118B6E9",
+              "valid from": "2021-04-29 00:00:00",
+              "valid to": "2036-04-28 23:59:59",
+              "serial number": "08 AD 40 B2 60 D2 9C 4C 9F 5E CD A9 BD 93 AE D9",
+              "cert issuer": "DigiCert Trusted Root G4",
+              "thumbprint": "7B0F360B775F76C94A12CA48445AA2D2A875701C"
+            },
+            {
+              "valid usage": "Code Signing",
+              "thumbprint_sha256": "7D1B7059F26749914F4CEDAD19FBD400692E63430C3AA927B9C6BAFF98C32BCF",
+              "name": "Tencent Technology (Shenzhen) Company Limited",
+              "algorithm": "sha256RSA",
+              "thumbprint_md5": "6C4EBBDE79CF7DA261D1876664F7AC77",
+              "valid from": "2022-10-18 00:00:00",
+              "valid to": "2025-10-17 23:59:59",
+              "serial number": "0D DA F2 FE 51 F3 B2 E9 4C BB 69 5A 4A 51 74 FC",
+              "cert issuer": "DigiCert Trusted G4 Code Signing RSA4096 SHA384 2021 CA1",
+              "thumbprint": "617C4EDB4F205FCA0E5C07B9C52AA8D695FD122C"
+            },
+            {
+              "valid usage": "ff",
+              "thumbprint_sha256": "76769FA8F2632F1F430B3A2330AED65675FED773DB05D665B9059398438F9ADB",
+              "name": "DigiCert Timestamp 2024",
+              "algorithm": "sha256RSA",
+              "thumbprint_md5": "EFF13676730E52425431E32875DBD605",
+              "valid from": "2024-09-26 00:00:00",
+              "valid to": "2035-11-25 23:59:59",
+              "serial number": "0B AE 66 BC 5A BA 7F 95 87 C6 F9 E9 04 E3 33 04",
+              "cert issuer": "DigiCert Trusted G4 RSA4096 SHA256 TimeStamping CA",
+              "thumbprint": "DBD385EE62DBD23E7BE4F67148508724D5865B45"
+            },
+            {
+              "valid usage": "Timestamp Signing",
+              "thumbprint_sha256": "281734D4592D1291D27190709CB510B07E22C405D5E0D6119B70E73589F98ACF",
+              "name": "DigiCert Trusted G4 RSA4096 SHA256 TimeStamping CA",
+              "algorithm": "sha256RSA",
+              "thumbprint_md5": "9E3E4FA44117441DBA73C28E983FC05F",
+              "valid from": "2022-03-23 00:00:00",
+              "valid to": "2037-03-22 23:59:59",
+              "serial number": "07 36 37 B7 24 54 7C D8 47 AC FD 28 66 2A 5E 5B",
+              "cert issuer": "DigiCert Trusted Root G4",
+              "thumbprint": "B6C8AF834D4E53B673C76872AA8C950C7C54DF5F"
+            },
+            {
+              "thumbprint_sha256": "33846B545A49C9BE4903C60E01713C1BD4E4EF31EA65CD95D69E62794F30B941",
+              "name": "DigiCert Trusted Root G4",
+              "algorithm": "sha384RSA",
+              "thumbprint_md5": "8DDD0BC6D9D770EB6B2B671A862855CC",
+              "valid from": "2022-08-01 00:00:00",
+              "valid to": "2031-11-09 23:59:59",
+              "serial number": "0E 9B 18 8E F9 D0 2D E7 EF DB 50 E2 08 40 18 5A",
+              "cert issuer": "DigiCert Assured ID Root CA",
+              "thumbprint": "A99D5B79E9F1CDA59CDAB6373169D5353F5874C6"
+            }
+          ],
+          "signing date": "09:49 AM 05/13/2025",
+          "signers": "Tencent Technology (Shenzhen) Company Limited; DigiCert Trusted G4 Code Signing RSA4096 SHA384 2021 CA1; DigiCert Trusted Root G4; DigiCert",
+          "counter signers details": [
+            {
+              "status": "Valid",
+              "valid usage": "Timestamp Signing",
+              "name": "DigiCert Timestamp 2024",
+              "algorithm": "sha256RSA",
+              "valid from": "12:00 AM 09/26/2024",
+              "valid to": "11:59 PM 11/25/2035",
+              "serial number": "0B AE 66 BC 5A BA 7F 95 87 C6 F9 E9 04 E3 33 04",
+              "cert issuer": "DigiCert Trusted G4 RSA4096 SHA256 TimeStamping CA",
+              "thumbprint": "DBD385EE62DBD23E7BE4F67148508724D5865B45"
+            },
+            {
+              "status": "Valid",
+              "valid usage": "Timestamp Signing",
+              "name": "DigiCert Trusted G4 RSA4096 SHA256 TimeStamping CA",
+              "algorithm": "sha256RSA",
+              "valid from": "12:00 AM 03/23/2022",
+              "valid to": "11:59 PM 03/22/2037",
+              "serial number": "07 36 37 B7 24 54 7C D8 47 AC FD 28 66 2A 5E 5B",
+              "cert issuer": "DigiCert Trusted Root G4",
+              "thumbprint": "B6C8AF834D4E53B673C76872AA8C950C7C54DF5F"
+            },
+            {
+              "status": "Valid",
+              "valid usage": "All",
+              "name": "DigiCert Trusted Root G4",
+              "algorithm": "sha384RSA",
+              "valid from": "12:00 AM 08/01/2022",
+              "valid to": "11:59 PM 11/09/2031",
+              "serial number": "0E 9B 18 8E F9 D0 2D E7 EF DB 50 E2 08 40 18 5A",
+              "cert issuer": "DigiCert Assured ID Root CA",
+              "thumbprint": "A99D5B79E9F1CDA59CDAB6373169D5353F5874C6"
+            },
+            {
+              "status": "Valid",
+              "valid usage": "Client Auth, Code Signing, Email Protection, Server Auth, Timestamp Signing",
+              "name": "DigiCert",
+              "algorithm": "sha1RSA",
+              "valid from": "12:00 AM 11/10/2006",
+              "valid to": "12:00 AM 11/10/2031",
+              "serial number": "0C E7 E0 E5 17 D8 46 FE 8F E5 60 FC 1B F0 30 39",
+              "cert issuer": "DigiCert Assured ID Root CA",
+              "thumbprint": "0563B8630D62D75ABBC8AB1E4BDFB5A899B24D43"
+            }
+          ],
+          "counter signers": "DigiCert Timestamp 2024; DigiCert Trusted G4 RSA4096 SHA256 TimeStamping CA; DigiCert Trusted Root G4; DigiCert",
+          "signers details": [
+            {
+              "status": "This certificate or one of the certificates in the certificate chain is not time valid.",
+              "valid usage": "Code Signing",
+              "name": "Tencent Technology (Shenzhen) Company Limited",
+              "algorithm": "sha256RSA",
+              "valid from": "12:00 AM 10/18/2022",
+              "valid to": "11:59 PM 10/17/2025",
+              "serial number": "0D DA F2 FE 51 F3 B2 E9 4C BB 69 5A 4A 51 74 FC",
+              "cert issuer": "DigiCert Trusted G4 Code Signing RSA4096 SHA384 2021 CA1",
+              "thumbprint": "617C4EDB4F205FCA0E5C07B9C52AA8D695FD122C"
+            },
+            {
+              "status": "Valid",
+              "valid usage": "Code Signing",
+              "name": "DigiCert Trusted G4 Code Signing RSA4096 SHA384 2021 CA1",
+              "algorithm": "sha384RSA",
+              "valid from": "12:00 AM 04/29/2021",
+              "valid to": "11:59 PM 04/28/2036",
+              "serial number": "08 AD 40 B2 60 D2 9C 4C 9F 5E CD A9 BD 93 AE D9",
+              "cert issuer": "DigiCert Trusted Root G4",
+              "thumbprint": "7B0F360B775F76C94A12CA48445AA2D2A875701C"
+            },
+            {
+              "status": "Valid",
+              "valid usage": "All",
+              "name": "DigiCert Trusted Root G4",
+              "algorithm": "sha384RSA",
+              "valid from": "12:00 AM 08/01/2022",
+              "valid to": "11:59 PM 11/09/2031",
+              "serial number": "0E 9B 18 8E F9 D0 2D E7 EF DB 50 E2 08 40 18 5A",
+              "cert issuer": "DigiCert Assured ID Root CA",
+              "thumbprint": "A99D5B79E9F1CDA59CDAB6373169D5353F5874C6"
+            },
+            {
+              "status": "Valid",
+              "valid usage": "Client Auth, Code Signing, Email Protection, Server Auth, Timestamp Signing",
+              "name": "DigiCert",
+              "algorithm": "sha1RSA",
+              "valid from": "12:00 AM 11/10/2006",
+              "valid to": "12:00 AM 11/10/2031",
+              "serial number": "0C E7 E0 E5 17 D8 46 FE 8F E5 60 FC 1B F0 30 39",
+              "cert issuer": "DigiCert Assured ID Root CA",
+              "thumbprint": "0563B8630D62D75ABBC8AB1E4BDFB5A899B24D43"
+            }
+          ]
+        },
+        "last_analysis_date": 1784205700,
+        "times_submitted": 1,
+        "last_analysis_stats": {
+          "malicious": 1,
+          "suspicious": 0,
+          "undetected": 68,
+          "harmless": 0,
+          "timeout": 0,
+          "confirmed-timeout": 0,
+          "failure": 1,
+          "type-unsupported": 4
+        },
+        "reputation": 0,
+        "tlsh": "T13D556C1977006BF3D4C741F7A136839467E1606A02209339B5DCC96E2C9B9789EBBEF1",
+        "first_submission_date": 1781451994,
+        "ssdeep": "12288:6ocz9mc2ollC/XrDZCk4qzgZn4ep0DXg2yfH5rgqiXlVuyIMAen3NCYwWW16lrd5:m4dollC/rDZLanUuyIFA3NZWZnO",
+        "size": 1360992,
+        "md5": "8bbc78e8c5e2a12ba9fcd280e2950dfa",
+        "sha256": "ac56a6ed090ceade7df144c51f9fca0d03f64a8cf12420821d521fc551385690",
+        "unique_sources": 1,
+        "type_tags": [
+          "executable",
+          "windows",
+          "win32",
+          "pe",
+          "peexe"
+        ],
+        "filecondis": {
+          "dhash": "00003e1e2f163200",
+          "raw_md5": "6da194bbcfdeca41d799eb9c1b580695"
+        },
+        "names": [
+          "is-a197e.tmp",
+          "is-tc3m3.tmp",
+          "00t6ro.exe",
+          "is-od4rq.tmp",
+          "is-psd5d.tmp",
+          "skS57WOmCt.exe",
+          "is-50sic.tmp",
+          "sks57womct.exe",
+          "is-l5old.tmp",
+          "is-G39LU.tmp"
+        ],
+        "magic": "PE32+ executable (GUI) x86-64, for MS Windows",
+        "trid": [
+          {
+            "file_type": "Win64 Executable (generic)",
+            "probability": 61.9
+          },
+          {
+            "file_type": "Generic Win/DOS Executable",
+            "probability": 19.0
+          },
+          {
+            "file_type": "DOS Executable (generic)",
+            "probability": 19.0
+          }
+        ],
+        "authentihash": "13fe54f27aa00364e3a44a7eae33c2219723ff0f5b0618c34a25fd9f9b3e2e7d",
+        "type_description": "Win32 EXE",
+        "creation_date": 1584935874
+      }
+    },
+    {
+      "id": "38c4a4e10de77aae0e9e17ffdcfb2473f74d7799abc410355d2e60f582b6b460",
+      "type": "file",
+      "error": {
+        "code": "NotFoundError",
+        "message": "file with id \"38c4a4e10de77aae0e9e17ffdcfb2473f74d7799abc410355d2e60f582b6b460\" not found"
+      }
+    },
+    {
+      "id": "fcc07e1d5f57bf8e327def13548c464a92cd57faeff127afe765af15c7683b79",
+      "type": "file",
+      "error": {
+        "code": "NotFoundError",
+        "message": "file with id \"fcc07e1d5f57bf8e327def13548c464a92cd57faeff127afe765af15c7683b79\" not found"
+      }
+    }
+  ],
+  "meta": {
+    "count": 6
+  },
+  "links": {
+    "self": "https://www.virustotal.com/api/v3/files/00ef65d6480a793cfcd2a357edd2b738e3c4fe8b5d44b53effc2888b890ea965/dropped_files?limit=10"
+  },
+  "_meta": {
+    "kind": "recorded",
+    "source": "virustotal",
+    "endpoint": "https://www.virustotal.com/api/v3/files/{value}/dropped_files?limit=10",
+    "ioc_type": "file_dropped_files",
+    "queried": "00ef65d6480a793cfcd2a357edd2b738e3c4fe8b5d44b53effc2888b890ea965",
+    "deliberately_wrong_key": false,
+    "deliberately_no_key": false,
+    "http_status": 200,
+    "served_by": null,
+    "recorded_on": "2026-10-18",
+    "trimmed": "dropped last_analysis_results, rdap, whois, last_https_certificate, pe_info from each related object (8 fields): per-engine results and registration/certificate blobs; the parser reads the stats",
+    "note": "Recorded from the live API. API key scrubbed by exact match. Review before committing."
+  }
+}

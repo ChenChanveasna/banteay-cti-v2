@@ -16,7 +16,7 @@ from adapter_helpers import FAKE_KEY, SHA, UNKNOWN_SHA, Recorder, golden, replyi
 from banteay.config import settings
 from banteay.indicators import IocType, detect
 from banteay.sources import VirusTotalAdapter
-from banteay.sources.virustotal import SPEC
+from banteay.sources.virustotal import FILE_GROUPS, SPEC
 
 pytestmark = pytest.mark.contract
 
@@ -194,8 +194,26 @@ def test_mitre_page_for_a_file_takes_no_paging_parameters():
     assert "limit" not in rec.requests[0].url.params
 
 
+@pytest.mark.parametrize("group", FILE_GROUPS)
+def test_a_files_sandbox_groups_ask_its_relationship_endpoint(group: str):
+    rec = replying(200, {"data": [], "meta": {"count": 0}})
+    page = VirusTotalAdapter(rec.client).fetch_relations(detect(SHA), group, api_key=FAKE_KEY, cursor="c1", limit=10)
+    assert (page.status, page.total, page.relations) == ("ok", 0, [])
+    assert rec.requests[0].url.path == f"/api/v3/files/{SHA}/{group}"
+    assert dict(rec.requests[0].url.params) == {"limit": "10", "cursor": "c1"}
+
+
+def test_the_sandbox_groups_are_offered_for_files_only():
+    vt = VirusTotalAdapter()
+    assert vt.relation_groups(detect(SHA)) == ("mitre", "contacted_domains", "contacted_ips", "contacted_urls", "dropped_files")
+    assert vt.relation_groups(detect("d41d8cd98f00b204e9800998ecf8427e")) == vt.relation_groups(detect(SHA))
+    assert vt.relation_groups(detect("facaai3.com")) == ("resolutions", "communicating_files")
+    assert vt.relation_groups(detect("http://facaai3.com/")) == ()
+
+
 @pytest.mark.parametrize("value, group", [
     ("facaai3.com", "mitre"), (SHA, "resolutions"), ("http://facaai3.com/", "resolutions"), ("facaai3.com", "urls"),
+    ("facaai3.com", "dropped_files"), ("154.23.182.117", "contacted_ips"),
 ])
 def test_impossible_groups_are_unsupported_and_free(value: str, group: str):
     rec = replying(200, {})

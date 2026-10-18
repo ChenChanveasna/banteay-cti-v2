@@ -128,7 +128,7 @@ Step 3 is **not** VirusTotal alone: AbuseIPDB and OTX followed the same way, and
 | # | Item | State |
 |---|---|---|
 | 1 | `sources/base.py` — the minimum contract (`SourceSpec`, `precheck`, `non_answer`) | **done** |
-| 2 | `sources/virustotal.py` — object for IP/domain/URL/hash, tier-1 edges, tier-2 pages (resolutions, communicating files, ATT&CK techniques) | **done** (104 offline tests; 27,000-case corruption fuzz; live suite passes) |
+| 2 | `sources/virustotal.py` — object for IP/domain/URL/hash, tier-1 edges, tier-2 pages (resolutions, communicating files, ATT&CK techniques; a file's contacted hosts and dropped files, ADR 0041) | **done** (104 offline tests; 27,000-case corruption fuzz; live suite passes) |
 | 3 | `scripts/record_golden.py` + fixtures | **done** — 39 recorded files incl. a real 404, the real 401/422/400 error bodies (`--bad-key`) and the real anonymous 429 (`--no-key`) |
 | 4 | `sources/abuseipdb.py`, then extract the shared base | **done** — 75 offline tests, 28,000-case corruption fuzz, live suite; base extracted (`fetch_json`, `map_status`, `parsing.py`); VT's tests unchanged |
 | 5 | `sources/otx.py` | **done** — 100 offline tests + 3-source DB tests, 32,000-case corruption fuzz, live suite; new `EntityMention` contract (ADR 0011) |

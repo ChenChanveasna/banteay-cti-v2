@@ -39,7 +39,7 @@ from urllib.parse import quote
 
 import httpx
 
-from ..indicators import Indicator, IocType, RelType
+from ..indicators import Indicator, IocType, RelType, detect
 from ..validation.contracts import (
     Observation,
     Relation,
@@ -78,6 +78,8 @@ SUPPORTED: frozenset[IocType] = frozenset({
     IocType.MD5, IocType.SHA1, IocType.SHA256,
 })
 _HASHES = frozenset({IocType.MD5, IocType.SHA1, IocType.SHA256})
+#: What a file did when VirusTotal's sandboxes ran it (ADR 0041). Free tier [measured 2026-10-18].
+FILE_GROUPS = ("contacted_domains", "contacted_ips", "contacted_urls", "dropped_files")
 
 # ------------------------------------------------------------------ policy
 # Every judgement about what VirusTotal's numbers MEAN lives here, in one place,
@@ -557,6 +559,34 @@ def parse_mitre_trees(payload: dict[str, Any]) -> tuple[list[Relation], int | No
     return relations, len(relations), None
 
 
+def parse_file_relations(group: str, payload: dict[str, Any]) -> tuple[list[Relation], int | None, str | None]:
+    """What a file did in VirusTotal's sandboxes: the domains, IPs and URLs it contacted
+    (`file --communicates-with--> host`) and the files it wrote to disk (`file --drops--> file`).
+
+    A sandbox run also contacts the operating system's own services (time.windows.com,
+    www.msftncsi.com, CDN addresses): real contacts, not C2. They are kept; each edge carries the
+    target's own detection stats, so a C2 (facaai3.com: 14 engines) stands out from that noise.
+    A target layer 0 does not accept as an indicator is skipped, so one odd name cannot lose the page."""
+    relations: list[Relation] = []
+    for item in payload.get("data") or []:
+        a = as_dict(dig(item, "attributes"))
+        target = a.get("url") if group == "contacted_urls" else item.get("id") if isinstance(item, dict) else None
+        if not isinstance(target, str) or not target.strip() or detect(target).type is IocType.KEYWORD:
+            continue
+        stats = {"vt_last_analysis_stats": _clean_stats(a.get("last_analysis_stats"))}
+        if group == "dropped_files":
+            relations.append(Relation(
+                rel_type=RelType.DROPS, target_value=target, target_type=IocType.SHA256, direction="out",
+                confidence=75, attributes={**stats, "first_submitted": to_iso(a.get("first_submission_date"))},
+                # a file VirusTotal never analysed comes back as its id alone: no facts to give
+                target_facts=file_facts({**a, "sha256": a.get("sha256") or target}) if a else {}))
+        else:
+            relations.append(Relation(rel_type=RelType.COMMUNICATES_WITH, target_value=target.strip(),
+                                      direction="out", confidence=70, attributes=stats))
+    total, cursor = _page_meta(payload)
+    return relations, total, cursor
+
+
 # ------------------------------------------------------------------ the adapter
 def _url_id(url: str) -> str:
     """VirusTotal identifies a URL by its unpadded url-safe base64."""
@@ -605,8 +635,8 @@ class VirusTotalAdapter:
         self, indicator: Indicator, group: str, *, api_key: str | None,
         cursor: str | None = None, limit: int = 10,
     ) -> RelationPage:
-        """One page of one relationship group. `group` is `resolutions`,
-        `communicating_files` (domain/IP) or `mitre` (file). Never raises."""
+        """One page of one relationship group. `group` is `resolutions`, `communicating_files`
+        (domain/IP), `mitre` or one of `FILE_GROUPS` (file). Never raises."""
         def page(status: str, summary: str, **kw: Any) -> RelationPage:
             return RelationPage(source=SPEC.slug, group=group, status=status,  # type: ignore[arg-type]
                                 summary=summary, **kw)
@@ -634,6 +664,8 @@ class VirusTotalAdapter:
                 relations, total, next_cursor = parse_resolutions(indicator, body)
             elif group == "communicating_files":
                 relations, total, next_cursor = parse_communicating_files(body)
+            elif group in FILE_GROUPS:
+                relations, total, next_cursor = parse_file_relations(group, body)
             else:
                 relations, total, next_cursor = parse_mitre_trees(body)
             shown = f"{len(relations)} of {total}" if total is not None else str(len(relations))
@@ -657,12 +689,15 @@ class VirusTotalAdapter:
 
     def relation_groups(self, indicator: Indicator) -> tuple[str, ...]:
         """The groups `fetch_relations` serves for this kind of indicator (for "expand" menus)."""
-        return tuple(g for g in ("resolutions", "communicating_files", "mitre") if self._relation_path(indicator, g))
+        return tuple(g for g in ("resolutions", "communicating_files", "mitre", *FILE_GROUPS)
+                     if self._relation_path(indicator, g))
 
     def _relation_path(self, indicator: Indicator, group: str) -> str | None:
         t, v = indicator.type, indicator.value
         if group == "mitre":
             return f"/files/{quote(v, safe='')}/behaviour_mitre_trees" if t in _HASHES else None
+        if group in FILE_GROUPS:
+            return f"/files/{quote(v, safe='')}/{group}" if t in _HASHES else None
         if group not in ("resolutions", "communicating_files"):
             return None
         if t is IocType.DOMAIN:

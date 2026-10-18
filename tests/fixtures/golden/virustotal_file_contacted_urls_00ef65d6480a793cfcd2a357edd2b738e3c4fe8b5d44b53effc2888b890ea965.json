@@ -1,0 +1,23 @@
+{
+  "data": [],
+  "meta": {
+    "count": 0
+  },
+  "links": {
+    "self": "https://www.virustotal.com/api/v3/files/00ef65d6480a793cfcd2a357edd2b738e3c4fe8b5d44b53effc2888b890ea965/contacted_urls?limit=10"
+  },
+  "_meta": {
+    "kind": "recorded",
+    "source": "virustotal",
+    "endpoint": "https://www.virustotal.com/api/v3/files/{value}/contacted_urls?limit=10",
+    "ioc_type": "file_contacted_urls",
+    "queried": "00ef65d6480a793cfcd2a357edd2b738e3c4fe8b5d44b53effc2888b890ea965",
+    "deliberately_wrong_key": false,
+    "deliberately_no_key": false,
+    "http_status": 200,
+    "served_by": null,
+    "recorded_on": "2026-10-18",
+    "trimmed": null,
+    "note": "Recorded from the live API. API key scrubbed by exact match. Review before committing."
+  }
+}

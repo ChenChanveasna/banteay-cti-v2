@@ -1,0 +1,52 @@
+{
+  "data": [
+    {
+      "type": "url",
+      "id": "4fa56a3ffd03353655bddd4084a65800c54453a6ea191d7e0d1319d061c390e3",
+      "links": {
+        "self": "https://www.virustotal.com/api/v3/urls/4fa56a3ffd03353655bddd4084a65800c54453a6ea191d7e0d1319d061c390e3"
+      },
+      "attributes": {
+        "url": "http://payload.example.com/stage2.bin",
+        "last_analysis_stats": {
+          "malicious": 14,
+          "suspicious": 3,
+          "undetected": 30,
+          "harmless": 43,
+          "timeout": 0
+        },
+        "title": "",
+        "first_submission_date": 1781397261,
+        "last_final_url": "http://payload.example.com/stage2.bin",
+        "tags": []
+      }
+    },
+    {
+      "type": "url",
+      "id": "0000000000000000000000000000000000000000000000000000000000000000",
+      "attributes": {
+        "url": "not a url at all",
+        "last_analysis_stats": {}
+      }
+    },
+    {
+      "type": "url",
+      "id": "1111111111111111111111111111111111111111111111111111111111111111",
+      "attributes": {}
+    }
+  ],
+  "meta": {
+    "count": 3
+  },
+  "links": {
+    "self": "https://www.virustotal.com/api/v3/files/00ef65d6480a793cfcd2a357edd2b738e3c4fe8b5d44b53effc2888b890ea965/contacted_urls?limit=10"
+  },
+  "_meta": {
+    "kind": "constructed",
+    "source": "virustotal",
+    "ioc_type": "file_contacted_urls",
+    "queried": "00ef65d6480a793cfcd2a357edd2b738e3c4fe8b5d44b53effc2888b890ea965",
+    "note": "The real contacted_urls page for this file is empty (recorded beside this one). Built in the shape of VirusTotal's real URL object (virustotal_url_http___facaai3.com_.json, the keys the parser reads) with a reserved RFC 2606 name, plus an item whose url is not an indicator and one with no attributes.",
+    "recorded_on": "2026-10-18"
+  }
+}

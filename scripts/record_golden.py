@@ -60,6 +60,11 @@ ENDPOINTS: dict[tuple[str, str], tuple[str, str | None, str | None]] = {
     ("virustotal", "ip_resolutions"): (f"{VT}/ip_addresses/{{value}}/resolutions?limit=10", "VIRUSTOTAL_API_KEY", "x-apikey"),
     ("virustotal", "domain_communicating_files"): (f"{VT}/domains/{{value}}/communicating_files?limit=3", "VIRUSTOTAL_API_KEY", "x-apikey"),
     ("virustotal", "file_behaviour_mitre"): (f"{VT}/files/{{value}}/behaviour_mitre_trees", "VIRUSTOTAL_API_KEY", "x-apikey"),
+    # a file's sandbox relations (ADR 0041); the related objects come whole, so they are trimmed
+    ("virustotal", "file_contacted_domains"): (f"{VT}/files/{{value}}/contacted_domains?limit=10", "VIRUSTOTAL_API_KEY", "x-apikey"),
+    ("virustotal", "file_contacted_ips"): (f"{VT}/files/{{value}}/contacted_ips?limit=10", "VIRUSTOTAL_API_KEY", "x-apikey"),
+    ("virustotal", "file_contacted_urls"): (f"{VT}/files/{{value}}/contacted_urls?limit=10", "VIRUSTOTAL_API_KEY", "x-apikey"),
+    ("virustotal", "file_dropped_files"): (f"{VT}/files/{{value}}/dropped_files?limit=10", "VIRUSTOTAL_API_KEY", "x-apikey"),
     # --- AbuseIPDB
     ("abuseipdb", "ip"): ("https://api.abuseipdb.com/api/v2/check?ipAddress={value}&maxAgeInDays=90", "ABUSEIPDB_API_KEY", "Key"),
     # --- OTX
@@ -130,7 +135,19 @@ def _trim_crtsh(payload: dict[str, Any]) -> tuple[dict[str, Any], str]:
     return dict(payload, _list=rows[:120]), f"kept the 120 newest of {len(rows)} certificates" if len(rows) > 120 else None
 
 
-TRIMMERS: dict[tuple[str, str], Callable[[dict[str, Any]], tuple[dict[str, Any], str]]] = {
+def _trim_related_objects(payload: dict[str, Any]) -> tuple[dict[str, Any], str | None]:
+    """A related object comes whole: 10 contacted IPs were 461 KB, mostly per-engine results and
+    RDAP/WHOIS/certificate blobs. Drop those from each; the parser reads the stats."""
+    heavy = ("last_analysis_results", "rdap", "whois", "last_https_certificate", "pe_info")
+    dropped = sum((item.get("attributes") or {}).pop(k, None) is not None
+                  for item in payload.get("data") or [] for k in heavy)
+    return payload, (f"dropped {', '.join(heavy)} from each related object ({dropped} fields): per-engine results "
+                     "and registration/certificate blobs; the parser reads the stats") if dropped else None
+
+
+TRIMMERS: dict[tuple[str, str], Callable[[dict[str, Any]], tuple[dict[str, Any], str | None]]] = {
+    **{("virustotal", f"file_{g}"): _trim_related_objects
+       for g in ("contacted_domains", "contacted_ips", "contacted_urls", "dropped_files")},
     ("cisa-kev", "feed"): _trim_kev,
     ("otx", "ip_passive_dns"): _trim_passive_dns,
     ("crt-sh", "domain"): _trim_crtsh,

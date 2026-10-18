@@ -1,0 +1,360 @@
+{
+  "data": [
+    {
+      "id": "104.40.149.189",
+      "type": "ip_address",
+      "links": {
+        "self": "https://www.virustotal.com/api/v3/ip_addresses/104.40.149.189"
+      },
+      "attributes": {
+        "last_analysis_date": 1792019237,
+        "country": "NL",
+        "last_analysis_stats": {
+          "malicious": 0,
+          "suspicious": 0,
+          "undetected": 38,
+          "harmless": 54,
+          "timeout": 0
+        },
+        "last_modification_date": 1792300017,
+        "whois_date": 1789914311,
+        "as_owner": "Microsoft Corporation",
+        "continent": "EU",
+        "first_seen_date": 1734648828,
+        "last_https_certificate_date": 1581296846,
+        "asn": 8075,
+        "total_votes": {
+          "harmless": 1,
+          "malicious": 0
+        },
+        "tags": [],
+        "reputation": 1,
+        "network": "104.40.0.0/13",
+        "regional_internet_registry": "RIPE NCC"
+      }
+    },
+    {
+      "id": "151.101.1.91",
+      "type": "ip_address",
+      "links": {
+        "self": "https://www.virustotal.com/api/v3/ip_addresses/151.101.1.91"
+      },
+      "attributes": {
+        "last_analysis_date": 1792301114,
+        "jarm": "29d3fd00029d29d00041d41d00041d6b5eefa2404a56c2ced79a0d16afe36c",
+        "country": "US",
+        "last_analysis_stats": {
+          "malicious": 0,
+          "suspicious": 0,
+          "undetected": 37,
+          "harmless": 55,
+          "timeout": 0
+        },
+        "last_modification_date": 1792303741,
+        "whois_date": 1789972804,
+        "as_owner": "Fastly, Inc.",
+        "continent": "NA",
+        "first_seen_date": 1695911989,
+        "last_https_certificate_date": 1792301138,
+        "asn": 54113,
+        "total_votes": {
+          "harmless": 1,
+          "malicious": 10
+        },
+        "tags": [],
+        "reputation": -9,
+        "network": "151.101.0.0/16",
+        "regional_internet_registry": "ARIN"
+      }
+    },
+    {
+      "id": "151.101.129.91",
+      "type": "ip_address",
+      "links": {
+        "self": "https://www.virustotal.com/api/v3/ip_addresses/151.101.129.91"
+      },
+      "attributes": {
+        "last_analysis_date": 1792300775,
+        "jarm": "29d3fd00029d29d00041d41d00041d6b5eefa2404a56c2ced79a0d16afe36c",
+        "country": "US",
+        "last_analysis_stats": {
+          "malicious": 2,
+          "suspicious": 0,
+          "undetected": 36,
+          "harmless": 54,
+          "timeout": 0
+        },
+        "last_modification_date": 1792303511,
+        "whois_date": 1791332788,
+        "as_owner": "Fastly, Inc.",
+        "continent": "NA",
+        "first_seen_date": 1695911988,
+        "last_https_certificate_date": 1792301082,
+        "asn": 54113,
+        "total_votes": {
+          "harmless": 0,
+          "malicious": 1
+        },
+        "tags": [],
+        "reputation": -1,
+        "network": "151.101.0.0/16",
+        "regional_internet_registry": "ARIN"
+      }
+    },
+    {
+      "id": "151.101.193.91",
+      "type": "ip_address",
+      "links": {
+        "self": "https://www.virustotal.com/api/v3/ip_addresses/151.101.193.91"
+      },
+      "attributes": {
+        "last_analysis_date": 1792300775,
+        "jarm": "29d3fd00029d29d00041d41d00041d6b5eefa2404a56c2ced79a0d16afe36c",
+        "country": "US",
+        "last_analysis_stats": {
+          "malicious": 0,
+          "suspicious": 0,
+          "undetected": 36,
+          "harmless": 56,
+          "timeout": 0
+        },
+        "last_modification_date": 1792303402,
+        "whois_date": 1791142251,
+        "as_owner": "Fastly, Inc.",
+        "continent": "NA",
+        "first_seen_date": 1695911797,
+        "last_https_certificate_date": 1792301085,
+        "asn": 54113,
+        "total_votes": {
+          "harmless": 1,
+          "malicious": 8
+        },
+        "tags": [],
+        "reputation": -7,
+        "network": "151.101.0.0/16",
+        "regional_internet_registry": "ARIN"
+      }
+    },
+    {
+      "id": "151.101.65.91",
+      "type": "ip_address",
+      "links": {
+        "self": "https://www.virustotal.com/api/v3/ip_addresses/151.101.65.91"
+      },
+      "attributes": {
+        "last_analysis_date": 1792300775,
+        "jarm": "29d3fd00029d29d00041d41d00041d6b5eefa2404a56c2ced79a0d16afe36c",
+        "country": "US",
+        "last_analysis_stats": {
+          "malicious": 0,
+          "suspicious": 0,
+          "undetected": 36,
+          "harmless": 56,
+          "timeout": 0
+        },
+        "last_modification_date": 1792303627,
+        "whois_date": 1791212338,
+        "as_owner": "Fastly, Inc.",
+        "continent": "NA",
+        "first_seen_date": 1695911586,
+        "last_https_certificate_date": 1792301082,
+        "asn": 54113,
+        "total_votes": {
+          "harmless": 0,
+          "malicious": 2
+        },
+        "tags": [],
+        "reputation": -2,
+        "network": "151.101.0.0/16",
+        "regional_internet_registry": "ARIN"
+      }
+    },
+    {
+      "id": "154.23.182.117",
+      "type": "ip_address",
+      "links": {
+        "self": "https://www.virustotal.com/api/v3/ip_addresses/154.23.182.117"
+      },
+      "attributes": {
+        "last_analysis_date": 1792301038,
+        "jarm": "29d29d00029d29d22c29d29d29d29dc2ddcfd203d071c45b4b0ffe3d7b4b89",
+        "country": "HK",
+        "last_analysis_stats": {
+          "malicious": 9,
+          "suspicious": 3,
+          "undetected": 34,
+          "harmless": 46,
+          "timeout": 0
+        },
+        "last_modification_date": 1792301644,
+        "whois_date": 1791547286,
+        "as_owner": "Hong Kong Communications International Co., Limited",
+        "continent": "AS",
+        "first_seen_date": 1697357933,
+        "last_https_certificate_date": 1778274437,
+        "asn": 140227,
+        "total_votes": {
+          "harmless": 0,
+          "malicious": 2
+        },
+        "tags": [],
+        "reputation": -2,
+        "network": "154.23.180.0/22",
+        "regional_internet_registry": "APNIC"
+      }
+    },
+    {
+      "id": "162.159.36.2",
+      "type": "ip_address",
+      "links": {
+        "self": "https://www.virustotal.com/api/v3/ip_addresses/162.159.36.2"
+      },
+      "attributes": {
+        "last_analysis_date": 1792258159,
+        "last_analysis_stats": {
+          "malicious": 0,
+          "suspicious": 0,
+          "undetected": 36,
+          "harmless": 56,
+          "timeout": 0
+        },
+        "last_modification_date": 1792303822,
+        "whois_date": 1790763391,
+        "as_owner": "Cloudflare, Inc.",
+        "first_seen_date": 1695919039,
+        "asn": 13335,
+        "total_votes": {
+          "harmless": 30,
+          "malicious": 56
+        },
+        "tags": [],
+        "reputation": -61,
+        "network": "162.159.0.0/18"
+      }
+    },
+    {
+      "id": "23.195.81.59",
+      "type": "ip_address",
+      "links": {
+        "self": "https://www.virustotal.com/api/v3/ip_addresses/23.195.81.59"
+      },
+      "attributes": {
+        "last_analysis_date": 1792232441,
+        "jarm": "27d27d27d29d27d21c42d42d000000996c218236a1fd203fd29824aa76026c",
+        "country": "US",
+        "last_analysis_stats": {
+          "malicious": 0,
+          "suspicious": 0,
+          "undetected": 37,
+          "harmless": 55,
+          "timeout": 0
+        },
+        "last_modification_date": 1792294180,
+        "whois_date": 1790660852,
+        "as_owner": "Akamai International B.V.",
+        "continent": "NA",
+        "first_seen_date": 1716475700,
+        "last_https_certificate_date": 1792232743,
+        "asn": 20940,
+        "total_votes": {
+          "harmless": 1,
+          "malicious": 4
+        },
+        "tags": [],
+        "reputation": -3,
+        "network": "23.195.80.0/20",
+        "regional_internet_registry": "ARIN"
+      }
+    },
+    {
+      "id": "23.195.81.73",
+      "type": "ip_address",
+      "links": {
+        "self": "https://www.virustotal.com/api/v3/ip_addresses/23.195.81.73"
+      },
+      "attributes": {
+        "last_analysis_date": 1792232441,
+        "jarm": "27d27d27d29d27d21c42d42d000000996c218236a1fd203fd29824aa76026c",
+        "country": "US",
+        "last_analysis_stats": {
+          "malicious": 0,
+          "suspicious": 0,
+          "undetected": 39,
+          "harmless": 53,
+          "timeout": 0
+        },
+        "last_modification_date": 1792293335,
+        "whois_date": 1790691214,
+        "as_owner": "Akamai International B.V.",
+        "continent": "NA",
+        "first_seen_date": 1716461637,
+        "last_https_certificate_date": 1792232742,
+        "asn": 20940,
+        "total_votes": {
+          "harmless": 0,
+          "malicious": 0
+        },
+        "tags": [],
+        "reputation": 0,
+        "network": "23.195.80.0/20",
+        "regional_internet_registry": "ARIN"
+      }
+    },
+    {
+      "id": "23.66.127.135",
+      "type": "ip_address",
+      "links": {
+        "self": "https://www.virustotal.com/api/v3/ip_addresses/23.66.127.135"
+      },
+      "attributes": {
+        "last_analysis_date": 1792205793,
+        "jarm": "0002ad0002ad0000000000002ad2ad776d438cc75f175394076dd5a341c946",
+        "country": "US",
+        "last_analysis_stats": {
+          "malicious": 0,
+          "suspicious": 0,
+          "undetected": 92,
+          "harmless": 0,
+          "timeout": 0
+        },
+        "last_modification_date": 1792287138,
+        "whois_date": 1790984836,
+        "as_owner": "Akamai International B.V.",
+        "continent": "NA",
+        "first_seen_date": 1695917690,
+        "last_https_certificate_date": 1770815347,
+        "asn": 20940,
+        "total_votes": {
+          "harmless": 0,
+          "malicious": 0
+        },
+        "tags": [],
+        "reputation": 0,
+        "network": "23.66.127.0/24",
+        "regional_internet_registry": "ARIN"
+      }
+    }
+  ],
+  "meta": {
+    "count": 20,
+    "cursor": "eyJsaW1pdCI6IDEwLCAib2Zmc2V0IjogMTB9"
+  },
+  "links": {
+    "self": "https://www.virustotal.com/api/v3/files/00ef65d6480a793cfcd2a357edd2b738e3c4fe8b5d44b53effc2888b890ea965/contacted_ips?limit=10",
+    "next": "https://www.virustotal.com/api/v3/files/00ef65d6480a793cfcd2a357edd2b738e3c4fe8b5d44b53effc2888b890ea965/contacted_ips?limit=10&cursor=eyJsaW1pdCI6IDEwLCAib2Zmc2V0IjogMTB9"
+  },
+  "_meta": {
+    "kind": "recorded",
+    "source": "virustotal",
+    "endpoint": "https://www.virustotal.com/api/v3/files/{value}/contacted_ips?limit=10",
+    "ioc_type": "file_contacted_ips",
+    "queried": "00ef65d6480a793cfcd2a357edd2b738e3c4fe8b5d44b53effc2888b890ea965",
+    "deliberately_wrong_key": false,
+    "deliberately_no_key": false,
+    "http_status": 200,
+    "served_by": null,
+    "recorded_on": "2026-10-18",
+    "trimmed": "dropped last_analysis_results, rdap, whois, last_https_certificate, pe_info from each related object (39 fields): per-engine results and registration/certificate blobs; the parser reads the stats",
+    "note": "Recorded from the live API. API key scrubbed by exact match. Review before committing."
+  }
+}

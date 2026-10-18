@@ -34,6 +34,10 @@ PAGES = [
     ("154.23.182.117", "resolutions", "virustotal_ip_resolutions_154.23.182.117.json"),
     ("facaai3.com", "communicating_files", "virustotal_domain_communicating_files_facaai3.com.json"),
     (SHA, "mitre", f"virustotal_file_behaviour_mitre_{SHA}.json"),
+    (SHA, "contacted_domains", f"virustotal_file_contacted_domains_{SHA}.json"),
+    (SHA, "contacted_ips", f"virustotal_file_contacted_ips_{SHA}.json"),
+    (SHA, "contacted_urls", f"virustotal_file_contacted_urls_constructed_{SHA}.json"),
+    (SHA, "dropped_files", f"virustotal_file_dropped_files_{SHA}.json"),
 ]
 @FUZZ
 @given(st.sampled_from(OBJECTS), st.randoms(use_true_random=False), st.integers(1, 6))

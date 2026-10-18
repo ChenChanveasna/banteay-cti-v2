@@ -1,0 +1,685 @@
+{
+  "data": [
+    {
+      "id": "a1672.dscr.akamai.net",
+      "type": "domain",
+      "links": {
+        "self": "https://www.virustotal.com/api/v3/domains/a1672.dscr.akamai.net"
+      },
+      "attributes": {
+        "last_analysis_date": 1792262709,
+        "first_seen_date": 1748457488,
+        "last_analysis_stats": {
+          "malicious": 0,
+          "suspicious": 0,
+          "undetected": 35,
+          "harmless": 57,
+          "timeout": 0
+        },
+        "creation_date": 920437200,
+        "last_dns_records": [
+          {
+            "type": "AAAA",
+            "ttl": 20,
+            "value": "2600:1405:6400::17c3:5129"
+          },
+          {
+            "type": "AAAA",
+            "ttl": 20,
+            "value": "2600:1405:6400::17c3:5122"
+          },
+          {
+            "type": "A",
+            "ttl": 20,
+            "value": "23.195.81.34"
+          },
+          {
+            "type": "A",
+            "ttl": 20,
+            "value": "23.195.81.41"
+          }
+        ],
+        "reputation": -11,
+        "popularity_ranks": {
+          "Cisco Umbrella": {
+            "rank": 8882,
+            "timestamp": 1792247892
+          }
+        },
+        "total_votes": {
+          "harmless": 1,
+          "malicious": 12
+        },
+        "last_https_certificate_date": 1792263033,
+        "categories": {},
+        "expiration_date": 1804050000,
+        "jarm": "27d27d27d29d27d21c42d42d000000996c218236a1fd203fd29824aa76026c",
+        "registrar": "MarkMonitor Inc.",
+        "tags": [],
+        "last_dns_records_date": 1792263033,
+        "last_modification_date": 1792303802,
+        "tld": "akamai.net",
+        "last_update_date": 1769773695
+      }
+    },
+    {
+      "id": "facaai3.com",
+      "type": "domain",
+      "links": {
+        "self": "https://www.virustotal.com/api/v3/domains/facaai3.com"
+      },
+      "attributes": {
+        "last_analysis_date": 1792301038,
+        "first_seen_date": 1779629841,
+        "last_analysis_stats": {
+          "malicious": 14,
+          "suspicious": 3,
+          "undetected": 34,
+          "harmless": 41,
+          "timeout": 0
+        },
+        "creation_date": 1779444906,
+        "last_dns_records": [
+          {
+            "type": "NS",
+            "ttl": 21600,
+            "value": "ns2.dnsowl.com"
+          },
+          {
+            "type": "NS",
+            "ttl": 21600,
+            "value": "ns1.dnsowl.com"
+          },
+          {
+            "type": "A",
+            "ttl": 3153,
+            "value": "154.23.182.117"
+          },
+          {
+            "type": "NS",
+            "ttl": 21600,
+            "value": "ns3.dnsowl.com"
+          },
+          {
+            "type": "SOA",
+            "ttl": 21600,
+            "value": "ns1.dnsowl.com",
+            "rname": "hostmaster.dnsowl.com",
+            "serial": 1779445038,
+            "refresh": 7200,
+            "retry": 1800,
+            "expire": 1209600,
+            "minimum": 600
+          }
+        ],
+        "whois_date": 1790408414,
+        "reputation": -1,
+        "popularity_ranks": {},
+        "total_votes": {
+          "harmless": 0,
+          "malicious": 1
+        },
+        "categories": {},
+        "expiration_date": 1810980906,
+        "registrar": "NameSilo, LLC",
+        "tags": [],
+        "last_dns_records_date": 1792301352,
+        "last_modification_date": 1792301653,
+        "tld": "com",
+        "last_update_date": 1779445028
+      }
+    },
+    {
+      "id": "mozilla.map.fastly.net",
+      "type": "domain",
+      "links": {
+        "self": "https://www.virustotal.com/api/v3/domains/mozilla.map.fastly.net"
+      },
+      "attributes": {
+        "last_analysis_date": 1792302062,
+        "first_seen_date": 1747301916,
+        "last_analysis_stats": {
+          "malicious": 0,
+          "suspicious": 0,
+          "undetected": 37,
+          "harmless": 55,
+          "timeout": 0
+        },
+        "last_dns_records": [
+          {
+            "type": "AAAA",
+            "ttl": 35,
+            "value": "2a04:4e42::347"
+          },
+          {
+            "type": "A",
+            "ttl": 13,
+            "value": "151.101.65.91"
+          },
+          {
+            "type": "AAAA",
+            "ttl": 35,
+            "value": "2a04:4e42:200::347"
+          },
+          {
+            "type": "AAAA",
+            "ttl": 35,
+            "value": "2a04:4e42:400::347"
+          },
+          {
+            "type": "AAAA",
+            "ttl": 35,
+            "value": "2a04:4e42:600::347"
+          },
+          {
+            "type": "A",
+            "ttl": 13,
+            "value": "151.101.129.91"
+          },
+          {
+            "type": "A",
+            "ttl": 13,
+            "value": "151.101.193.91"
+          },
+          {
+            "type": "A",
+            "ttl": 13,
+            "value": "151.101.1.91"
+          }
+        ],
+        "reputation": 0,
+        "popularity_ranks": {
+          "Cisco Umbrella": {
+            "rank": 1957,
+            "timestamp": 1792247892
+          }
+        },
+        "total_votes": {
+          "harmless": 0,
+          "malicious": 0
+        },
+        "last_https_certificate_date": 1792302369,
+        "categories": {},
+        "jarm": "29d3fd00029d29d00041d41d00041d6b5eefa2404a56c2ced79a0d16afe36c",
+        "tags": [],
+        "last_dns_records_date": 1792302369,
+        "last_modification_date": 1792302379,
+        "tld": "map.fastly.net"
+      }
+    },
+    {
+      "id": "nexusrules.officeapps.live.com",
+      "type": "domain",
+      "links": {
+        "self": "https://www.virustotal.com/api/v3/domains/nexusrules.officeapps.live.com"
+      },
+      "attributes": {
+        "last_analysis_date": 1792286181,
+        "first_seen_date": 1695911716,
+        "last_analysis_stats": {
+          "malicious": 0,
+          "suspicious": 0,
+          "undetected": 35,
+          "harmless": 57,
+          "timeout": 0
+        },
+        "creation_date": 788572800,
+        "last_dns_records": [
+          {
+            "type": "CNAME",
+            "ttl": 113,
+            "value": "prod.nexusrules.live.com.akadns.net"
+          },
+          {
+            "type": "A",
+            "ttl": 60,
+            "value": "150.171.109.154"
+          },
+          {
+            "type": "AAAA",
+            "ttl": 300,
+            "value": "2603:1061:14:b1::1"
+          },
+          {
+            "type": "AAAA",
+            "ttl": 300,
+            "value": "2603:1061:14:1b2::1"
+          },
+          {
+            "type": "A",
+            "ttl": 60,
+            "value": "150.171.109.178"
+          },
+          {
+            "type": "AAAA",
+            "ttl": 300,
+            "value": "2603:1061:14:74::1"
+          },
+          {
+            "type": "CNAME",
+            "ttl": 3538,
+            "value": "prod.nexusrules.live.com.akadns.net"
+          },
+          {
+            "type": "A",
+            "ttl": 60,
+            "value": "150.171.109.117"
+          },
+          {
+            "type": "A",
+            "ttl": 60,
+            "value": "150.171.109.145"
+          },
+          {
+            "type": "A",
+            "ttl": 60,
+            "value": "150.171.109.72"
+          },
+          {
+            "type": "CNAME",
+            "ttl": 3017,
+            "value": "prod.nexusrules.live.com.akadns.net"
+          },
+          {
+            "type": "AAAA",
+            "ttl": 300,
+            "value": "2603:1061:14:48::1"
+          },
+          {
+            "type": "AAAA",
+            "ttl": 300,
+            "value": "2603:1061:14:97::1"
+          },
+          {
+            "type": "CNAME",
+            "ttl": 1993,
+            "value": "prod.nexusrules.live.com.akadns.net"
+          },
+          {
+            "type": "CNAME",
+            "ttl": 2916,
+            "value": "prod.nexusrules.live.com.akadns.net"
+          },
+          {
+            "type": "A",
+            "ttl": 60,
+            "value": "150.171.110.3"
+          },
+          {
+            "type": "A",
+            "ttl": 60,
+            "value": "150.171.110.149"
+          },
+          {
+            "type": "AAAA",
+            "ttl": 300,
+            "value": "2603:1061:14:194::1"
+          },
+          {
+            "type": "AAAA",
+            "ttl": 300,
+            "value": "2603:1061:14:98::1"
+          }
+        ],
+        "reputation": 1,
+        "popularity_ranks": {
+          "Cisco Umbrella": {
+            "rank": 1707,
+            "timestamp": 1792247892
+          }
+        },
+        "total_votes": {
+          "harmless": 4,
+          "malicious": 3
+        },
+        "last_https_certificate_date": 1792286483,
+        "categories": {},
+        "jarm": "2ad2ad0002ad2ad00042d42d0000002059a3b916699461c5923779b77cf06b",
+        "tags": [],
+        "last_dns_records_date": 1792286483,
+        "last_modification_date": 1792303781,
+        "tld": "com",
+        "last_update_date": 1773100800
+      }
+    },
+    {
+      "id": "time.windows.com",
+      "type": "domain",
+      "links": {
+        "self": "https://www.virustotal.com/api/v3/domains/time.windows.com"
+      },
+      "attributes": {
+        "last_analysis_date": 1792302977,
+        "first_seen_date": 1695911273,
+        "crowdsourced_context": [
+          {
+            "severity": "low",
+            "details": "Contextual Indicators: The domain’s Cisco Umbrella rank is 1184\n\nContextual Indicators: The URL is known benign by Check Point's Threat Cloud\n\nContextual Indicators: The domain is popular in the world\n\nCreated On: 1995:09:11 00:00:00\n\nVirusTotal Link: https://www.virustotal.com/gui/domain/time.windows.com/detection\n\nClassification Description: Legitimate website which does not serve any malicious purpose.",
+            "timestamp": 1693894786,
+            "title": "Lucky Mouse APT27",
+            "source": "ArcSight Threat Intelligence"
+          }
+        ],
+        "last_analysis_stats": {
+          "malicious": 0,
+          "suspicious": 0,
+          "undetected": 34,
+          "harmless": 58,
+          "timeout": 0
+        },
+        "creation_date": 810792000,
+        "last_dns_records": [
+          {
+            "type": "A",
+            "ttl": 600,
+            "value": "168.61.215.74"
+          },
+          {
+            "type": "CNAME",
+            "ttl": 966,
+            "value": "twc.trafficmanager.net"
+          },
+          {
+            "type": "CNAME",
+            "ttl": 1111,
+            "value": "twc.trafficmanager.net"
+          },
+          {
+            "type": "CNAME",
+            "ttl": 2324,
+            "value": "twc.trafficmanager.net"
+          },
+          {
+            "type": "CNAME",
+            "ttl": 2700,
+            "value": "twc.trafficmanager.net"
+          },
+          {
+            "type": "CNAME",
+            "ttl": 3488,
+            "value": "twc.trafficmanager.net"
+          }
+        ],
+        "reputation": 77,
+        "popularity_ranks": {
+          "Cisco Umbrella": {
+            "rank": 372,
+            "timestamp": 1792247892
+          }
+        },
+        "total_votes": {
+          "harmless": 9,
+          "malicious": 1
+        },
+        "categories": {},
+        "expiration_date": 1812124358,
+        "registrar": "MarkMonitor Inc.",
+        "tags": [],
+        "last_dns_records_date": 1792303335,
+        "last_modification_date": 1792303348,
+        "tld": "com",
+        "last_update_date": 1777813118
+      }
+    },
+    {
+      "id": "www.bing.com",
+      "type": "domain",
+      "links": {
+        "self": "https://www.virustotal.com/api/v3/domains/www.bing.com"
+      },
+      "attributes": {
+        "last_analysis_date": 1792284411,
+        "first_seen_date": 1695911287,
+        "last_analysis_stats": {
+          "malicious": 0,
+          "suspicious": 0,
+          "undetected": 33,
+          "harmless": 59,
+          "timeout": 0
+        },
+        "creation_date": 822873600,
+        "last_dns_records": [
+          {
+            "type": "AAAA",
+            "ttl": 20,
+            "value": "2600:1405:6400::17c3:5190"
+          },
+          {
+            "type": "CNAME",
+            "ttl": 19871,
+            "value": "www-www.bing.com.trafficmanager.net"
+          },
+          {
+            "type": "CNAME",
+            "ttl": 14109,
+            "value": "www-www.bing.com.trafficmanager.net"
+          },
+          {
+            "type": "CNAME",
+            "ttl": 18076,
+            "value": "e86303.dscx.akamaiedge.net"
+          },
+          {
+            "type": "AAAA",
+            "ttl": 20,
+            "value": "2600:1405:6400::17c3:51c8"
+          },
+          {
+            "type": "AAAA",
+            "ttl": 20,
+            "value": "2600:1405:6400::17c3:51bb"
+          },
+          {
+            "type": "A",
+            "ttl": 20,
+            "value": "23.195.81.170"
+          },
+          {
+            "type": "A",
+            "ttl": 20,
+            "value": "23.195.81.137"
+          },
+          {
+            "type": "A",
+            "ttl": 20,
+            "value": "23.195.81.138"
+          },
+          {
+            "type": "CNAME",
+            "ttl": 14205,
+            "value": "e86303.dscx.akamaiedge.net"
+          },
+          {
+            "type": "CNAME",
+            "ttl": 8761,
+            "value": "www-www.bing.com.trafficmanager.net"
+          },
+          {
+            "type": "A",
+            "ttl": 20,
+            "value": "23.195.81.202"
+          },
+          {
+            "type": "A",
+            "ttl": 20,
+            "value": "23.195.81.187"
+          },
+          {
+            "type": "CNAME",
+            "ttl": 60,
+            "value": "www.bing.com.edgekey.net"
+          },
+          {
+            "type": "AAAA",
+            "ttl": 20,
+            "value": "2600:1405:6400::17c3:519b"
+          },
+          {
+            "type": "A",
+            "ttl": 20,
+            "value": "23.195.81.162"
+          },
+          {
+            "type": "CNAME",
+            "ttl": 18907,
+            "value": "e86303.dscx.akamaiedge.net"
+          },
+          {
+            "type": "A",
+            "ttl": 20,
+            "value": "23.195.81.145"
+          },
+          {
+            "type": "CNAME",
+            "ttl": 20256,
+            "value": "www-www.bing.com.trafficmanager.net"
+          },
+          {
+            "type": "CNAME",
+            "ttl": 3480,
+            "value": "e86303.dscx.akamaiedge.net"
+          },
+          {
+            "type": "A",
+            "ttl": 20,
+            "value": "23.195.81.185"
+          },
+          {
+            "type": "AAAA",
+            "ttl": 20,
+            "value": "2600:1405:6400::17c3:5188"
+          }
+        ],
+        "reputation": 48,
+        "popularity_ranks": {
+          "Cisco Umbrella": {
+            "rank": 82,
+            "timestamp": 1792247892
+          }
+        },
+        "total_votes": {
+          "harmless": 6,
+          "malicious": 2
+        },
+        "last_https_certificate_date": 1792284714,
+        "categories": {},
+        "jarm": "28d28d28d2ad28d00042d42d0000002754d7386e47d3f44bdc269e2eaff0ff",
+        "tags": [],
+        "last_dns_records_date": 1792284714,
+        "last_modification_date": 1792303767,
+        "tld": "com",
+        "last_update_date": 1766966400
+      }
+    },
+    {
+      "id": "www.msftncsi.com",
+      "type": "domain",
+      "links": {
+        "self": "https://www.virustotal.com/api/v3/domains/www.msftncsi.com"
+      },
+      "attributes": {
+        "last_analysis_date": 1792303282,
+        "first_seen_date": 1695912148,
+        "last_analysis_stats": {
+          "malicious": 0,
+          "suspicious": 0,
+          "undetected": 34,
+          "harmless": 58,
+          "timeout": 0
+        },
+        "creation_date": 1131580800,
+        "last_dns_records": [
+          {
+            "type": "CNAME",
+            "ttl": 2435,
+            "value": "www.msftncsi.com.edgesuite.net"
+          },
+          {
+            "type": "CNAME",
+            "ttl": 57,
+            "value": "a1961.g2.akamai.net"
+          },
+          {
+            "type": "CNAME",
+            "ttl": 895,
+            "value": "www.msftncsi.com.edgesuite.net"
+          },
+          {
+            "type": "CNAME",
+            "ttl": 224,
+            "value": "a1961.g2.akamai.net"
+          },
+          {
+            "type": "CNAME",
+            "ttl": 1038,
+            "value": "www.msftncsi.com.edgesuite.net"
+          },
+          {
+            "type": "CNAME",
+            "ttl": 222,
+            "value": "a1961.g2.akamai.net"
+          },
+          {
+            "type": "A",
+            "ttl": 20,
+            "value": "23.33.22.153"
+          },
+          {
+            "type": "CNAME",
+            "ttl": 3255,
+            "value": "www.msftncsi.com.edgesuite.net"
+          },
+          {
+            "type": "A",
+            "ttl": 20,
+            "value": "23.33.22.143"
+          },
+          {
+            "type": "CNAME",
+            "ttl": 189,
+            "value": "a1961.g2.akamai.net"
+          }
+        ],
+        "reputation": 0,
+        "popularity_ranks": {
+          "Cisco Umbrella": {
+            "rank": 1811,
+            "timestamp": 1792161486
+          }
+        },
+        "total_votes": {
+          "harmless": 0,
+          "malicious": 0
+        },
+        "last_https_certificate_date": 1792303587,
+        "categories": {},
+        "jarm": "27d27d27d29d27d21c42d42d000000996c218236a1fd203fd29824aa76026c",
+        "tags": [],
+        "last_dns_records_date": 1792303587,
+        "last_modification_date": 1792303597,
+        "tld": "com",
+        "last_update_date": 1773100800
+      }
+    }
+  ],
+  "meta": {
+    "count": 7
+  },
+  "links": {
+    "self": "https://www.virustotal.com/api/v3/files/00ef65d6480a793cfcd2a357edd2b738e3c4fe8b5d44b53effc2888b890ea965/contacted_domains?limit=10"
+  },
+  "_meta": {
+    "kind": "recorded",
+    "source": "virustotal",
+    "endpoint": "https://www.virustotal.com/api/v3/files/{value}/contacted_domains?limit=10",
+    "ioc_type": "file_contacted_domains",
+    "queried": "00ef65d6480a793cfcd2a357edd2b738e3c4fe8b5d44b53effc2888b890ea965",
+    "deliberately_wrong_key": false,
+    "deliberately_no_key": false,
+    "http_status": 200,
+    "served_by": null,
+    "recorded_on": "2026-10-18",
+    "trimmed": "dropped last_analysis_results, rdap, whois, last_https_certificate, pe_info from each related object (19 fields): per-engine results and registration/certificate blobs; the parser reads the stats",
+    "note": "Recorded from the live API. API key scrubbed by exact match. Review before committing."
+  }
+}

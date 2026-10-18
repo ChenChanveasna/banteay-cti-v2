@@ -1,0 +1,42 @@
+{
+  "query_status": "ok",
+  "data": [
+    {
+      "id": "1972363",
+      "ioc": "https://ba.9nawin.org/kry/",
+      "threat_type": "botnet_cc",
+      "threat_type_desc": "Indicator that identifies a botnet command&control server (C&C)",
+      "ioc_type": "url",
+      "ioc_type_desc": "URL that is used for botnet Command&control (C&C)",
+      "malware": "win.vidar",
+      "malware_printable": "Vidar",
+      "malware_alias": null,
+      "malware_malpedia": "https://malpedia.caad.fkie.fraunhofer.de/details/win.vidar",
+      "confidence_level": 100,
+      "is_compromised": true,
+      "first_seen": "2026-10-18 06:45:48 UTC",
+      "last_seen": null,
+      "reference": null,
+      "reporter": "crep1x",
+      "sightings": 1,
+      "tags": [
+        "vidar"
+      ],
+      "malware_samples": []
+    }
+  ],
+  "_meta": {
+    "kind": "recorded",
+    "source": "threatfox",
+    "endpoint": "https://threatfox-api.abuse.ch/api/v1/ POST json {\"query\": \"search_ioc\", \"search_term\": \"{value}\", \"exact_match\": true}",
+    "ioc_type": "ioc",
+    "queried": "https://ba.9nawin.org/kry/",
+    "deliberately_wrong_key": false,
+    "deliberately_no_key": false,
+    "http_status": 200,
+    "served_by": null,
+    "recorded_on": "2026-10-18",
+    "trimmed": null,
+    "note": "Recorded from the live API. API key scrubbed by exact match. Review before committing."
+  }
+}

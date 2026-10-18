@@ -29,6 +29,7 @@ import argparse
 import base64
 import datetime as dt
 import json
+import os
 import sys
 from collections.abc import Callable
 from pathlib import Path
@@ -46,6 +47,9 @@ GOLDEN = Path(__file__).resolve().parents[1] / "tests" / "fixtures" / "golden"
 
 VT = "https://www.virustotal.com/api/v3"
 OTX = "https://otx.alienvault.com/api/v1/indicators"
+TF = "https://threatfox-api.abuse.ch/api/v1/"
+UH = "https://urlhaus-api.abuse.ch/v1"
+MB = "https://mb-api.abuse.ch/api/v1/"
 
 #: (source, kind) -> (url template, key env var or None, auth header or None)
 ENDPOINTS: dict[tuple[str, str], tuple[str, str | None, str | None]] = {
@@ -93,6 +97,24 @@ ENDPOINTS: dict[tuple[str, str], tuple[str, str | None, str | None]] = {
     # crt.sh (Certificate Transparency search), no key. Answers a JSON LIST, saved as {"_list": [...]};
     # deduplicate=Y merges each precertificate with its certificate (231 -> 148 rows for one domain)
     ("crt-sh", "domain"): ("https://crt.sh/?q={value}&output=json&deduplicate=Y", None, None),
+    # abuse.ch (one Auth-Key for all three). Lookups are POSTs: the body is in POSTS below.
+    ("threatfox", "ioc"): (TF, "ABUSECH_API_KEY", "Auth-Key"),
+    ("threatfox", "hash"): (TF, "ABUSECH_API_KEY", "Auth-Key"),
+    ("threatfox", "ioc_wildcard"): (TF, "ABUSECH_API_KEY", "Auth-Key"),
+    ("urlhaus", "url"): (f"{UH}/url/", "ABUSECH_API_KEY", "Auth-Key"),
+    ("urlhaus", "host"): (f"{UH}/host/", "ABUSECH_API_KEY", "Auth-Key"),
+    ("urlhaus", "payload"): (f"{UH}/payload/", "ABUSECH_API_KEY", "Auth-Key"),
+    ("malwarebazaar", "file"): (MB, "ABUSECH_API_KEY", "Auth-Key"),
+}
+#: (source, kind) -> ("json" | "form", body). "{value}" in a string is replaced by the value asked for.
+POSTS: dict[tuple[str, str], tuple[str, dict[str, Any]]] = {
+    ("threatfox", "ioc"): ("json", {"query": "search_ioc", "search_term": "{value}", "exact_match": True}),
+    ("threatfox", "hash"): ("json", {"query": "search_hash", "hash": "{value}"}),
+    ("threatfox", "ioc_wildcard"): ("json", {"query": "search_ioc", "search_term": "{value}", "exact_match": False}),
+    ("urlhaus", "url"): ("form", {"url": "{value}"}),
+    ("urlhaus", "host"): ("form", {"host": "{value}"}),
+    ("urlhaus", "payload"): ("form", {"sha256_hash": "{value}"}),
+    ("malwarebazaar", "file"): ("form", {"query": "get_info", "hash": "{value}"}),
 }
 ENDPOINTS.update({(slug, "rss"): (str(spec.config["url"]), None, None) for slug, spec in RSS_FEEDS.items()})
 
@@ -145,7 +167,14 @@ def _trim_related_objects(payload: dict[str, Any]) -> tuple[dict[str, Any], str 
                      "and registration/certificate blobs; the parser reads the stats") if dropped else None
 
 
+def _trim_urlhaus_host(payload: dict[str, Any]) -> tuple[dict[str, Any], str | None]:
+    """A busy host lists 100 URLs (gitlab.com: 59 KB). Keep the first 20; `url_count` stays the real total."""
+    urls = payload.get("urls") or []
+    return dict(payload, urls=urls[:20]), f"kept the first 20 of {len(urls)} urls (url_count stays the real total)" if len(urls) > 20 else None
+
+
 TRIMMERS: dict[tuple[str, str], Callable[[dict[str, Any]], tuple[dict[str, Any], str | None]]] = {
+    ("urlhaus", "host"): _trim_urlhaus_host,
     **{("virustotal", f"file_{g}"): _trim_related_objects
        for g in ("contacted_domains", "contacted_ips", "contacted_urls", "dropped_files")},
     ("cisa-kev", "feed"): _trim_kev,
@@ -217,7 +246,13 @@ def main() -> int:
     if header and key:
         headers[header] = key
 
-    response = httpx.get(url, headers=headers, timeout=60.0, follow_redirects=True)
+    post = POSTS.get((args.source, args.kind))
+    if post is None:
+        response = httpx.get(url, headers=headers, timeout=60.0, follow_redirects=True)
+    else:
+        how, fields = post
+        body = {k: v.format(value=lookup_value) if isinstance(v, str) else v for k, v in fields.items()}
+        response = httpx.post(url, headers=headers, timeout=60.0, **({"json": body} if how == "json" else {"data": body}))
     print(f"HTTP {response.status_code} from {args.source} ({len(response.content)} bytes)")
 
     text = scrub(response.text, key)
@@ -238,7 +273,7 @@ def main() -> int:
         else:
             trimmed_text = stamp + trimmed_text
         path.write_text(trimmed_text, encoding="utf-8")
-        print(f"wrote {path.relative_to(Path.cwd())}  ({path.stat().st_size} bytes; {note})")
+        print(f"wrote {os.path.relpath(path)}  ({path.stat().st_size} bytes; {note})")
         return 0
     try:
         payload = json.loads(text)
@@ -256,7 +291,7 @@ def main() -> int:
     payload["_meta"] = {
         "kind": "recorded",
         "source": args.source,
-        "endpoint": url_template,
+        "endpoint": url_template + (f" POST {post[0]} {json.dumps(post[1])}" if post else ""),
         "ioc_type": args.kind,
         "queried": args.value,
         "deliberately_wrong_key": args.bad_key,
@@ -273,7 +308,7 @@ def main() -> int:
     suffix = "_badkey" if args.bad_key else "_nokey" if args.no_key else ""
     path = GOLDEN / f"{args.source}_{args.kind}_{safe_value}{suffix}.json"
     path.write_text(json.dumps(payload, indent=2, sort_keys=False, ensure_ascii=False) + "\n", encoding="utf-8")
-    print(f"wrote {path.relative_to(Path.cwd())}  ({path.stat().st_size} bytes)")
+    print(f"wrote {os.path.relpath(path)}  ({path.stat().st_size} bytes)")
     return 0
 
 

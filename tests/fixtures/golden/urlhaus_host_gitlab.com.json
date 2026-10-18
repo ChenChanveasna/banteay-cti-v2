@@ -1,0 +1,346 @@
+{
+  "query_status": "ok",
+  "urlhaus_reference": "https://urlhaus.abuse.ch/host/gitlab.com/",
+  "host": "gitlab.com",
+  "firstseen": "2018-06-04 04:44:18 UTC",
+  "url_count": "1050",
+  "blacklists": {
+    "spamhaus_dbl": "not listed",
+    "surbl": "not listed"
+  },
+  "urls": [
+    {
+      "id": "3951762",
+      "urlhaus_reference": "https://urlhaus.abuse.ch/url/3951762/",
+      "url": "https://gitlab.com/brisslands/decode/-/raw/main/XHP3.exe",
+      "url_status": "online",
+      "date_added": "2026-10-18 06:16:12 UTC",
+      "threat": "malware_download",
+      "reporter": "shmulc",
+      "larted": "true",
+      "takedown_time_seconds": null,
+      "tags": [
+        "CheatSheet",
+        "exe",
+        "gitlab"
+      ]
+    },
+    {
+      "id": "3951761",
+      "urlhaus_reference": "https://urlhaus.abuse.ch/url/3951761/",
+      "url": "https://gitlab.com/brisslands/decode/-/raw/main/S8D70IPCZNAA.exe",
+      "url_status": "online",
+      "date_added": "2026-10-18 06:16:07 UTC",
+      "threat": "malware_download",
+      "reporter": "shmulc",
+      "larted": "true",
+      "takedown_time_seconds": null,
+      "tags": [
+        "CheatSheet",
+        "exe",
+        "gitlab"
+      ]
+    },
+    {
+      "id": "3951760",
+      "urlhaus_reference": "https://urlhaus.abuse.ch/url/3951760/",
+      "url": "https://gitlab.com/brisslands/decode/-/raw/main/y0Xc9Og1lghX.exe",
+      "url_status": "online",
+      "date_added": "2026-10-18 06:16:07 UTC",
+      "threat": "malware_download",
+      "reporter": "shmulc",
+      "larted": "true",
+      "takedown_time_seconds": null,
+      "tags": [
+        "CheatSheet",
+        "exe",
+        "gitlab"
+      ]
+    },
+    {
+      "id": "3951758",
+      "urlhaus_reference": "https://urlhaus.abuse.ch/url/3951758/",
+      "url": "https://gitlab.com/brisslands/decode/-/raw/main/R70V8YC00102.exe",
+      "url_status": "online",
+      "date_added": "2026-10-18 06:15:25 UTC",
+      "threat": "malware_download",
+      "reporter": "shmulc",
+      "larted": "true",
+      "takedown_time_seconds": null,
+      "tags": [
+        "CheatSheet",
+        "exe",
+        "gitlab"
+      ]
+    },
+    {
+      "id": "3951751",
+      "urlhaus_reference": "https://urlhaus.abuse.ch/url/3951751/",
+      "url": "https://gitlab.com/brisslands/decode/-/raw/main/W52UE52XBY31.exe",
+      "url_status": "online",
+      "date_added": "2026-10-18 06:15:11 UTC",
+      "threat": "malware_download",
+      "reporter": "shmulc",
+      "larted": "true",
+      "takedown_time_seconds": null,
+      "tags": [
+        "CheatSheet",
+        "exe",
+        "gitlab"
+      ]
+    },
+    {
+      "id": "3951720",
+      "urlhaus_reference": "https://urlhaus.abuse.ch/url/3951720/",
+      "url": "https://gitlab.com/brisslands/decode/-/raw/main/ZPHX0SR08XD4.exe",
+      "url_status": "online",
+      "date_added": "2026-10-18 06:15:00 UTC",
+      "threat": "malware_download",
+      "reporter": "shmulc",
+      "larted": "true",
+      "takedown_time_seconds": null,
+      "tags": [
+        "CheatSheet",
+        "exe",
+        "gitlab"
+      ]
+    },
+    {
+      "id": "3951631",
+      "urlhaus_reference": "https://urlhaus.abuse.ch/url/3951631/",
+      "url": "https://gitlab.com/brisslands/decode/-/raw/main/3Qz7AatRN_q.exe",
+      "url_status": "online",
+      "date_added": "2026-10-18 06:14:16 UTC",
+      "threat": "malware_download",
+      "reporter": "shmulc",
+      "larted": "true",
+      "takedown_time_seconds": null,
+      "tags": [
+        "CheatSheet",
+        "exe",
+        "gitlab"
+      ]
+    },
+    {
+      "id": "3951630",
+      "urlhaus_reference": "https://urlhaus.abuse.ch/url/3951630/",
+      "url": "https://gitlab.com/brisslands/decode/-/raw/main/79ERS.exe",
+      "url_status": "online",
+      "date_added": "2026-10-18 06:14:14 UTC",
+      "threat": "malware_download",
+      "reporter": "shmulc",
+      "larted": "true",
+      "takedown_time_seconds": null,
+      "tags": [
+        "CheatSheet",
+        "exe",
+        "gitlab"
+      ]
+    },
+    {
+      "id": "3951627",
+      "urlhaus_reference": "https://urlhaus.abuse.ch/url/3951627/",
+      "url": "https://gitlab.com/brisslands/decode/-/raw/main/E4J3Q5825I7F.exe",
+      "url_status": "online",
+      "date_added": "2026-10-18 06:12:59 UTC",
+      "threat": "malware_download",
+      "reporter": "shmulc",
+      "larted": "true",
+      "takedown_time_seconds": null,
+      "tags": [
+        "CheatSheet",
+        "exe",
+        "gitlab"
+      ]
+    },
+    {
+      "id": "3951626",
+      "urlhaus_reference": "https://urlhaus.abuse.ch/url/3951626/",
+      "url": "https://gitlab.com/brisslands/decode/-/raw/main/EM1S573K9Q2C.exe",
+      "url_status": "online",
+      "date_added": "2026-10-18 06:12:59 UTC",
+      "threat": "malware_download",
+      "reporter": "shmulc",
+      "larted": "true",
+      "takedown_time_seconds": null,
+      "tags": [
+        "CheatSheet",
+        "exe",
+        "gitlab"
+      ]
+    },
+    {
+      "id": "3951621",
+      "urlhaus_reference": "https://urlhaus.abuse.ch/url/3951621/",
+      "url": "https://gitlab.com/brisslands/decode/-/raw/main/74L814BW31FX.exe",
+      "url_status": "online",
+      "date_added": "2026-10-18 06:12:20 UTC",
+      "threat": "malware_download",
+      "reporter": "shmulc",
+      "larted": "true",
+      "takedown_time_seconds": null,
+      "tags": [
+        "CheatSheet",
+        "exe",
+        "gitlab"
+      ]
+    },
+    {
+      "id": "3951620",
+      "urlhaus_reference": "https://urlhaus.abuse.ch/url/3951620/",
+      "url": "https://gitlab.com/sixtons/edge/-/raw/main/W52UE52XBY31.exe",
+      "url_status": "online",
+      "date_added": "2026-10-18 06:12:20 UTC",
+      "threat": "malware_download",
+      "reporter": "shmulc",
+      "larted": "true",
+      "takedown_time_seconds": null,
+      "tags": [
+        "CheatSheet",
+        "exe",
+        "gitlab"
+      ]
+    },
+    {
+      "id": "3951619",
+      "urlhaus_reference": "https://urlhaus.abuse.ch/url/3951619/",
+      "url": "https://gitlab.com/brisslands/decode/-/raw/main/505HFZIN80F5.exe",
+      "url_status": "online",
+      "date_added": "2026-10-18 06:12:19 UTC",
+      "threat": "malware_download",
+      "reporter": "shmulc",
+      "larted": "true",
+      "takedown_time_seconds": null,
+      "tags": [
+        "CheatSheet",
+        "exe",
+        "gitlab"
+      ]
+    },
+    {
+      "id": "3951613",
+      "urlhaus_reference": "https://urlhaus.abuse.ch/url/3951613/",
+      "url": "https://gitlab.com/brisslands/decode/-/raw/main/7M260NMM3NQF.exe",
+      "url_status": "online",
+      "date_added": "2026-10-18 06:12:16 UTC",
+      "threat": "malware_download",
+      "reporter": "shmulc",
+      "larted": "true",
+      "takedown_time_seconds": null,
+      "tags": [
+        "CheatSheet",
+        "exe",
+        "gitlab"
+      ]
+    },
+    {
+      "id": "3951612",
+      "urlhaus_reference": "https://urlhaus.abuse.ch/url/3951612/",
+      "url": "https://gitlab.com/sixtons/edge/-/raw/main/stage_2.exe",
+      "url_status": "online",
+      "date_added": "2026-10-18 06:12:15 UTC",
+      "threat": "malware_download",
+      "reporter": "shmulc",
+      "larted": "true",
+      "takedown_time_seconds": null,
+      "tags": [
+        "CheatSheet",
+        "exe",
+        "gitlab"
+      ]
+    },
+    {
+      "id": "3951584",
+      "urlhaus_reference": "https://urlhaus.abuse.ch/url/3951584/",
+      "url": "https://gitlab.com/geagae-group/ageagaegae/-/raw/main/enc/1/OneDrive.exe",
+      "url_status": "online",
+      "date_added": "2026-10-18 04:11:28 UTC",
+      "threat": "malware_download",
+      "reporter": "Bitsight",
+      "larted": "true",
+      "takedown_time_seconds": null,
+      "tags": [
+        "521048dd5a8917782e586ac60bc1eceb",
+        "dropped-by-remus"
+      ]
+    },
+    {
+      "id": "3950819",
+      "urlhaus_reference": "https://urlhaus.abuse.ch/url/3950819/",
+      "url": "https://gitlab.com/trackspeed/temp-spoofer-lifetime/-/raw/HEAD/Temp-Spoofer.zip",
+      "url_status": "offline",
+      "date_added": "2026-10-16 06:29:13 UTC",
+      "threat": "malware_download",
+      "reporter": "shmulc",
+      "larted": "true",
+      "takedown_time_seconds": "108857",
+      "tags": [
+        "CheatSheet",
+        "gitlab",
+        "zip"
+      ]
+    },
+    {
+      "id": "3950817",
+      "urlhaus_reference": "https://urlhaus.abuse.ch/url/3950817/",
+      "url": "https://gitlab.com/PureMatch/genshin-impact-private-cheat-with-spoofer/-/raw/HEAD/AkebiGC.exe",
+      "url_status": "offline",
+      "date_added": "2026-10-16 06:13:28 UTC",
+      "threat": "malware_download",
+      "reporter": "shmulc",
+      "larted": "true",
+      "takedown_time_seconds": "106547",
+      "tags": [
+        "CheatSheet",
+        "exe",
+        "gitlab"
+      ]
+    },
+    {
+      "id": "3950816",
+      "urlhaus_reference": "https://urlhaus.abuse.ch/url/3950816/",
+      "url": "https://gitlab.com/RickyChainz/redengine-fivem/-/raw/HEAD/Loader.exe",
+      "url_status": "offline",
+      "date_added": "2026-10-16 06:13:28 UTC",
+      "threat": "malware_download",
+      "reporter": "shmulc",
+      "larted": "true",
+      "takedown_time_seconds": "88805",
+      "tags": [
+        "CheatSheet",
+        "exe",
+        "gitlab"
+      ]
+    },
+    {
+      "id": "3950814",
+      "urlhaus_reference": "https://urlhaus.abuse.ch/url/3950814/",
+      "url": "https://gitlab.com/YoungBro/fivem-external-cheat/-/raw/HEAD/Loader.exe",
+      "url_status": "offline",
+      "date_added": "2026-10-16 06:13:28 UTC",
+      "threat": "malware_download",
+      "reporter": "shmulc",
+      "larted": "true",
+      "takedown_time_seconds": "92841",
+      "tags": [
+        "CheatSheet",
+        "exe",
+        "gitlab"
+      ]
+    }
+  ],
+  "_meta": {
+    "kind": "recorded",
+    "source": "urlhaus",
+    "endpoint": "https://urlhaus-api.abuse.ch/v1/host/ POST form {\"host\": \"{value}\"}",
+    "ioc_type": "host",
+    "queried": "gitlab.com",
+    "deliberately_wrong_key": false,
+    "deliberately_no_key": false,
+    "http_status": 200,
+    "served_by": null,
+    "recorded_on": "2026-10-18",
+    "trimmed": "kept the first 20 of 100 urls (url_count stays the real total)",
+    "note": "Recorded from the live API. API key scrubbed by exact match. Review before committing."
+  }
+}

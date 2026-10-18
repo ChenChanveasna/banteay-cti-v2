@@ -52,7 +52,9 @@ TLP_MARKING = {"clear": stix2.TLP_WHITE, "green": stix2.TLP_GREEN}
 STIX_REL = {
     "resolves-to": "resolves-to", "communicates-with": "communicates-with", "uses": "uses",
     "indicates": "indicates", "attributed-to": "attributed-to", "targets": "targets", "exploits": "targets",
-    "drops": "drops", "downloads-from": "downloads", "variant-of": "variant-of", "hosted-on": "related-to",
+    # downloads-from is "this file was downloaded from this URL" (URLhaus, ADR 0042); STIX `downloads` means
+    # the reverse (malware that fetches something), so it is exported as related-to with our name
+    "drops": "drops", "downloads-from": "related-to", "variant-of": "variant-of", "hosted-on": "related-to",
     "subtechnique-of": "subtechnique-of",      # what ATT&CK's own STIX uses; OpenCTI reads it
 }
 #: Our verdict -> STIX indicator-type-ov.

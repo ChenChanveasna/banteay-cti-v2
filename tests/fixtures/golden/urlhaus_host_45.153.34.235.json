@@ -1,0 +1,307 @@
+{
+  "query_status": "ok",
+  "urlhaus_reference": "https://urlhaus.abuse.ch/host/45.153.34.235/",
+  "host": "45.153.34.235",
+  "firstseen": "2026-10-18 06:14:28 UTC",
+  "url_count": "69",
+  "blacklists": {
+    "spamhaus_dbl": "not listed",
+    "surbl": "not listed"
+  },
+  "urls": [
+    {
+      "id": "3951763",
+      "urlhaus_reference": "https://urlhaus.abuse.ch/url/3951763/",
+      "url": "http://45.153.34.235:8765/bins/dlr.mpsl",
+      "url_status": "online",
+      "date_added": "2026-10-18 06:16:24 UTC",
+      "threat": "malware_download",
+      "reporter": "von",
+      "larted": "true",
+      "takedown_time_seconds": null,
+      "tags": [
+        "mirai"
+      ]
+    },
+    {
+      "id": "3951753",
+      "urlhaus_reference": "https://urlhaus.abuse.ch/url/3951753/",
+      "url": "http://45.153.34.235:8765/tsunami.x86",
+      "url_status": "online",
+      "date_added": "2026-10-18 06:15:11 UTC",
+      "threat": "malware_download",
+      "reporter": "von",
+      "larted": "true",
+      "takedown_time_seconds": null,
+      "tags": [
+        "mirai"
+      ]
+    },
+    {
+      "id": "3951750",
+      "urlhaus_reference": "https://urlhaus.abuse.ch/url/3951750/",
+      "url": "http://45.153.34.235:8765/r.arm",
+      "url_status": "online",
+      "date_added": "2026-10-18 06:15:10 UTC",
+      "threat": "malware_download",
+      "reporter": "von",
+      "larted": "true",
+      "takedown_time_seconds": null,
+      "tags": [
+        "mirai"
+      ]
+    },
+    {
+      "id": "3951748",
+      "urlhaus_reference": "https://urlhaus.abuse.ch/url/3951748/",
+      "url": "http://45.153.34.235:8765/m.mpsl",
+      "url_status": "online",
+      "date_added": "2026-10-18 06:15:10 UTC",
+      "threat": "malware_download",
+      "reporter": "von",
+      "larted": "true",
+      "takedown_time_seconds": null,
+      "tags": [
+        "mirai"
+      ]
+    },
+    {
+      "id": "3951747",
+      "urlhaus_reference": "https://urlhaus.abuse.ch/url/3951747/",
+      "url": "http://45.153.34.235:8765/bins/dlr.arm7",
+      "url_status": "online",
+      "date_added": "2026-10-18 06:15:10 UTC",
+      "threat": "malware_download",
+      "reporter": "von",
+      "larted": "true",
+      "takedown_time_seconds": null,
+      "tags": [
+        "mirai"
+      ]
+    },
+    {
+      "id": "3951746",
+      "urlhaus_reference": "https://urlhaus.abuse.ch/url/3951746/",
+      "url": "http://45.153.34.235:8765/poll.x86",
+      "url_status": "online",
+      "date_added": "2026-10-18 06:15:10 UTC",
+      "threat": "malware_download",
+      "reporter": "von",
+      "larted": "true",
+      "takedown_time_seconds": null,
+      "tags": [
+        "mirai"
+      ]
+    },
+    {
+      "id": "3951743",
+      "urlhaus_reference": "https://urlhaus.abuse.ch/url/3951743/",
+      "url": "http://45.153.34.235:8765/dlr.mpsl",
+      "url_status": "online",
+      "date_added": "2026-10-18 06:15:09 UTC",
+      "threat": "malware_download",
+      "reporter": "von",
+      "larted": "true",
+      "takedown_time_seconds": null,
+      "tags": [
+        "mirai"
+      ]
+    },
+    {
+      "id": "3951742",
+      "urlhaus_reference": "https://urlhaus.abuse.ch/url/3951742/",
+      "url": "http://45.153.34.235:8765/rsh.x86",
+      "url_status": "online",
+      "date_added": "2026-10-18 06:15:09 UTC",
+      "threat": "malware_download",
+      "reporter": "von",
+      "larted": "true",
+      "takedown_time_seconds": null,
+      "tags": [
+        "mirai"
+      ]
+    },
+    {
+      "id": "3951737",
+      "urlhaus_reference": "https://urlhaus.abuse.ch/url/3951737/",
+      "url": "http://45.153.34.235:8765/dlr.arm",
+      "url_status": "online",
+      "date_added": "2026-10-18 06:15:08 UTC",
+      "threat": "malware_download",
+      "reporter": "von",
+      "larted": "true",
+      "takedown_time_seconds": null,
+      "tags": [
+        "mirai"
+      ]
+    },
+    {
+      "id": "3951732",
+      "urlhaus_reference": "https://urlhaus.abuse.ch/url/3951732/",
+      "url": "http://45.153.34.235:8765/ultra.arm",
+      "url_status": "online",
+      "date_added": "2026-10-18 06:15:07 UTC",
+      "threat": "malware_download",
+      "reporter": "von",
+      "larted": "true",
+      "takedown_time_seconds": null,
+      "tags": [
+        "mirai"
+      ]
+    },
+    {
+      "id": "3951731",
+      "urlhaus_reference": "https://urlhaus.abuse.ch/url/3951731/",
+      "url": "http://45.153.34.235:8765/dlr.arm6",
+      "url_status": "online",
+      "date_added": "2026-10-18 06:15:07 UTC",
+      "threat": "malware_download",
+      "reporter": "von",
+      "larted": "true",
+      "takedown_time_seconds": null,
+      "tags": [
+        "mirai"
+      ]
+    },
+    {
+      "id": "3951730",
+      "urlhaus_reference": "https://urlhaus.abuse.ch/url/3951730/",
+      "url": "http://45.153.34.235:8765/tsunami.mpsl",
+      "url_status": "online",
+      "date_added": "2026-10-18 06:15:07 UTC",
+      "threat": "malware_download",
+      "reporter": "von",
+      "larted": "true",
+      "takedown_time_seconds": null,
+      "tags": [
+        "mirai"
+      ]
+    },
+    {
+      "id": "3951729",
+      "urlhaus_reference": "https://urlhaus.abuse.ch/url/3951729/",
+      "url": "http://45.153.34.235:8765/dlr.arm5",
+      "url_status": "online",
+      "date_added": "2026-10-18 06:15:06 UTC",
+      "threat": "malware_download",
+      "reporter": "von",
+      "larted": "true",
+      "takedown_time_seconds": null,
+      "tags": [
+        "mirai"
+      ]
+    },
+    {
+      "id": "3951728",
+      "urlhaus_reference": "https://urlhaus.abuse.ch/url/3951728/",
+      "url": "http://45.153.34.235:8765/dlr.ppc",
+      "url_status": "online",
+      "date_added": "2026-10-18 06:15:06 UTC",
+      "threat": "malware_download",
+      "reporter": "von",
+      "larted": "true",
+      "takedown_time_seconds": null,
+      "tags": [
+        "mirai"
+      ]
+    },
+    {
+      "id": "3951727",
+      "urlhaus_reference": "https://urlhaus.abuse.ch/url/3951727/",
+      "url": "http://45.153.34.235:8765/mirai.x86_64",
+      "url_status": "online",
+      "date_added": "2026-10-18 06:15:06 UTC",
+      "threat": "malware_download",
+      "reporter": "von",
+      "larted": "true",
+      "takedown_time_seconds": null,
+      "tags": [
+        "mirai"
+      ]
+    },
+    {
+      "id": "3951726",
+      "urlhaus_reference": "https://urlhaus.abuse.ch/url/3951726/",
+      "url": "http://45.153.34.235:8765/bins/dlr.sh4",
+      "url_status": "online",
+      "date_added": "2026-10-18 06:15:06 UTC",
+      "threat": "malware_download",
+      "reporter": "von",
+      "larted": "true",
+      "takedown_time_seconds": null,
+      "tags": [
+        "mirai"
+      ]
+    },
+    {
+      "id": "3951725",
+      "urlhaus_reference": "https://urlhaus.abuse.ch/url/3951725/",
+      "url": "http://45.153.34.235:8765/mirai.x86",
+      "url_status": "online",
+      "date_added": "2026-10-18 06:15:06 UTC",
+      "threat": "malware_download",
+      "reporter": "von",
+      "larted": "true",
+      "takedown_time_seconds": null,
+      "tags": [
+        "mirai"
+      ]
+    },
+    {
+      "id": "3951724",
+      "urlhaus_reference": "https://urlhaus.abuse.ch/url/3951724/",
+      "url": "http://45.153.34.235:8765/masuta.x86",
+      "url_status": "online",
+      "date_added": "2026-10-18 06:15:03 UTC",
+      "threat": "malware_download",
+      "reporter": "von",
+      "larted": "true",
+      "takedown_time_seconds": null,
+      "tags": [
+        "mirai"
+      ]
+    },
+    {
+      "id": "3951723",
+      "urlhaus_reference": "https://urlhaus.abuse.ch/url/3951723/",
+      "url": "http://45.153.34.235:8765/mirai.x86-64",
+      "url_status": "online",
+      "date_added": "2026-10-18 06:15:03 UTC",
+      "threat": "malware_download",
+      "reporter": "von",
+      "larted": "true",
+      "takedown_time_seconds": null,
+      "tags": [
+        "mirai"
+      ]
+    },
+    {
+      "id": "3951722",
+      "urlhaus_reference": "https://urlhaus.abuse.ch/url/3951722/",
+      "url": "http://45.153.34.235:8765/bins/dlr.m68k",
+      "url_status": "online",
+      "date_added": "2026-10-18 06:15:00 UTC",
+      "threat": "malware_download",
+      "reporter": "von",
+      "larted": "true",
+      "takedown_time_seconds": null,
+      "tags": [
+        "mirai"
+      ]
+    }
+  ],
+  "_meta": {
+    "kind": "recorded",
+    "source": "urlhaus",
+    "endpoint": "https://urlhaus-api.abuse.ch/v1/host/ POST form {\"host\": \"{value}\"}",
+    "ioc_type": "host",
+    "queried": "45.153.34.235",
+    "deliberately_wrong_key": false,
+    "deliberately_no_key": false,
+    "http_status": 200,
+    "served_by": null,
+    "recorded_on": "2026-10-18",
+    "trimmed": "kept the first 20 of 69 urls (url_count stays the real total)",
+    "note": "Recorded from the live API. API key scrubbed by exact match. Review before committing."
+  }
+}

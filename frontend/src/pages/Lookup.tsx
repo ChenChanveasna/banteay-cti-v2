@@ -208,7 +208,8 @@ function ExportButton({ lookupKey, format }: { lookupKey: string; format: keyof 
 }
 
 const SOURCE_NAMES: Record<string, string> = { virustotal: 'VirusTotal', abuseipdb: 'AbuseIPDB', otx: 'AlienVault OTX',
-  'shodan-internetdb': 'Shodan InternetDB', rdap: 'RDAP', nvd: 'NVD' }
+  threatfox: 'ThreatFox', urlhaus: 'URLhaus', malwarebazaar: 'MalwareBazaar', 'shodan-internetdb': 'Shodan InternetDB',
+  rdap: 'RDAP', nvd: 'NVD' }
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 
 /** Refresh asks every source that is not cooling down; the menu asks only the ones ticked (ADR 0020, 0039).

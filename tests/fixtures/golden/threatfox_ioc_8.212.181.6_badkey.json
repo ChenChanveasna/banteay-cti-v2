@@ -1,0 +1,17 @@
+{
+  "query_status": "unknown_auth_key",
+  "_meta": {
+    "kind": "recorded",
+    "source": "threatfox",
+    "endpoint": "https://threatfox-api.abuse.ch/api/v1/ POST json {\"query\": \"search_ioc\", \"search_term\": \"{value}\", \"exact_match\": true}",
+    "ioc_type": "ioc",
+    "queried": "8.212.181.6",
+    "deliberately_wrong_key": true,
+    "deliberately_no_key": false,
+    "http_status": 403,
+    "served_by": null,
+    "recorded_on": "2026-10-18",
+    "trimmed": null,
+    "note": "Recorded from the live API. API key scrubbed by exact match. Review before committing."
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "query_status": "ok",
+  "id": "3951757",
+  "urlhaus_reference": "https://urlhaus.abuse.ch/url/3951757/",
+  "url": "http://42.227.37.65:56329/bin.sh",
+  "url_status": "offline",
+  "host": "42.227.37.65",
+  "date_added": "2026-10-18 06:15:25 UTC",
+  "last_online": null,
+  "threat": "malware_download",
+  "blacklists": {
+    "spamhaus_dbl": "not listed",
+    "surbl": "not listed"
+  },
+  "reporter": "wristhulk",
+  "larted": "false",
+  "takedown_time_seconds": null,
+  "tags": [
+    "elf"
+  ],
+  "payloads": null,
+  "_meta": {
+    "kind": "recorded",
+    "source": "urlhaus",
+    "endpoint": "https://urlhaus-api.abuse.ch/v1/url/ POST form {\"url\": \"{value}\"}",
+    "ioc_type": "url",
+    "queried": "http://42.227.37.65:56329/bin.sh",
+    "deliberately_wrong_key": false,
+    "deliberately_no_key": false,
+    "http_status": 200,
+    "served_by": null,
+    "recorded_on": "2026-10-18",
+    "trimmed": null,
+    "note": "Recorded from the live API. API key scrubbed by exact match. Review before committing."
+  }
+}

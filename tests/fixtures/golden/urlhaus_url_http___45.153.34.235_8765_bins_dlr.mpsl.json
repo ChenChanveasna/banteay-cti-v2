@@ -1,0 +1,51 @@
+{
+  "query_status": "ok",
+  "id": "3951763",
+  "urlhaus_reference": "https://urlhaus.abuse.ch/url/3951763/",
+  "url": "http://45.153.34.235:8765/bins/dlr.mpsl",
+  "url_status": "online",
+  "host": "45.153.34.235",
+  "date_added": "2026-10-18 06:16:24 UTC",
+  "last_online": null,
+  "threat": "malware_download",
+  "blacklists": {
+    "spamhaus_dbl": "not listed",
+    "surbl": "not listed"
+  },
+  "reporter": "von",
+  "larted": "true",
+  "takedown_time_seconds": null,
+  "tags": [
+    "mirai"
+  ],
+  "payloads": [
+    {
+      "firstseen": "2026-10-18",
+      "filename": "dlr.mpsl",
+      "file_type": "elf",
+      "response_size": "2032",
+      "response_md5": "aa34cf52ab812051405f69535e675a62",
+      "response_sha256": "fa1da8069e6822835ba9e1d41a642db3aaa2f48d91fbda951ce8d0844c6ddbe2",
+      "urlhaus_download": "https://urlhaus-api.abuse.ch/v1/download/fa1da8069e6822835ba9e1d41a642db3aaa2f48d91fbda951ce8d0844c6ddbe2/",
+      "signature": null,
+      "virustotal": null,
+      "imphash": null,
+      "ssdeep": "48:UQ2oPnuDS3E6df9H+SMTLWPkeTwWDYFCXp:UQxnuu3f9eSoLW7Tw2v5",
+      "tlsh": "0C41F2591FD01F33EDA6CC36464A2B5639CC842FA16B23965234DD60BD3E604E7D38E8"
+    }
+  ],
+  "_meta": {
+    "kind": "recorded",
+    "source": "urlhaus",
+    "endpoint": "https://urlhaus-api.abuse.ch/v1/url/ POST form {\"url\": \"{value}\"}",
+    "ioc_type": "url",
+    "queried": "http://45.153.34.235:8765/bins/dlr.mpsl",
+    "deliberately_wrong_key": false,
+    "deliberately_no_key": false,
+    "http_status": 200,
+    "served_by": null,
+    "recorded_on": "2026-10-18",
+    "trimmed": null,
+    "note": "Recorded from the live API. API key scrubbed by exact match. Review before committing."
+  }
+}

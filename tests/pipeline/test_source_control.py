@@ -76,7 +76,7 @@ def test_switching_off_keeps_the_stored_answer_but_stops_refreshing_it(db: Sessi
 
 def test_every_supporting_source_off_is_unsupported_with_a_reason(db: Session):
     net = FakeNetwork()
-    for slug in ("virustotal", "abuseipdb", "otx", "shodan-internetdb", "rdap"):
+    for slug in ("virustotal", "abuseipdb", "otx", "threatfox", "urlhaus", "shodan-internetdb", "rdap"):
         switch(db, slug, False)
     r = run(db, "154.23.182.117", net)
     assert r.status == "unsupported" and "switched off by an admin" in r.message and not net.requests
@@ -125,7 +125,7 @@ def test_choosing_sources_asks_only_those_and_records_the_rest_as_left_out(db: S
     r = run(db, "154.23.182.117", net, only={"virustotal"})
     assert net.counts[VT] >= 1 and net.counts[OTX] == 0 and net.counts["api.abuseipdb.com"] == 0
     assert not_asked(r) == {"otx": "excluded", "abuseipdb": "excluded", "shodan-internetdb": "excluded",
-                            "rdap": "excluded"}
+                            "rdap": "excluded", "threatfox": "excluded", "urlhaus": "excluded"}
     assert r.casefile.last_job and r.job_id is not None
     notes = [f.text for f in assess(r.casefile.as_dict()).findings]
     assert any("AlienVault OTX was not asked: it was left out of this search" in t for t in notes)

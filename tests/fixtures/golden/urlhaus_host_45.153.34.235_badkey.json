@@ -1,0 +1,17 @@
+{
+  "query_status": "unknown_auth_key",
+  "_meta": {
+    "kind": "recorded",
+    "source": "urlhaus",
+    "endpoint": "https://urlhaus-api.abuse.ch/v1/host/ POST form {\"host\": \"{value}\"}",
+    "ioc_type": "host",
+    "queried": "45.153.34.235",
+    "deliberately_wrong_key": true,
+    "deliberately_no_key": false,
+    "http_status": 403,
+    "served_by": null,
+    "recorded_on": "2026-10-18",
+    "trimmed": null,
+    "note": "Recorded from the live API. API key scrubbed by exact match. Review before committing."
+  }
+}

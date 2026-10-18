@@ -1,0 +1,40 @@
+{
+  "query_status": "ok",
+  "data": [
+    {
+      "id": "1972348",
+      "ioc": "019a454a178d7c22cb9770d5722c1873",
+      "threat_type": "payload",
+      "threat_type_desc": "Indicator that identifies a malware sample (payload)",
+      "ioc_type": "md5_hash",
+      "ioc_type_desc": "MD5 hash of a malware sample (payload)",
+      "malware": "win.valley_rat",
+      "malware_printable": "ValleyRAT",
+      "malware_alias": "Winos",
+      "malware_malpedia": "https://malpedia.caad.fkie.fraunhofer.de/details/win.valley_rat",
+      "confidence_level": 95,
+      "is_compromised": false,
+      "first_seen": "2026-10-18 06:28:35 UTC",
+      "last_seen": null,
+      "reference": null,
+      "reporter": "Grim",
+      "sightings": 1,
+      "tags": null,
+      "malware_samples": []
+    }
+  ],
+  "_meta": {
+    "kind": "recorded",
+    "source": "threatfox",
+    "endpoint": "https://threatfox-api.abuse.ch/api/v1/ POST json {\"query\": \"search_ioc\", \"search_term\": \"{value}\", \"exact_match\": true}",
+    "ioc_type": "ioc",
+    "queried": "019a454a178d7c22cb9770d5722c1873",
+    "deliberately_wrong_key": false,
+    "deliberately_no_key": false,
+    "http_status": 200,
+    "served_by": null,
+    "recorded_on": "2026-10-18",
+    "trimmed": null,
+    "note": "Recorded from the live API. API key scrubbed by exact match. Review before committing."
+  }
+}

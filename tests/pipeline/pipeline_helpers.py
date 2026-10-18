@@ -94,6 +94,8 @@ class FakeNetwork:
             return httpx.Response(status, json={"error": {"message": "injected failure"}, "errors": [{"detail": "injected"}]},
                                   headers={"retry-after": "30"} if status == 429 else {})
         path = request.url.path
+        if host.endswith("abuse.ch"):
+            return _abusech(request)
         if request.url.path.endswith(".xml") or "rss" in request.url.path:
             xml = {"ransomware.live": "ransomware-live_rss_feed.xml", "ransomlook.io": "ransomlook_rss_feed.xml",
                    "talosintelligence.com": "cisco-talos_rss_feed.xml",
@@ -147,11 +149,38 @@ class FakeNetwork:
         return set(self.counts)
 
 
+def _abusech(request: httpx.Request) -> httpx.Response:
+    """ThreatFox, URLhaus, MalwareBazaar: one URL each, the question in the POST body. A value with no
+    recording gets the real "nothing found" answer (HTTP 200), as the live services do."""
+    import urllib.parse
+
+    host, path = request.url.host, request.url.path
+    if host.startswith("threatfox"):
+        body = json.loads(request.content or b"{}")
+        kind = "ioc_wildcard" if body.get("query") == "search_ioc" and body.get("exact_match") is False else \
+               "ioc" if body.get("query") == "search_ioc" else "hash"
+        value, missing = body.get("search_term") or body.get("hash") or "", {"query_status": "no_result", "data": "Your search did not yield any results"}
+        name = f"threatfox_{kind}_{value}"
+    else:
+        form = dict(urllib.parse.parse_qsl(request.content.decode()))
+        if host.startswith("mb-api"):
+            value, missing, name = form.get("hash", ""), {"query_status": "hash_not_found"}, f"malwarebazaar_file_{form.get('hash', '')}"
+        else:
+            kind = path.strip("/").split("/")[-1]
+            value = form.get("url") or form.get("host") or form.get("sha256_hash") or form.get("md5_hash") or ""
+            missing, name = {"query_status": "no_results"}, f"urlhaus_{kind}_{value}"
+    safe = "".join(c if c.isalnum() or c in "._-" else "_" for c in name)[:200]
+    fixture = GOLDEN / f"{safe}.json"
+    return httpx.Response(200, json=golden(fixture.name) if fixture.is_file() else missing)
+
+
 def keys(**present: str):
     """A `key_for` that returns the given keys by env var name and '' for the rest."""
     table = {"VIRUSTOTAL_API_KEY": present.get("vt", ""), "ABUSEIPDB_API_KEY": present.get("abuse", ""),
-             "OTX_API_KEY": present.get("otx", "")}
+             "OTX_API_KEY": present.get("otx", ""), "ABUSECH_API_KEY": present.get("abusech", "")}
     return lambda env: table.get(env, "")
 
 
 ALL_KEYS = keys(vt="k-vt", abuse="k-abuse", otx="k-otx")
+#: Every key, abuse.ch's too (ThreatFox, URLhaus, MalwareBazaar).
+EVERY_KEY = keys(vt="k-vt", abuse="k-abuse", otx="k-otx", abusech="k-abusech")

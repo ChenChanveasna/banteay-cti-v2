@@ -75,7 +75,7 @@ def test_a_source_that_hangs_is_cut_off_and_the_others_still_answer(db: Session,
     phases["total"] = time.perf_counter() - started
     assert 0.3 <= phases["fan_out"] < 0.6, f"fan-out not cut at the 0.3 s timeout: {phases}"
     assert phases["total"] < 1.5, f"the lookup waited for the hung source: {phases}"
-    assert r.plan == {"virustotal": "requested", "otx": "requested", "rdap": "requested"}
+    assert r.plan == {"virustotal": "requested", "otx": "requested", "rdap": "requested", "threatfox": "no_key", "urlhaus": "no_key"}
     statuses = {s: e["level"] for s in ("otx",) for e in db.get(Job, r.job_id).events if e["source"] == s}
     assert statuses == {"otx": "error"}
     assert any("did not finish within 0.3s" in e["message"] for e in db.get(Job, r.job_id).events)

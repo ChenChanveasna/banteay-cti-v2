@@ -1,0 +1,43 @@
+{
+  "query_status": "ok",
+  "data": [
+    {
+      "id": "1972358",
+      "ioc": "8.212.181.6:80",
+      "threat_type": "botnet_cc",
+      "threat_type_desc": "Indicator that identifies a botnet command&control server (C&C)",
+      "ioc_type": "ip:port",
+      "ioc_type_desc": "ip:port combination that is used for botnet Command&control (C&C)",
+      "malware": "win.cobalt_strike",
+      "malware_printable": "Cobalt Strike",
+      "malware_alias": "Agentemis,BEACON,CobaltStrike,cobeacon",
+      "malware_malpedia": "https://malpedia.caad.fkie.fraunhofer.de/details/win.cobalt_strike",
+      "confidence_level": 100,
+      "is_compromised": false,
+      "first_seen": "2026-10-18 06:36:30 UTC",
+      "last_seen": null,
+      "reference": null,
+      "reporter": "abuse_ch",
+      "sightings": 1,
+      "tags": [
+        "CobaltStrike",
+        "cs-watermark-666666666"
+      ],
+      "malware_samples": []
+    }
+  ],
+  "_meta": {
+    "kind": "recorded",
+    "source": "threatfox",
+    "endpoint": "https://threatfox-api.abuse.ch/api/v1/ POST json {\"query\": \"search_ioc\", \"search_term\": \"{value}\", \"exact_match\": false}",
+    "ioc_type": "ioc_wildcard",
+    "queried": "8.212.181.6",
+    "deliberately_wrong_key": false,
+    "deliberately_no_key": false,
+    "http_status": 200,
+    "served_by": null,
+    "recorded_on": "2026-10-18",
+    "trimmed": null,
+    "note": "Recorded from the live API. API key scrubbed by exact match. Review before committing."
+  }
+}

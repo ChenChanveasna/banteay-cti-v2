@@ -1,0 +1,42 @@
+{
+  "query_status": "ok",
+  "data": [
+    {
+      "id": "1972360",
+      "ioc": "bociljp.online",
+      "threat_type": "payload_delivery",
+      "threat_type_desc": "Indicator that identifies a malware distribution server (payload delivery)",
+      "ioc_type": "domain",
+      "ioc_type_desc": "Domain name that delivers a malware payload",
+      "malware": "js.clearfake",
+      "malware_printable": "ClearFake",
+      "malware_alias": null,
+      "malware_malpedia": "https://malpedia.caad.fkie.fraunhofer.de/details/js.clearfake",
+      "confidence_level": 100,
+      "is_compromised": false,
+      "first_seen": "2026-10-18 06:39:03 UTC",
+      "last_seen": null,
+      "reference": null,
+      "reporter": "threatcat_ch",
+      "sightings": 1,
+      "tags": [
+        "ClearFake"
+      ],
+      "malware_samples": []
+    }
+  ],
+  "_meta": {
+    "kind": "recorded",
+    "source": "threatfox",
+    "endpoint": "https://threatfox-api.abuse.ch/api/v1/ POST json {\"query\": \"search_ioc\", \"search_term\": \"{value}\", \"exact_match\": true}",
+    "ioc_type": "ioc",
+    "queried": "bociljp.online",
+    "deliberately_wrong_key": false,
+    "deliberately_no_key": false,
+    "http_status": 200,
+    "served_by": null,
+    "recorded_on": "2026-10-18",
+    "trimmed": null,
+    "note": "Recorded from the live API. API key scrubbed by exact match. Review before committing."
+  }
+}

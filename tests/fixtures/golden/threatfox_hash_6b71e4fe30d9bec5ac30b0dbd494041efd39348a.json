@@ -1,0 +1,18 @@
+{
+  "query_status": "illegal_hash",
+  "data": "You did provide an illegal hash (must be MD5 or SHA256 hash)",
+  "_meta": {
+    "kind": "recorded",
+    "source": "threatfox",
+    "endpoint": "https://threatfox-api.abuse.ch/api/v1/ POST json {\"query\": \"search_hash\", \"hash\": \"{value}\"}",
+    "ioc_type": "hash",
+    "queried": "6b71e4fe30d9bec5ac30b0dbd494041efd39348a",
+    "deliberately_wrong_key": false,
+    "deliberately_no_key": false,
+    "http_status": 200,
+    "served_by": null,
+    "recorded_on": "2026-10-18",
+    "trimmed": null,
+    "note": "Recorded from the live API. API key scrubbed by exact match. Review before committing."
+  }
+}

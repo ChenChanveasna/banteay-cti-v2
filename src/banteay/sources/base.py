@@ -190,16 +190,20 @@ class Reply:
 
 def _send(
     spec: SourceSpec, client: httpx.Client | None, url: str, *, headers: dict[str, str],
-    params: dict[str, Any] | None,
+    params: dict[str, Any] | None, json_body: dict[str, Any] | None = None, form: dict[str, str] | None = None,
 ) -> tuple[httpx.Response, int] | Observation:
-    """One timed GET. The response and its latency, or a ready-made `error` non-answer when none
+    """One timed GET - or a POST, when there is a body (`json_body` or `form`: abuse.ch takes its
+    lookups that way). The response and its latency, or a ready-made `error` non-answer when none
     arrived (timeout, connection failure). Never raises and never logs the headers."""
     started = time.perf_counter()
     owned = client is None
     timeout = spec.timeout_seconds or settings.http_timeout_seconds
     active = client or httpx.Client(timeout=timeout)
     try:
-        response = active.get(url, headers=headers, params=params, timeout=timeout)
+        if json_body is None and form is None:
+            response = active.get(url, headers=headers, params=params, timeout=timeout)
+        else:
+            response = active.post(url, headers=headers, params=params, json=json_body, data=form, timeout=timeout)
     except httpx.TimeoutException:
         return non_answer(spec, "error", f"{spec.name} did not answer within {timeout:g}s.",
                           latency_ms=int((time.perf_counter() - started) * 1000), is_live=True)
@@ -224,10 +228,13 @@ def fetch_json(
     *,
     headers: dict[str, str],
     params: dict[str, Any] | None = None,
+    json_body: dict[str, Any] | None = None,
+    form: dict[str, str] | None = None,
 ) -> Reply | Observation:
-    """One GET, decoded as JSON (`body` is None when it is not JSON). A `Reply` for any response
-    that arrived, whatever its status; an `error` non-answer when none did."""
-    sent = _send(spec, client, url, headers=headers, params=params)
+    """One GET (a POST when `json_body` or `form` is given), decoded as JSON (`body` is None when it
+    is not JSON). A `Reply` for any response that arrived, whatever its status; an `error` non-answer
+    when none did."""
+    sent = _send(spec, client, url, headers=headers, params=params, json_body=json_body, form=form)
     if isinstance(sent, Observation):
         return sent
     response, latency = sent

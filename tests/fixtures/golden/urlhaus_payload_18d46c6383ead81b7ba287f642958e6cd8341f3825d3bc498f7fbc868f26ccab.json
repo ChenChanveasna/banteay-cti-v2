@@ -1,0 +1,51 @@
+{
+  "query_status": "ok",
+  "md5_hash": "3159bf011d2ffce3ace9cdd030e93a16",
+  "sha256_hash": "18d46c6383ead81b7ba287f642958e6cd8341f3825d3bc498f7fbc868f26ccab",
+  "file_type": "elf",
+  "file_size": "1368440",
+  "signature": null,
+  "firstseen": "2026-10-18 06:33:56",
+  "lastseen": null,
+  "url_count": "2",
+  "urlhaus_download": "https://urlhaus-api.abuse.ch/v1/download/18d46c6383ead81b7ba287f642958e6cd8341f3825d3bc498f7fbc868f26ccab/",
+  "virustotal": null,
+  "imphash": null,
+  "ssdeep": "24576:aNJQKso8M1ZP7B8mNgnXDMOTS9yWwAQxe+90MGwC:TK15lJNgnXDMxVHZw",
+  "tlsh": "T1F7556D59A2F3F2FCD146D1305397EA625931743621327DBF22C8DA322EB6DD01369B",
+  "magika": "elf",
+  "urls": [
+    {
+      "url_id": "3947512",
+      "url": "http://176.65.139.169/bot.x86_64",
+      "url_status": "online",
+      "urlhaus_reference": "https://urlhaus.abuse.ch/url/3947512/",
+      "filename": null,
+      "firstseen": "2026-10-18",
+      "lastseen": null
+    },
+    {
+      "url_id": "3947515",
+      "url": "http://176.65.139.169/x86_64",
+      "url_status": "online",
+      "urlhaus_reference": "https://urlhaus.abuse.ch/url/3947515/",
+      "filename": null,
+      "firstseen": "2026-10-18",
+      "lastseen": null
+    }
+  ],
+  "_meta": {
+    "kind": "recorded",
+    "source": "urlhaus",
+    "endpoint": "https://urlhaus-api.abuse.ch/v1/payload/ POST form {\"sha256_hash\": \"{value}\"}",
+    "ioc_type": "payload",
+    "queried": "18d46c6383ead81b7ba287f642958e6cd8341f3825d3bc498f7fbc868f26ccab",
+    "deliberately_wrong_key": false,
+    "deliberately_no_key": false,
+    "http_status": 200,
+    "served_by": null,
+    "recorded_on": "2026-10-18",
+    "trimmed": null,
+    "note": "Recorded from the live API. API key scrubbed by exact match. Review before committing."
+  }
+}

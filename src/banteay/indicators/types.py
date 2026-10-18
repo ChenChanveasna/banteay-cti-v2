@@ -120,7 +120,7 @@ class RelType(StrEnum):
     PART_OF = "part-of"                    # ip -> cidr | asn
     COMMUNICATES_WITH = "communicates-with"  # file -> domain | ip | url
     DROPS = "drops"                        # file -> file
-    DOWNLOADS_FROM = "downloads-from"      # file -> url
+    DOWNLOADS_FROM = "downloads-from"      # file -> url (the file was downloaded from that URL)
     CONTAINS = "contains"                  # file -> file | indicator
     MENTIONS = "mentions"                  # report -> anything
     USES = "uses"                          # actor | malware | file -> technique | tool | malware

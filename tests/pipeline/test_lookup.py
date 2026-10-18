@@ -51,7 +51,8 @@ def test_a_first_lookup_queries_the_sources_that_support_it_and_says_so(db: Sess
     assert r.status == "fetched" and r.job_id and "Queried 3 sources" in r.message
     assert net.hosts() == {"www.virustotal.com", "otx.alienvault.com", "rdap.verisign.com"}, \
         "AbuseIPDB and Shodan InternetDB do not answer for domains"
-    assert r.plan == {"virustotal": "requested", "otx": "requested", "rdap": "requested"}
+    assert r.plan == {"virustotal": "requested", "otx": "requested", "rdap": "requested",
+                      "threatfox": "no_key", "urlhaus": "no_key"}, "no abuse.ch key in ALL_KEYS: asked for nothing (ADR 0042)"
 
 
 def test_the_case_file_carries_the_verdict_and_every_reason(db: Session):
@@ -115,9 +116,10 @@ def test_the_job_records_what_each_source_did(db: Session):
     r = run(db, "facaai3.com", FakeNetwork())
     job = db.get(Job, r.job_id)
     assert (job.kind, job.status, job.query) == ("lookup", "completed", "domain:facaai3.com")
-    assert job.parameters["live"] is True and job.parameters["sources"] == {"otx": "ok", "virustotal": "ok", "rdap": "ok"}
+    assert job.parameters["live"] is True and job.parameters["sources"] == {"otx": "ok", "virustotal": "ok", "rdap": "ok",
+                                                                         "threatfox": "no_key", "urlhaus": "no_key"}
     assert job.items_fetched == 3 and job.relationships_created >= 6 and job.errors_count == 0 and job.duration_ms is not None
-    assert {e["source"] for e in job.events} == {"virustotal", "otx", "rdap"}
+    assert {e["source"] for e in job.events} == {"virustotal", "otx", "rdap", "threatfox", "urlhaus"}
     assert db.execute(text("select raw_input, ioc_type, status from job_targets")).one() == ("facaai3.com", "domain", "done")
 
 
@@ -292,7 +294,7 @@ def test_with_no_keys_only_otx_answers_and_no_key_is_never_stored(db: Session):
     net = FakeNetwork()
     r = run(db, "facaai3.com", net, key_for=keys())
     assert net.hosts() == {"otx.alienvault.com", "rdap.verisign.com"}
-    assert r.plan == {"virustotal": "no_key", "otx": "requested", "rdap": "requested"}
+    assert r.plan == {"virustotal": "no_key", "otx": "requested", "rdap": "requested", "threatfox": "no_key", "urlhaus": "no_key"}
     assert sorted(s["source"] for s in r.casefile.sources) == ["otx", "rdap"]
     assert db.execute(text("select count(*) from source_observations o join sources s on s.id = o.source_id where s.slug = 'virustotal'")).scalar() == 0
     assert r.casefile.aggregate.verdict == "malicious", "zero-key mode still produces an answer (ADR 0003)"

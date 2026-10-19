@@ -17,6 +17,7 @@ from sqlalchemy import select
 from banteay.api.routes import intel
 from banteay.db.models import AuditLog
 from banteay.pipeline import llm
+from banteay.repository.reports import upsert_report
 
 pytestmark = [pytest.mark.db]
 URL = "/api/v1/analysis/llm"
@@ -37,7 +38,7 @@ def model(monkeypatch: pytest.MonkeyPatch) -> list[dict]:
             {"finish_reason": "stop", "message": {"role": "assistant", "content": json.dumps(answer)}}]})
 
     client = httpx.Client(transport=httpx.MockTransport(handle))
-    monkeypatch.setattr(intel, "summarise", lambda case: llm.summarise(case, client=client))
+    monkeypatch.setattr(intel, "summarise", lambda case, passages=None: llm.summarise(case, passages, client=client))
     llm._CACHE.clear()
     return calls
 
@@ -60,6 +61,25 @@ def test_without_a_key_the_rules_assessment_is_returned(api: Api, monkeypatch: p
     api.as_("ana").get("/api/v1/lookup", params={"q": "facaai3.com"})
     body = api.as_("ana").post(URL, json={"q": "facaai3.com"}).json()
     assert body["status"] == "no_key" and body["assessment"]["engine"] == "rules"
+
+
+def test_passages_go_to_the_model_and_come_back_with_or_without_a_key(api: Api, model: list[dict],
+                                                                      monkeypatch: pytest.MonkeyPatch):
+    """ADR 0044: OTX names APT-Q-27 for facaai3.com; a stored report that mentions the actor is a passage."""
+    api.user("ana", "analyst")
+    api.as_("ana").get("/api/v1/lookup", params={"q": "facaai3.com"})
+    upsert_report(api.db, url="https://example.org/apt-q-27", title="Silver Fox again", source_id=None,
+                  summary="APT-Q-27 targeted ministries.", excerpt="APT-Q-27 targeted ministries.")
+    upsert_report(api.db, url="https://example.org/amber", title="Partner note", source_id=None, tlp="amber",
+                  summary="APT-Q-27 detail.", excerpt="APT-Q-27 detail.")
+    body = api.as_("ana").post(URL, json={"q": "facaai3.com"}).json()
+    assert [(p["id"], p["title"], p["matched"]) for p in body["passages"]] == [(1, "Silver Fox again", ["APT-Q-27"])]
+    assert "passage:1" in model[0]["messages"][1]["content"] and "Partner note" not in model[0]["messages"][1]["content"]
+
+    monkeypatch.setattr(intel, "summarise", llm.summarise)
+    monkeypatch.delenv("DEEPSEEK_API_KEY", raising=False)
+    body = api.as_("ana").post(URL, json={"q": "facaai3.com"}).json()
+    assert body["status"] == "no_key" and body["passages"][0]["title"] == "Silver Fox again"   # the offline part
 
 
 def test_viewers_and_anonymous_callers_may_not_ask(api: Api, model: list[dict]):

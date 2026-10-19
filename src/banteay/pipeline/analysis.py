@@ -580,6 +580,7 @@ def evidence_ids(case: dict[str, Any]) -> set[str]:
     known |= {f"warninglist:{w['name']}" for w in case.get("warninglists", [])}
     known |= {f"analyst:{v['id']}"} if (v := (case.get("analyst") or {}).get("verdict")) else set()
     known |= {f"source:{e['source']}" for e in (case.get("last_job") or {}).get("events") or [] if e.get("source")}
+    known |= {f"passage:{p['id']}" for p in case.get("passages") or []}   # the AI summary's (ADR 0044)
     return known
 
 

@@ -20,7 +20,7 @@ import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome'
 import ArrowDropDownIcon from '@mui/icons-material/ArrowDropDown'
 import { Link, useSearchParams } from 'react-router-dom'
 import { ApiError, request, safeUrl, token } from '../api'
-import type { Analyst, Assessment, CaseFile, Decay, LlmSummary, LookupResult } from '../api'
+import type { Analyst, Assessment, CaseFile, Decay, LlmSummary, LookupResult, Passage } from '../api'
 import AnalystPanel from './AnalystPanel'
 import { useAuth } from '../auth'
 import { typeColor } from '../theme'
@@ -275,16 +275,18 @@ function CaseFileView({ c, message, busy, cooldown, canRefresh, onRefresh, asses
   const problems = (c.last_job?.events ?? []).filter((e) => e.level !== 'info')
   // AI summary (ADR 0036): written by DeepSeek, checked against this case file; the server falls back to
   // the rules and says why. Kept per indicator, so opening another one shows its own assessment again.
-  const [ai, setAi] = useState<{ key: string; busy: boolean; note: string; assessment: Assessment | null }>(
-    { key: '', busy: false, note: '', assessment: null })
+  const [ai, setAi] = useState<{ key: string; busy: boolean; note: string; assessment: Assessment | null;
+    passages: Passage[] }>({ key: '', busy: false, note: '', assessment: null, passages: [] })
   const mine = ai.key === ind.lookup_key
   const shown = (mine && ai.assessment) || assessment
   const askAi = () => {
     const key = ind.lookup_key
-    setAi({ key, busy: true, note: '', assessment: null })
+    setAi({ key, busy: true, note: '', assessment: null, passages: [] })
     request<LlmSummary>('/analysis/llm', { method: 'POST', body: JSON.stringify({ q: key }) })
-      .then((r) => setAi({ key, busy: false, note: r.status === 'ok' ? '' : r.message, assessment: r.assessment }))
-      .catch((e) => setAi({ key, busy: false, note: e instanceof ApiError ? e.message : String(e), assessment: null }))
+      .then((r) => setAi({ key, busy: false, note: r.status === 'ok' ? '' : r.message, assessment: r.assessment,
+        passages: r.passages ?? [] }))
+      .catch((e) => setAi({ key, busy: false, note: e instanceof ApiError ? e.message : String(e), assessment: null,
+        passages: [] }))
   }
 
   return (
@@ -395,6 +397,26 @@ function CaseFileView({ c, message, busy, cooldown, canRefresh, onRefresh, asses
             {shown.recommendations.map((r, i) => <li key={i}><Typography variant="body2">
               <b>{r.action}</b> — {r.why}</Typography></li>)}
           </ul>
+        </>}
+        {mine && ai.passages.length > 0 && <>
+          <Tooltip title={'Found in the database by searching for the names in this case file (ADR 0044). A report '
+            + 'that only mentions a name may be about a namesake or another campaign.'}>
+            <Typography variant="subtitle2" sx={{ mt: 1 }}>
+              {shown.engine === 'llm' ? 'Passages given to the model' : 'Related passages'}</Typography>
+          </Tooltip>
+          {ai.passages.map((p) => <Box key={p.id} sx={{ mt: 0.75 }}>
+            <Typography variant="body2">
+              [{p.id}] {safeUrl(p.url)
+                ? <MuiLink href={safeUrl(p.url)} target="_blank" rel="noopener noreferrer">{p.title}</MuiLink> : p.title}
+              <Typography component="span" variant="caption" color="text.secondary">
+                {' '}· {p.publisher}{p.published_at ? ` · ${p.published_at.slice(0, 10)}` : ''} · {p.kind === 'entity'
+                  ? 'reference text' : p.linked ? 'names this indicator' : `mentions ${p.matched.join(', ') || 'a name'}`}
+              </Typography>
+            </Typography>
+            <Typography variant="caption" color="text.secondary" component="div"
+              sx={{ display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+              {p.text}</Typography>
+          </Box>)}
         </>}
       </Section>}
 

@@ -108,8 +108,9 @@ def test_findings_the_case_file_cannot_back_are_dropped_and_said_why():
     ]}
     r = llm.summarise(CASE, client=FakeModel(answer).client)
     assert r.status == "ok" and len(r.assessment.findings) == 3
-    assert [d.split(":")[0] for d in r.dropped] == ["finding cites source", "finding names 203.0.113.99, not in the case file",
-                                                    "finding names CVE-2024-3400, not in the case file", "finding without evidence"]
+    assert [d.split(":")[0] for d in r.dropped] == [
+        "finding cites source", "finding names 203.0.113.99, not in the case file or a passage it cites",
+        "finding names CVE-2024-3400, not in the case file or a passage it cites", "finding without evidence"]
 
 
 def test_a_summary_naming_something_invented_rejects_the_whole_answer():
@@ -251,3 +252,60 @@ def test_the_same_case_file_is_paid_for_once():
     assert len(model.calls) == 2
 
 
+
+
+# ================================================================== passages (ADR 0044)
+def passage(id: int, text: str, *, tlp: str = "clear", linked: bool = False, title: str = "Silver Fox again") -> dict:
+    return {"id": id, "kind": "report", "report_id": 40 + id, "title": title, "publisher": "Cisco Talos",
+            "published_at": "2026-10-01T00:00:00+00:00", "url": f"https://example.org/{id}", "tlp": tlp,
+            "linked": linked, "matched": ["APT-Q-27"], "text": text}
+
+
+PASSAGES = [passage(1, "APT-Q-27 also used kvsvc[.]top as a C2 in 2025, with 3 loaders.")]
+
+
+def test_passages_are_sent_as_data_with_their_ids_and_restricted_ones_are_not():
+    model = FakeModel()
+    llm.summarise(CASE, [*PASSAGES, passage(2, "partner-only detail", tlp="amber")], client=model.client)
+    text = sent(model)
+    sent_case = json.loads(text.split("<case_file>\n")[1].split("\n</case_file>")[0])
+    assert [p["id"] for p in sent_case["passages"]] == [1] and "passage:1" in text
+    assert sent_case["passages"][0]["linked"] is False and sent_case["passages"][0]["matched"] == ["APT-Q-27"]
+    assert "partner-only" not in text and "passage:2" not in text and "url" not in sent_case["passages"][0]
+
+
+def test_an_indicator_from_a_passage_may_be_named_only_by_a_finding_that_cites_it():
+    answer = {**GOOD, "findings": GOOD["findings"] + [
+        {"kind": "fact", "text": "Talos reports APT-Q-27 also used kvsvc[.]top with 3 loaders.", "evidence": ["passage:1"]},
+        {"kind": "judgment", "text": "The actor reuses kvsvc.top.", "evidence": ["entity:2"]},
+        {"kind": "fact", "text": "A report covers it.", "evidence": ["passage:7"]},
+    ]}
+    r = llm.summarise(CASE, PASSAGES, client=FakeModel(answer).client)
+    assert r.status == "ok" and len(r.assessment.findings) == 4 and r.assessment.findings[3].evidence == ("passage:1",)
+    assert [d.split(":")[0] for d in r.dropped] == [
+        "finding names kvsvc.top, not in the case file or a passage it cites", "finding cites passage"]
+    assert validate(r.assessment, {**CASE, "passages": PASSAGES}) == []
+
+
+def test_a_summary_may_not_name_what_only_a_passage_contains():
+    answer = {**GOOD, "summary": "facaai3.com is malicious and shares an actor with kvsvc.top."}
+    r = llm.summarise(CASE, PASSAGES, client=FakeModel(answer).client)
+    assert r.status == "invalid" and "kvsvc.top" in r.dropped[0]
+
+
+def test_a_number_from_a_cited_passage_is_backed_and_passages_are_counted():
+    answer = {**GOOD, "findings": GOOD["findings"] + [
+        {"kind": "fact", "text": "Talos counted 3 loaders.", "evidence": ["passage:1"]},
+        {"kind": "fact", "text": "Talos counted 5 loaders.", "evidence": ["passage:1"]},
+    ]}
+    model = FakeModel(answer)
+    r = llm.summarise(CASE, PASSAGES, client=model.client)
+    assert len(r.assessment.findings) == 4 and [d.split(",")[0] for d in r.dropped] == ["finding uses 5"]
+
+
+def test_different_passages_are_a_different_question():
+    model = FakeModel()
+    llm.summarise(CASE, PASSAGES, client=model.client)
+    llm.summarise(CASE, PASSAGES, client=model.client)
+    llm.summarise(CASE, [passage(1, "Another text.")], client=model.client)
+    assert len(model.calls) == 2

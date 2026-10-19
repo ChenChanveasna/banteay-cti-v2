@@ -31,6 +31,7 @@ from ...pipeline import (
 from ...pipeline.analysis import assessment_for
 from ...pipeline.graph import graph_for
 from ...pipeline.llm import summarise
+from ...pipeline.passages import passages_for
 from ...repository.neighbourhood import GraphQueryError
 from ...repository.users import record_search, search_history
 from ..deps import ApiContext, ApiError, SafeStr, audit, get_ctx, require
@@ -142,6 +143,8 @@ def llm_analysis_route(body: SummaryRequest, request: Request,
     (`status` says which and why). The model is called after the database session is closed."""
     with ctx.session_scope() as session:
         result = assessment_for(session, clean_query(body.q), now=ctx.clock())
+        # ADR 0044: report and reference text about the names in the case file, found in the database
+        passages = json_safe(passages_for(session, result.case)) if result.case is not None else []
     if result.status == "not_found":
         raise ApiError(404, "not_found", result.message)
     if result.status == "unsupported":
@@ -149,11 +152,13 @@ def llm_analysis_route(body: SummaryRequest, request: Request,
     assert result.assessment is not None and result.case is not None
     if result.problems:
         raise ApiError(500, "assessment_invalid", "The assessment failed its own evidence check and was not shown.")
-    out = summarise(result.case)
+    out = summarise(result.case, passages)
     audit(ctx, request, user, "analysis.llm", target=result.assessment.subject[:200],
           outcome="ok" if out.status == "ok" else "failed",
-          detail={"status": out.status, "model": out.model, "dropped": len(out.dropped)})
-    return json_safe({**out.as_dict(), "assessment": (out.assessment or result.assessment).as_dict()})
+          detail={"status": out.status, "model": out.model, "dropped": len(out.dropped), "passages": len(passages)})
+    # the passages are returned whatever the status: with no key they are the offline part of this feature
+    return json_safe({**out.as_dict(), "assessment": (out.assessment or result.assessment).as_dict(),
+                      "passages": passages})
 
 
 @router.get("/graph", summary="The relationship graph around an indicator or name (database only)")

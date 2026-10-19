@@ -115,3 +115,41 @@ def report_publishers(session: Session, node_id: int) -> list[dict[str, Any]]:
 
 def report_count(session: Session, node_id: int) -> int:
     return int(session.execute(text("SELECT count(*) FROM report_nodes WHERE node_id = :n"), {"n": node_id}).scalar() or 0)
+
+
+def report_text_candidates(session: Session, terms: list[str], linked: list[int], *,
+                           limit: int = 12) -> list[dict[str, Any]]:
+    """Reports for the AI summary's passages (ADR 0044): every report in `linked` (they name the indicator)
+    plus those whose text matches any of `terms` as a phrase ('simple' config, migration 016: names are not
+    stemmed), linked first, then best match. Only reports
+    with text (a leak-site tracker item is a bare title) and only TLP:CLEAR/GREEN ones: passages go to an
+    external model (ADR 0036)."""
+    query = " OR ".join(f'"{t}"' for t in (t.replace('"', " ").strip() for t in terms) if t)
+    rows = session.execute(
+        text(
+            """
+            WITH q AS (SELECT websearch_to_tsquery('simple', :q) AS tsq)
+            SELECT r.id, r.title, r.url, r.publisher, r.published_at, r.summary, r.excerpt, r.tlp,
+                   s.slug AS source, s.name AS source_name, r.id = ANY(:linked) AS linked,
+                   CASE WHEN numnode(q.tsq) > 0 THEN ts_rank_cd(r.search_vector, q.tsq, 32) ELSE 0 END AS rank
+            FROM intel_reports r LEFT JOIN sources s ON s.id = r.source_id, q
+            WHERE r.summary <> '' AND r.tlp IN ('clear', 'green')
+              AND (r.id = ANY(:linked) OR (numnode(q.tsq) > 0 AND r.search_vector @@ q.tsq))
+            ORDER BY linked DESC, rank DESC, r.published_at DESC NULLS LAST, r.id DESC
+            LIMIT :limit
+            """
+        ),
+        {"q": query, "linked": list(linked), "limit": limit},
+    ).mappings()
+    return [dict(r) for r in rows]
+
+
+def entity_rows(session: Session, node_ids: list[int]) -> list[dict[str, Any]]:
+    """Name, aliases and reference text of the entity nodes in `node_ids`, in that order."""
+    rows = session.execute(
+        text("SELECT node_id, ent_type, name, external_id, aliases, description FROM entities "
+             "WHERE node_id = ANY(:ids)"),
+        {"ids": list(node_ids)},
+    ).mappings()
+    by_id = {r["node_id"]: {**dict(r), "aliases": list(r["aliases"] or [])} for r in rows}
+    return [by_id[i] for i in node_ids if i in by_id]

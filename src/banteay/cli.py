@@ -8,7 +8,8 @@
     banteay source list|enable|disable <slug>   switch a source on or off for every request
     banteay source health [--days N]   is each source answering: failures, timeouts, speed
     banteay analyse <value>    a written threat assessment of what is stored (rule-based, no source queried;
-                               --llm: written by DeepSeek, checked against the case file)
+                               --llm: written by DeepSeek, checked against the case file;
+                               --passages: the report text the model would be given, database only)
     banteay feed list          the feeds that can be run
     banteay feed run <slug>    collect a feed (cisa-kev, nvd, or an RSS feed: see `banteay feed list` / GET /feeds) into the graph
     banteay feed schedule      when each feed last ran and is next due
@@ -400,9 +401,11 @@ def cmd_analyse(args: argparse.Namespace) -> int:
     import json
 
     from .pipeline.analysis import assessment_for
+    from .pipeline.passages import passages_for
 
     with session_scope() as session:
         result = assessment_for(session, args.value)
+        passages = passages_for(session, result.case) if result.case and (args.llm or args.passages) else []
     if result.assessment is None:
         print(f"  {result.message}", file=sys.stderr)
         return 2
@@ -413,7 +416,7 @@ def cmd_analyse(args: argparse.Namespace) -> int:
     if args.llm:   # ADR 0036: the model writes it after the session is closed; the rules are the fallback
         from .pipeline.llm import summarise
 
-        out = summarise(result.case or {})
+        out = summarise(result.case or {}, passages)
         if out.assessment is None:
             print(f"  {out.message}", file=sys.stderr)
         for reason in out.dropped:
@@ -421,7 +424,25 @@ def cmd_analyse(args: argparse.Namespace) -> int:
         assessment = out.assessment or assessment
     print(json.dumps(assessment.as_dict(), indent=2) if args.json
           else render_assessment(assessment, colour=sys.stdout.isatty()))
+    if args.passages:
+        print(json.dumps(passages, indent=2, default=str) if args.json else render_passages(passages))
     return 0
+
+
+def render_passages(passages: list[dict]) -> str:
+    """The passages an AI summary is given (ADR 0044), one block each."""
+    if not passages:
+        return "\n  passages: none (no linked report with text, and no name in the case file matched one)"
+    out = ["\n  passages:"]
+    for p in passages:
+        why = "reference text" if p["kind"] == "entity" else (
+            "names this indicator" if p["linked"] else "mentions " + ", ".join(p["matched"] or ["(stemmed match)"]))
+        date = str(p["published_at"] or "")[:10]
+        out.append(f"  [{p['id']}] {p['title'][:90]} - {p['publisher']}{' ' + date if date else ''} ({why})")
+        out.append("      " + " ".join(p["text"].split())[:300] + ("..." if len(p["text"]) > 300 else ""))
+        if p.get("url"):
+            out.append(f"      {p['url']}")
+    return "\n".join(out)
 
 
 def cmd_lookup(args: argparse.Namespace) -> int:
@@ -967,6 +988,8 @@ def main(argv: list[str] | None = None) -> int:
     analyse.add_argument("--json", action="store_true", help="print the assessment as JSON")
     analyse.add_argument("--llm", action="store_true",
                          help="have DeepSeek write it (needs DEEPSEEK_API_KEY; TLP:AMBER/RED and internal values are never sent)")
+    analyse.add_argument("--passages", action="store_true",
+                         help="also print the report and reference passages the model is given (database only)")
     analyse.set_defaults(func=cmd_analyse)
 
     quota = sub.add_parser("quota", help="show each source's request budget")

@@ -303,6 +303,18 @@ def test_a_number_from_a_cited_passage_is_backed_and_passages_are_counted():
     assert len(r.assessment.findings) == 4 and [d.split(",")[0] for d in r.dropped] == ["finding uses 5"]
 
 
+def test_a_number_with_thousands_separators_is_one_number():
+    # live, 2026-10-18: "16,417,616 bytes" was read as 16, 417 and 616, so a correct file size was dropped
+    assert llm.numbers("16,417,616 bytes, 1,234.5 MB, 10,000 hits") == {16417616, 1234.5, 10000}
+    assert llm.numbers("ports 80, 443; ids 1,2,3; 1234,567") == {80, 443, 1, 2, 3, 1234, 567}
+    answer = {**GOOD, "findings": GOOD["findings"] + [
+        {"kind": "fact", "text": "The loader is 16417616 bytes.", "evidence": ["passage:1"]},
+        {"kind": "fact", "text": "The loader is 16,417,617 bytes.", "evidence": ["passage:1"]},
+    ]}
+    r = llm.summarise(CASE, [passage(1, "APT-Q-27's loader is 16,417,616 bytes.")], client=FakeModel(answer).client)
+    assert len(r.assessment.findings) == 4 and [d.split(",")[0] for d in r.dropped] == ["finding uses 16417617"]
+
+
 def test_different_passages_are_a_different_question():
     model = FakeModel()
     llm.summarise(CASE, PASSAGES, client=model.client)

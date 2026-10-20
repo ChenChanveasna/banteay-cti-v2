@@ -66,8 +66,10 @@ _WORDS = {w: float(i) for i, w in enumerate(
     ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve",
      "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty"])}
 #: A free-standing number: not part of a name, date, address or hash (SHA-256, Win32, ns1, 2026-05-22,
-#: 154.23.182.117), which the IOC check and the citations already cover.
-_NUMBER = re.compile(r"(?<![\w.:/-])\d+(?:\.\d+)?(?!\.?[\w:/-])|\b(?:" + "|".join(_WORDS) + r")\b", re.I)
+#: 154.23.182.117), which the IOC check and the citations already cover. Thousands separators join one
+#: number (16,417,616); "1,2,3" stays three.
+_NUMBER = re.compile(r"(?<![\w.:/-])(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?!\.?[\w:/-])|\b(?:"
+                     + "|".join(_WORDS) + r")\b", re.I)
 _CACHE: dict[str, LlmResult] = {}
 _CACHE_MAX = 256
 
@@ -270,7 +272,7 @@ def check(out: dict[str, Any], case: dict[str, Any], prompt_case: dict[str, Any]
 
 def numbers(text: str) -> set[float]:
     """The free-standing numbers in `text`, digits or words ("12", "2.3", "twelve")."""
-    return {_WORDS[m.lower()] if m.lower() in _WORDS else float(m) for m in _NUMBER.findall(text)}
+    return {_WORDS[m.lower()] if m.lower() in _WORDS else float(m.replace(",", "")) for m in _NUMBER.findall(text)}
 
 
 def _fmt(n: float) -> str:

@@ -15,6 +15,7 @@ from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import Response
 
 from ...indicators import IocType, detect
+from ...pipeline.lookup import resolve_query
 from ...pipeline.markdown import export_markdown
 from ...pipeline.stix import ExportRefused, export_stix
 from ..deps import ApiContext, ApiError, audit, get_ctx, require
@@ -39,12 +40,13 @@ def markdown_route(request: Request, q: str = Query(..., max_length=MAX_QUERY + 
 
 def export(request: Request, fmt: Literal["stix", "markdown"], q: str, user: CurrentUser, ctx: ApiContext) -> Response:
     """Both formats: the same refusals, the same audit entry (`export.stix` / `export.markdown`)."""
-    indicator = detect(clean_query(q))
-    if indicator.type is IocType.KEYWORD:
+    query = clean_query(q)
+    if detect(query).type is IocType.KEYWORD:
         raise ApiError(422, "not_an_indicator",
                        "Free text cannot be exported. Open an indicator, CVE or ATT&CK id, then export it.")
     refused: ExportRefused | None = None
     with ctx.session_scope() as session:
+        indicator = resolve_query(session, query)
         try:
             if fmt == "stix":
                 stix = export_stix(session, indicator, now=ctx.clock())

@@ -18,6 +18,8 @@ from sqlalchemy import select
 
 from banteay.config import settings
 from banteay.db.models import AuditLog
+from banteay.indicators import detect, domain_reading
+from banteay.repository import upsert_observable
 
 pytestmark = [pytest.mark.db]
 
@@ -54,6 +56,16 @@ def test_a_viewer_sees_what_is_stored_and_never_spends_quota(api: Api):
     assert served.status_code == 200 and served.json()["status"] == "served"
     assert len(api.net.requests) == sent
     assert api.as_("vic").get("/api/v1/lookup", params={"q": "facaai3.com", "refresh": "true"}).status_code == 403
+
+
+def test_a_viewer_cannot_spend_quota_through_a_name_that_is_also_a_file_name(api: Api):
+    # `paste.sh` alone reads as a file name, which no source is asked about; the lookup takes the stored
+    # domain reading, which would be fetched, so the viewer's check must look at that reading too
+    upsert_observable(api.db, domain_reading(detect("paste.sh")), provenance="open-feed")
+    api.user("vic", "viewer")
+    refused = api.as_("vic").get("/api/v1/lookup", params={"q": "paste.sh"})
+    assert refused.status_code == 403 and refused.json()["error"]["code"] == "fetch_not_allowed"
+    assert not api.net.requests
 
 
 def test_a_viewer_can_search_names_and_read_private_addresses_without_a_source(api: Api):

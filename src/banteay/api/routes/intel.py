@@ -17,7 +17,6 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from ...db.jsonsafe import json_safe
-from ...indicators import detect
 from ...indicators.types import EntityType, IocType
 from ...pipeline import (
     SourceSelectionError,
@@ -31,6 +30,7 @@ from ...pipeline import (
 from ...pipeline.analysis import assessment_for
 from ...pipeline.graph import graph_for
 from ...pipeline.llm import summarise
+from ...pipeline.lookup import resolve_query
 from ...pipeline.passages import passages_for
 from ...repository.neighbourhood import GraphQueryError
 from ...repository.users import record_search, search_history
@@ -78,8 +78,8 @@ def lookup_route(request: Request, q: str = Query(..., max_length=MAX_QUERY + 64
         if not may_fetch:
             # A viewer sees what is stored; it never spends quota. Ask what a lookup WOULD send first.
             try:
-                would_send = planned_requests(session, detect(q), adapters=adapters, key_for=ctx.key_for,
-                                              now=ctx.clock(), only=only)
+                would_send = planned_requests(session, resolve_query(session, q), adapters=adapters,
+                                              key_for=ctx.key_for, now=ctx.clock(), only=only)
             except SourceSelectionError as exc:
                 raise ApiError(422, "bad_sources", str(exc)) from None
             if would_send:

@@ -16,13 +16,13 @@ from typing import Any
 from sqlalchemy.orm import Session
 
 from ..db.jsonsafe import json_safe
-from ..indicators import IocType, detect
+from ..indicators import IocType
 from ..repository.graph import node_id_for
 from ..repository.neighbourhood import Subgraph, neighbourhood
 from ..repository.search import search_entities
 from ..sources import SourceAdapter
 from .attack import resolve_attack_id
-from .lookup import expansions_for
+from .lookup import expansions_for, resolve_query
 
 
 @dataclass(slots=True)
@@ -50,7 +50,7 @@ def graph_for(session: Session, query: str, *, adapters: Sequence[SourceAdapter]
               **limits: Any) -> GraphResult:
     """The graph around `query`. `limits` go to `neighbourhood` (depth, max_nodes, per_node, filters);
     a bad one raises `GraphQueryError` with the reason."""
-    indicator = detect(query)
+    indicator = resolve_query(session, query)
     note: str | None = None
     if indicator.type is IocType.KEYWORD:
         matches = search_entities(session, query)

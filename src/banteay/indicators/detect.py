@@ -25,7 +25,7 @@ fallback.
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from . import patterns as P
 from .normalise import (
@@ -335,3 +335,19 @@ def detect(query: str) -> Indicator:
         display=text,
         was_defanged=was_defanged,
     )
+
+
+def domain_reading(indicator: Indicator) -> Indicator | None:
+    """The hostname reading of a file name whose extension is also a TLD (`paste.sh`), or None.
+
+    `detect()` reads these as file names on purpose, but extraction types them from context:
+    `https://paste.sh/x` stores `domain:paste.sh`, which the bare value then never reaches. A caller
+    that knows the domain is stored can ask for it. One way only: a file name is never sent to a
+    source, so swapping it for a stored domain cannot send anything new.
+    """
+    if indicator.type is not IocType.FILE_NAME or indicator.value.rsplit(".", 1)[-1] not in P.TLD_AND_EXTENSION:
+        return None
+    result = _rule_domain(indicator.value)
+    if result is None:
+        return None
+    return replace(result, raw=indicator.raw, was_defanged=indicator.was_defanged)

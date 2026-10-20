@@ -640,11 +640,12 @@ def assessment_for(session: Any, query: str, *, now: dt.datetime | None = None) 
     """The assessment of what is STORED for `query`: never queries a source, so any role may ask.
     Free-text names are not resolved here (several entities can share one); pass an indicator, a CVE
     or an ATT&CK id - the lookup's case file carries the lookup key to use."""
-    from ..indicators import IocType, detect
+    from ..indicators import IocType
     from .attack import resolve_attack_id
     from .casefile import build_casefile
+    from .lookup import resolve_query
 
-    indicator = detect(query)
+    indicator = resolve_query(session, query)
     if indicator.type is IocType.KEYWORD:
         return AssessmentResult("unsupported", "An assessment needs an indicator, a CVE or an ATT&CK id, not a "
                                                "free-text name. Look the name up and use its lookup key.")

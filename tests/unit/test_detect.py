@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import pytest
 
-from banteay.indicators import DETECTION_ORDER, IocType, Kind, detect
+from banteay.indicators import DETECTION_ORDER, IocType, Kind, detect, domain_reading
 
 pytestmark = pytest.mark.unit
 
@@ -185,6 +185,16 @@ def test_zip_file_is_not_a_domain() -> None:
     assert result.type is IocType.FILE_NAME
     assert result.confidence < 100, "an ambiguous call must not claim certainty"
     assert result.notes
+
+
+def test_an_ambiguous_file_name_has_a_domain_reading() -> None:
+    """`paste.sh` alone is a file name, but `https://paste.sh/x` made it a domain node (R10); a caller
+    that knows the domain is stored can ask for that reading."""
+    other = domain_reading(detect("Paste.SH"))
+    assert other is not None and other.lookup_key == "domain:paste.sh" and other.raw == "Paste.SH"
+    assert other.notes and other.confidence < 100
+    assert domain_reading(detect("invoice.exe")) is None, ".exe is not a top-level domain"
+    assert domain_reading(detect("evil.com")) is None, "already a domain"
 
 
 def test_media_file_is_not_a_domain() -> None:

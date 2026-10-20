@@ -36,7 +36,7 @@ from sqlalchemy.orm import Session
 
 from ..config import secret, settings
 from ..db.models import Source
-from ..indicators import Indicator, IocType, Kind, detect
+from ..indicators import Indicator, IocType, Kind, detect, domain_reading
 from ..repository import (
     add_job_target,
     finish_job,
@@ -284,6 +284,17 @@ def planned_requests(
 
 
 # ------------------------------------------------------------------------ lookup
+def resolve_query(session: Session, query: str) -> Indicator:
+    """`detect(query)`, except a bare name that is also a file name (`paste.sh`) takes the domain
+    reading when only that one is stored: the search box and a UI link (the API drops the type
+    prefix) both send the bare value."""
+    indicator = detect(query)
+    domain = domain_reading(indicator)
+    if domain is not None and node_id_for(session, indicator) is None and node_id_for(session, domain) is not None:
+        return domain
+    return indicator
+
+
 def lookup(
     session: Session,
     query: str,
@@ -309,7 +320,7 @@ def lookup(
     name that does not exist, is switched off, or covers nothing of this type. Switched-off sources
     are never asked, with or without `only`."""
     now = now or dt.datetime.now(UTC)
-    indicator = detect(query)
+    indicator = resolve_query(session, query)
     common: dict[str, Any] = {"now": now, "cooldown_seconds": cooldown_seconds, "max_edges": max_edges,
                               "adapters": adapters, "key_for": key_for}
 
@@ -560,7 +571,7 @@ def expand(
     (`relation_expansions`), so a client never handles cursors; when nothing is left it sends
     nothing. Every attempt's outcome is recorded there (see repository/expansions.py)."""
     now = now or dt.datetime.now(UTC)
-    indicator = detect(query)
+    indicator = resolve_query(session, query)
     node_id = node_id_for(session, indicator)
     adapters = list(adapters if adapters is not None else default_adapters())
     adapter = next((a for a in adapters if a.spec.slug == source), None)

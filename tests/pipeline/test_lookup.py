@@ -18,10 +18,13 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from banteay.db.models import Job, SourceObservation
-from banteay.indicators import detect
+from banteay.indicators import detect, domain_reading
 from banteay.pipeline import default_adapters, lookup
+from banteay.pipeline.analysis import assessment_for
+from banteay.pipeline.graph import graph_for
+from banteay.pipeline.lookup import resolve_query
 from banteay.pipeline.quota import usage
-from banteay.repository import source_map
+from banteay.repository import source_map, upsert_observable
 from banteay.repository.graph import upsert_indicator
 from banteay.sources import NVDAdapter, VirusTotalAdapter
 
@@ -417,3 +420,15 @@ def test_a_url_shows_its_hosts_stored_verdict_beside_its_own(db: Session):
 def test_a_url_whose_host_was_never_looked_up_has_no_host_context(db: Session):
     r = run(db, "http://never-seen.example.org/x", FakeNetwork(), key_for=keys())
     assert r.casefile.host is None
+
+
+def test_a_bare_name_that_is_also_a_file_name_finds_the_stored_domain(db: Session):
+    # R10: a feed stored `https://paste.sh/x`'s host as domain:paste.sh, but `paste.sh` typed bare (or
+    # sent by a UI link, whose type prefix the API drops) reads as a file name, so nothing found it
+    upsert_observable(db, domain_reading(detect("paste.sh")), provenance="open-feed")
+    assert resolve_query(db, "paste.sh").lookup_key == "domain:paste.sh"
+    assert resolve_query(db, "invoice.zip").lookup_key == "file_name:invoice.zip", "no domain stored: unchanged"
+    r = lookup(db, "paste.sh", adapters=[])
+    assert r.casefile is not None and r.casefile.indicator["lookup_key"] == "domain:paste.sh"
+    assert graph_for(db, "paste.sh").status == "ok"
+    assert assessment_for(db, "paste.sh").status == "ok"

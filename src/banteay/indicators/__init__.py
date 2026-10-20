@@ -15,7 +15,7 @@ algorithm, and it is the thing most likely to be broken by a well-meaning
 refactor.
 """
 
-from .detect import DETECTION_ORDER, RULES, Rule, detect
+from .detect import DETECTION_ORDER, RULES, Rule, detect, domain_reading
 from .entities import (
     entity_lookup_key,
     name_match_key,
@@ -76,6 +76,7 @@ __all__ = [
     "Rule",
     "defang",
     "detect",
+    "domain_reading",
     "entity_lookup_key",
     "extension_preference",
     "extract_iocs",

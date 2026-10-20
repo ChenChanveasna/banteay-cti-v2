@@ -25,6 +25,7 @@ from banteay.pipeline import (
     lookup,
     run_feed,
 )
+from banteay.pipeline import feeds as feed_writer
 from banteay.repository import (
     link_report_node,
     record_fetch,
@@ -288,17 +289,37 @@ def test_a_cve_mentioned_only_in_a_report_becomes_an_entity_that_nvd_can_later_f
     assert db.execute(text("select provenance from entities where node_id = :n"), {"n": node}).scalar() == "open-feed"
 
 
-def test_report_indicators_never_include_internal_names_and_are_capped(db: Session):
+def linked_from_post(db: Session, description: bytes) -> set[str]:
+    """Run a one-item test feed whose description is `description`; the lookup keys the report links."""
     body = (b'<rss version="2.0"><channel><title>t</title><item><title>x</title><link>https://a.example/1</link><description>'
-            + b"host dc01.corp.local and 10.0.0.5 and evil-example.ru and 8.8.4.4 " + b"".join(b"d%d.example.net " % i for i in range(300))
-            + b"</description></item></channel></rss>")
+            + description + b"</description></item></channel></rss>")
     client = httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(200, content=body)))
     spec = dataclasses.replace(RANSOMWARE_LIVE, slug="test-feed", config={"url": "https://a.example/feed", "store_text": True})
     run_feed(db, RSSAdapter(spec, client), now=at())
-    keys_ = {r[0] for r in db.execute(text("select n.lookup_key from report_nodes rn join nodes n on n.id = rn.node_id"))}
+    return {r[0] for r in db.execute(text("select n.lookup_key from report_nodes rn join nodes n on n.id = rn.node_id"))}
+
+
+def test_report_indicators_never_include_internal_names_and_are_capped_per_type(db: Session):
+    keys_ = linked_from_post(db, b"host dc01.corp.local and 10.0.0.5 and evil-example.ru and 8.8.4.4 "
+                                 + b"".join(b"d%d.evil-example.ru " % i for i in range(300)))
     assert "domain:evil-example.ru" in keys_ and "ipv4:8.8.4.4" in keys_
     assert not any("corp.local" in k or "10.0.0.5" in k for k in keys_), "internal values are noise, not intelligence"
-    assert len(keys_) <= 100
+    assert sum(k.startswith("domain:") for k in keys_) == feed_writer.MAX_INDICATORS_PER_TYPE
+
+
+def test_hashes_after_many_urls_are_still_linked(db: Session):
+    # live, 2026-10-20: a Talos post listed 70 URLs before its 63 SHA-256s, and one cap of 100 for the
+    # whole report (extraction returns URLs first) kept the URLs and lost most of the hashes
+    urls = b"".join(b"https://evil-example.ru/p%d " % i for i in range(150))
+    hashes = b"".join(b"%064x " % i for i in range(1, 61))
+    keys_ = linked_from_post(db, urls + hashes)
+    assert sum(k.startswith("url:") for k in keys_) == 150 and sum(k.startswith("sha256:") for k in keys_) == 60
+
+
+def test_a_report_still_has_an_overall_cap(db: Session, monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setattr(feed_writer, "MAX_INDICATORS_PER_REPORT", 50)
+    keys_ = linked_from_post(db, b"".join(b"%064x " % i for i in range(1, 61)) + b"evil-example.ru")
+    assert len(keys_) == 50
 
 
 # ======================================================================= repository writers

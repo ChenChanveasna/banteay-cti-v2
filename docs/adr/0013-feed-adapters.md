@@ -31,7 +31,7 @@ They differ in shape, so they get their own protocol instead of bending `SourceA
    keyed `link#guid` (`unique_by_guid`); v1 silently overwrote. Unchanged items (same content hash)
    are not rewritten or re-extracted.
 9. **Report indicators** are extracted from title + summary + body, skipping non-sendable values
-   (ADR 0004), capped at 100 per report. CISA writes CVE ids with U+2011; folded to `-` for feed text.
+   (ADR 0004), capped per type (see the 2026-10-20 addendum). CISA writes CVE ids with U+2011; folded to `-` for feed text.
 10. **`fetch_archive`** keeps the newest 3 bodies per source+url and skips an unchanged body.
 11. **`merge_facts`** no longer re-stamps provenance when the *same source* repeats the *same value*,
     otherwise every feed re-run rewrote every row to move a timestamp (found by the re-run test).
@@ -78,3 +78,15 @@ They differ in shape, so they get their own protocol instead of bending `SourceA
 * `merge_facts` read-then-insert race outside the lookup path (two feeds creating the same fact row
   concurrently) is covered by a real-connection test that passes today; keep it.
 * Scheduling (cron/`--every`) and ATT&CK reference seed are not built.
+
+## Addendum (2026-10-20): the cap is per type
+
+One cap of 100 per report cut the wrong things, because extraction returns URLs first. Measured live on
+2026-10-20: Talos "China-nexus UAT-11587" has 187 indicators (70 URLs, 63 SHA-256, 29 file names, 22
+domains) and kept the URLs while losing most of the hashes; "Microsoft Patch Tuesday for October 2026"
+names 193 CVEs and kept about half. Now each type has its own cap (`MAX_INDICATORS_PER_TYPE = 250`),
+and an overall one (`MAX_INDICATORS_PER_REPORT = 1000`) still stops one bad item from creating thousands
+of nodes. Non-sendable values no longer use up a place. The old test asserted `<= 100` over
+`*.example.net` names, which are never extracted, so it could not fail; the new tests use real-shaped
+names and failed before the change (99 of 150 URLs, then no hashes). Existing reports keep their old
+links until they change or are re-extracted (`banteay feed run <slug> --reextract`).

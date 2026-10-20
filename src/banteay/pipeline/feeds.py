@@ -20,6 +20,7 @@ Two kinds of item, two writers:
 from __future__ import annotations
 
 import datetime as dt
+from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
@@ -29,7 +30,7 @@ from sqlalchemy.orm import Session
 
 from ..config import secret
 from ..db.models import Node, Source
-from ..indicators import EntityType, Kind, detect, extract_iocs, kind_of
+from ..indicators import EntityType, IocType, Kind, detect, extract_iocs, kind_of
 from ..repository import (
     finish_job,
     link_report_node,
@@ -52,9 +53,12 @@ from .ransomware import link_posting
 
 UTC = dt.UTC
 KeyFor = Callable[[str], str]
-#: A report can mention hundreds of values; the useful ones come first, and a cap stops one bad
+#: A report can mention hundreds of values. Extraction lists URLs first, so one cap of 100 for the
+#: whole report kept a Talos post's 70 URLs and lost most of its 63 SHA-256s (2026-10-20); Patch
+#: Tuesday posts name ~190 CVEs. Each type gets its own cap; the overall one still stops one bad
 #: feed item from creating thousands of nodes.
-MAX_INDICATORS_PER_REPORT = 100
+MAX_INDICATORS_PER_TYPE = 250
+MAX_INDICATORS_PER_REPORT = 1000
 
 
 @dataclass(slots=True)
@@ -180,9 +184,13 @@ def write_report(session: Session, source: Source, job_id: int | None, item: Fee
     own_hosts = frozenset(str(h) for h in source.config.get("own_hosts") or ())
     victims = bool(source.config.get("names_victims"))
     seen: set[int] = set()
-    for indicator in extract_iocs(text_, own_hosts=own_hosts)[:MAX_INDICATORS_PER_REPORT]:
+    per_type: Counter[IocType] = Counter()
+    for indicator in extract_iocs(text_, own_hosts=own_hosts):
         if kind_of(indicator.type) is Kind.OBSERVABLE and not indicator.is_sendable:
             continue                           # an internal name in a public report is noise, not intelligence
+        per_type[indicator.type] += 1
+        if per_type[indicator.type] > MAX_INDICATORS_PER_TYPE or len(seen) >= MAX_INDICATORS_PER_REPORT:
+            continue
         if kind_of(indicator.type) is Kind.ENTITY:
             # a post citing a revoked ATT&CK id (T1656, now T1684.001) links the current object,
             # not a nameless stub that `make check` then warns about

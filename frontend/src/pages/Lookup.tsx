@@ -10,6 +10,7 @@
  *    down on its own (ADR 0039): Refresh asks the ones that are free, "Refresh only…" picks some.
  */
 import { useEffect, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
 import { Alert, Box, Button, ButtonGroup, Checkbox, Chip, CircularProgress, Link as MuiLink, List, ListItemButton,
   ListItemText, Menu, MenuItem, Paper,
   Stack, Table, TableBody, TableCell, TableHead, TableRow, Tooltip, Typography } from '@mui/material'
@@ -20,7 +21,7 @@ import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome'
 import ArrowDropDownIcon from '@mui/icons-material/ArrowDropDown'
 import { Link, useSearchParams } from 'react-router-dom'
 import { ApiError, request, safeUrl, token } from '../api'
-import type { Analyst, Assessment, CaseFile, Decay, LlmSummary, LookupResult, Passage } from '../api'
+import type { Analyst, Assessment, CaseFile, Decay, LlmSummary, LookupResult, Passage, SourceRow } from '../api'
 import AnalystPanel from './AnalystPanel'
 import { useAuth } from '../auth'
 import { typeColor } from '../theme'
@@ -176,6 +177,58 @@ const EXPORTS = {
 
 /** "Download as STIX" (ADR 0029) or as Markdown (ADR 0040). The route needs the token, so the file is fetched
  *  and saved rather than opened as a plain link. Internal values and TLP:AMBER/RED data are never in it (server-side). */
+/** MalwareBazaar's sample record: each vendor's own verdict and family, which the summary sentence can
+ *  only list by name (six at most). Evidence, not a score: only MalwareBazaar's own verdict counts. */
+function SampleDetails({ s }: { s: SourceRow }) {
+  const x = s.sample!
+  const vendors = Object.entries(x.vendors ?? {})
+  const about: [string, ReactNode][] = ([
+    ['Family', x.signature],
+    ['Origin', x.origin_country && <><Flag country={x.origin_country} /> {countryName(x.origin_country)}</>],
+    ['Delivered by', x.delivery_method?.replace(/_/g, ' ')],
+    ['Reported by', x.reporter],
+  ] as [string, ReactNode][]).filter(([, v]) => v)
+  return <Section title="Sample details" action={safeUrl(s.evidence_url) &&
+    <MuiLink href={safeUrl(s.evidence_url)} target="_blank" rel="noopener noreferrer" variant="body2">Open in MalwareBazaar</MuiLink>}>
+    <Stack direction="row" useFlexGap flexWrap="wrap" sx={{ mb: 1.5, columnGap: 4, rowGap: 1 }}>
+      {about.map(([k, v]) => <Box key={k}>
+        <Typography variant="caption" color="text.secondary" component="div">{k}</Typography>
+        <Typography variant="body2" component="div">{v}</Typography>
+      </Box>)}
+    </Stack>
+    {(x.tags ?? []).length > 0 && <Box sx={{ mb: 1.5 }}>
+      {x.tags!.map((t) => <Chip key={t} size="small" variant="outlined" label={t} sx={{ mr: 0.5, mb: 0.5 }} />)}
+    </Box>}
+    {vendors.length > 0 && <Box sx={{ overflowX: 'auto' }}><Table size="small">
+      <TableHead><TableRow>
+        <TableCell>Vendor</TableCell><TableCell>Their verdict</TableCell><TableCell>Their family name</TableCell><TableCell>Report</TableCell>
+      </TableRow></TableHead>
+      <TableBody>
+        {vendors.map(([name, v]) => <TableRow key={name}>
+          <TableCell>{name.replace(/_/g, ' ')}</TableCell>
+          <TableCell>{v.verdict && <Chip size="small" variant="outlined" label={/^\d+$/.test(v.verdict) ? `${v.verdict} / 10` : v.verdict}
+            color={/malic|malware/i.test(v.verdict) ? 'error' : 'default'} />}</TableCell>
+          <TableCell>{v.family}</TableCell>
+          <TableCell>{safeUrl(v.link) && <MuiLink href={safeUrl(v.link)} target="_blank" rel="noopener noreferrer">open</MuiLink>}</TableCell>
+        </TableRow>)}
+      </TableBody>
+    </Table></Box>}
+    {(x.clamav ?? []).length > 0 && <Typography variant="body2" sx={{ mt: 1.5 }}>ClamAV: {x.clamav!.join(', ')}</Typography>}
+    {(x.imphash || x.tlsh) && <Typography variant="caption" color="text.secondary" component="div" sx={{ mt: 1.5, overflowWrap: 'anywhere' }}>
+      {x.imphash && <>imphash {x.imphash}</>}{x.imphash && x.tlsh && ' · '}{x.tlsh && <>TLSH {x.tlsh}</>}
+    </Typography>}
+    {/* The download stays on MalwareBazaar's site, in the analyst's browser: this server never holds a sample. */}
+    {safeUrl(s.evidence_url) && <Typography variant="body2" sx={{ mt: 1.5 }}>
+      Download the sample from <MuiLink href={safeUrl(s.evidence_url)} target="_blank" rel="noopener noreferrer">its
+      MalwareBazaar page</MuiLink>: a ZIP with password <code>infected</code> (AES-encrypted; open it with 7-Zip).
+      It is live malware: open it only on an isolated analysis machine.
+    </Typography>}
+    <Typography variant="caption" color="text.secondary" component="div" sx={{ mt: 1 }}>
+      Each vendor's own words, as MalwareBazaar reports them. They are evidence: only MalwareBazaar's own verdict counts in the score.
+    </Typography>
+  </Section>
+}
+
 function ExportButton({ lookupKey, format }: { lookupKey: string; format: keyof typeof EXPORTS }) {
   const [state, setState] = useState<{ busy: boolean; note: string | null; error: boolean }>({ busy: false, note: null, error: false })
   const download = async () => {
@@ -460,6 +513,8 @@ function CaseFileView({ c, message, busy, cooldown, canRefresh, onRefresh, asses
           {agg.rationale.map((r) => <Typography key={r} variant="caption" color="text.secondary" component="div">{r}</Typography>)}
         </Box>}
       </Section>}
+
+      {c.sources.filter((s) => s.sample).map((s) => <SampleDetails key={s.source} s={s} />)}
 
       {facts.length > 0 && <Section title="Facts">
         <Table size="small"><TableBody>

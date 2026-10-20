@@ -65,6 +65,13 @@ export const theme = createTheme({
       defaultProps: { disableElevation: true, size: 'small' },
       styleOverrides: { root: { textTransform: 'none', fontWeight: 600 } },
     },
+    // A ButtonGroup hands its own size (default medium) to its buttons, overriding MuiButton's small,
+    // and sits on the text baseline where a Button is vertical-align: middle: next to plain buttons it
+    // was taller and higher.
+    MuiButtonGroup: {
+      defaultProps: { disableElevation: true, size: 'small' },
+      styleOverrides: { root: { verticalAlign: 'middle' } },
+    },
     MuiChip: {
       styleOverrides: {
         root: { fontWeight: 600, fontSize: '0.7rem', height: 22 },

@@ -242,7 +242,7 @@ function RefreshButtons({ c, busy, cooldown, onRefresh }: {
           {busy ? 'Refreshing…' : cooldown > 0 ? `Refresh in ${mmss(cooldown)}` : 'Refresh'}
         </Button>
         {sources.length > 1 && <Button size="small" aria-label="Refresh only some sources"
-          onClick={(e) => setAnchor(e.currentTarget)}><ArrowDropDownIcon /></Button>}
+          onClick={(e) => setAnchor(e.currentTarget)}><ArrowDropDownIcon fontSize="small" /></Button>}
       </ButtonGroup>
     </Tooltip>
     <Menu anchorEl={anchor} open={anchor !== null} onClose={() => setAnchor(null)}>

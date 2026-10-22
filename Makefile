@@ -47,6 +47,18 @@ db-up:  ## start the PostgreSQL container
 db-down:  ## stop the database (keeps the volume)
 	docker compose stop db
 
+.PHONY: tor-up
+tor-up:  ## start the Tor proxy container (dperson/torproxy, 127.0.0.1:9055) for the dark-web search
+	docker compose up -d tor
+
+.PHONY: tor-down
+tor-down:  ## stop the Tor proxy container
+	docker compose stop tor
+
+.PHONY: tor-check
+tor-check: setup  ## does TOR_SOCKS_URL reach the Tor network? (exit 1 when it does not)
+	$(PY) scripts/check_tor.py
+
 .PHONY: db-reset
 db-reset:  ## DESTROY the database volume and recreate it from migrations
 	docker compose down -v

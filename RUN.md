@@ -1,0 +1,131 @@
+# RUN.md
+
+How to install and run Banteay CTI locally. PostgreSQL (and, optionally, Tor) run in containers; the backend
+and the frontend run directly on your machine.
+
+| Part | Runs as | Where | Address |
+|---|---|---|---|
+| PostgreSQL 18 + pgvector | Docker container | `docker-compose.yml` (repo root) | `127.0.0.1:5433` |
+| Tor proxy (optional, dark-web search) | Docker container | `docker-compose.yml` | `127.0.0.1:9055` (SOCKS5) |
+| Backend (FastAPI) | local process in `.venv` | `src/banteay/` | `http://127.0.0.1:8000` (docs at `/api/docs`) |
+| Frontend (React + Vite) | local process (Node) | `frontend/` | `http://localhost:5173` |
+
+The UI dev server proxies `/api` to the backend, so start the backend first.
+
+## Prerequisites
+
+- Python 3.11+ with `venv`
+- Docker with the Compose plugin
+- Node.js + npm (frontend only)
+- `make`
+
+All commands below run from the repo root: `/home/boota/Desktop/banteay-cti-v2`.
+
+## 1. Configure
+
+```bash
+cp .env.example .env
+```
+
+Every API key in `.env` is optional. The defaults already point at the Docker database
+(`127.0.0.1:5433`). Set `BANTEAY_SECRET_KEY` (32+ characters) or every server restart logs
+everyone out.
+
+## 2. Install the virtual environment
+
+Creates `.venv/` at the repo root and installs the project editable, with dev tools.
+
+```bash
+make setup
+```
+
+Same thing by hand:
+
+```bash
+python3 -m venv .venv
+.venv/bin/pip install --upgrade pip
+.venv/bin/pip install -e ".[dev]"
+```
+
+## 3. Start the database container
+
+Runs the `db` service (image `pgvector/pgvector:pg18-trixie`, data in the Docker volume
+`banteay-v2-pgdata`) and waits until it accepts connections.
+
+```bash
+make db-up        # docker compose up -d db
+make migrate      # applies db/migrations/*.sql
+```
+
+Stop it, keeping the data: `make db-down`.
+Destroy the data and rebuild from migrations: `make db-reset`.
+
+## 3b. Optional: the Tor proxy (dark-web search)
+
+Only needed for the dark-web search (ADR 0045). The `tor` service runs the `dperson/torproxy` image and publishes
+its SOCKS port on `127.0.0.1:9055` only (its Privoxy and control ports are not published).
+
+```bash
+make tor-up       # docker compose up -d tor
+make tor-check    # fetches check.torproject.org through the proxy; exit 1 if it is not Tor
+make tor-down     # stop it
+```
+
+`TOR_SOCKS_URL` in `.env` says where the proxy is (default `socks5h://127.0.0.1:9055`). Use `socks5h` (the
+`h` lets Tor resolve names; `.onion` needs it). To use a Tor you already run, set
+`socks5h://127.0.0.1:9050`; for a Tor on another machine reached over Tailscale,
+`socks5h://100.x.y.z:9050`. Never expose Tor's SOCKS port to the internet: it has no authentication.
+
+Then an admin switches the feature on in **Administration → Sources → Dark-web search (Tor)**. After that
+each person chooses for their own searches with the **Tor** switch beside the search bar.
+
+## 4. Create the first admin
+
+```bash
+.venv/bin/banteay user create <username> --role admin
+```
+
+It prompts for a password. Other roles: `analyst` (default), `viewer`.
+
+## 5. Run the backend
+
+```bash
+make serve        # .venv/bin/python -m banteay.cli serve --reload
+```
+
+- API: http://127.0.0.1:8000
+- Interactive docs: http://127.0.0.1:8000/api/docs
+- Code: `src/banteay/api/` (routes in `api/routes/`)
+- Options: `--host`, `--port`, `--no-scheduler` (skip the scheduled feed collection)
+
+## 6. Run the frontend
+
+In a second terminal. The first run installs `frontend/node_modules`.
+
+```bash
+make ui           # cd frontend && npm install && npm run dev
+```
+
+- UI: http://localhost:5173
+- Code: `frontend/src/` (screens in `frontend/src/pages/`)
+- Backend elsewhere: `BANTEAY_API=http://host:port make ui`
+- Type-check and production build into `frontend/dist`: `make ui-build`
+
+## Everything from scratch
+
+```bash
+cp .env.example .env
+make setup && make db-up && make migrate
+.venv/bin/banteay user create admin --role admin
+make serve        # terminal 1
+make ui           # terminal 2
+```
+
+## Checks
+
+```bash
+make test         # fast tests, no database
+make test-all     # starts the DB, migrates, runs everything except network tests
+make lint         # ruff + mypy
+make check        # data-integrity checks against the live database
+```

@@ -11,6 +11,7 @@ Function naming says what the write does:
     merge_*   - fold new information into an existing row, field by field
 """
 
+from .darkweb import all_hits, delete_hits, hits_of, latest_search, record_search
 from .facts import merge_facts
 from .graph import (
     upsert_entity,
@@ -33,9 +34,13 @@ from .sources import get_source, source_by_slug, source_map, upsert_source
 __all__ = [
     "add_job_target",
     "add_job_targets",
+    "all_hits",
     "current_observation",
+    "delete_hits",
     "finish_job",
     "get_source",
+    "hits_of",
+    "latest_search",
     "link_report_node",
     "log_event",
     "merge_facts",
@@ -43,6 +48,7 @@ __all__ = [
     "prune_unlinked_feed_nodes",
     "record_fetch",
     "record_observation",
+    "record_search",
     "record_sighting",
     "source_by_slug",
     "source_map",

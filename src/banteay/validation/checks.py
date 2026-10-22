@@ -170,6 +170,24 @@ CHECKS: tuple[Check, ...] = (
         """,
     ),
     Check(
+        name="darkweb_search_counts_match",
+        severity="error",
+        description=(
+            "A stored dark-web search must say how many links it holds, and a hit must be an http(s) link. A "
+            "count that disagrees with the rows means something wrote hits outside repository.darkweb, and "
+            "the panel would show a number the page does not back up (ADR 0045)."
+        ),
+        sql="""
+            SELECT * FROM (
+                SELECT s.id, s.query_key AS detail, s.hit_count, count(h.id) AS stored_hits
+                FROM darkweb_searches s LEFT JOIN darkweb_hits h ON h.search_id = s.id
+                GROUP BY s.id HAVING count(h.id) <> s.hit_count
+                UNION ALL
+                SELECT h.search_id, h.url, NULL, NULL FROM darkweb_hits h WHERE h.url !~* '^https?://'
+            ) v LIMIT 20
+        """,
+    ),
+    Check(
         name="no_cached_missing_key",
         severity="error",
         description=(

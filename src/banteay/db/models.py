@@ -639,3 +639,41 @@ class AlertChat(Base):
     state: Mapped[str] = mapped_column(Text)
     first_seen: Mapped[dt.datetime] = mapped_column(TS, server_default=func.now())
     last_seen: Mapped[dt.datetime] = mapped_column(TS, server_default=func.now())
+
+
+class DarkwebSearch(Base):
+    """One query Tor answered (migration 017, ADR 0045)."""
+
+    __tablename__ = "darkweb_searches"
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    query_text: Mapped[str] = mapped_column(Text)
+    query_key: Mapped[str] = mapped_column(Text)
+    query_type: Mapped[str] = mapped_column(Text)
+    node_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("nodes.id", ondelete="SET NULL"))
+    searched_by: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("users.id", ondelete="SET NULL"))
+    started_at: Mapped[dt.datetime] = mapped_column(TS, server_default=func.now())
+    duration_ms: Mapped[int] = mapped_column(Integer, default=0)
+    status: Mapped[str] = mapped_column(Text)
+    engines_asked: Mapped[int] = mapped_column(SmallInteger)
+    engines_ok: Mapped[int] = mapped_column(SmallInteger)
+    hit_count: Mapped[int] = mapped_column(Integer, default=0)
+    hits_withheld: Mapped[int] = mapped_column(Integer, default=0)
+    engine_report: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, default=list)
+
+
+class DarkwebHit(Base):
+    """A link a dark-web engine returned for a search: an unverified mention (migration 017)."""
+
+    __tablename__ = "darkweb_hits"
+    __table_args__ = (UniqueConstraint("search_id", "url_key"),)
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    search_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("darkweb_searches.id", ondelete="CASCADE"))
+    url: Mapped[str] = mapped_column(Text)
+    url_key: Mapped[str] = mapped_column(Text)
+    host: Mapped[str] = mapped_column(Text)
+    is_onion: Mapped[bool] = mapped_column(Boolean)
+    title: Mapped[str] = mapped_column(Text)
+    engines: Mapped[list[str]] = mapped_column(ARRAY(Text))
+    position: Mapped[int] = mapped_column(SmallInteger)

@@ -9,6 +9,7 @@ import { Alert, Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogT
 import { request } from '../api'
 import type { User } from '../api'
 import { useAuth } from '../auth'
+import { useDarkweb } from '../darkweb'
 import { Loading, PageTitle, ago, qs, useApi, useFilters } from '../ui'
 
 export default function Admin() {
@@ -291,11 +292,16 @@ const used = (w?: { used: number; limit: number | null }) => (w ? `${w.used}${w.
 
 function Sources() {
   const { can } = useAuth()
+  const darkweb = useDarkweb()   // the Tor switch beside the search bar reads the same `darkweb` source row
   const { data, error, loading, reload } = useApi<{ sources: Source[] }>('/sources')
   const [msg, setMsg] = useState<string | null>(null)
   const toggle = async (s: Source) => {
     setMsg(null)
-    try { await request(`/sources/${s.slug}`, { method: 'PATCH', body: JSON.stringify({ enabled: !s.enabled }) }); reload() }
+    try {
+      await request(`/sources/${s.slug}`, { method: 'PATCH', body: JSON.stringify({ enabled: !s.enabled }) })
+      reload()
+      if (s.slug === 'darkweb') darkweb.reload()   // so the search-bar switch changes at once, not within a minute
+    }
     catch (e) { setMsg((e as Error).message) }
   }
   const rows = [...(data?.sources ?? [])].sort((a, b) => (a.category === 'reputation' ? 0 : 1) - (b.category === 'reputation' ? 0 : 1))
@@ -303,6 +309,8 @@ function Sources() {
     <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
       Switched off: nothing asks the source (lookups, Refresh, expansion, batches, schedule). Its stored answers stay.
       Keys are set in <code>.env</code> on the server and are never shown here.
+      <b> Dark-web search (Tor)</b> starts off: switch it on here to let people use the Tor switch beside the search
+      bar (each person chooses it for their own searches). The Tor address is <code>TOR_SOCKS_URL</code> in <code>.env</code>.
     </Typography>
     {msg && <Alert severity="error" sx={{ mb: 1 }}>{msg}</Alert>}
     <Loading loading={loading && !data} error={error} />

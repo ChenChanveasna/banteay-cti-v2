@@ -68,6 +68,9 @@ class SourceSpec:
     #: Code-only (not a `sources` column). Keep it under `BANTEAY_LOOKUP_TIMEOUT` (45 s), or the
     #: lookup gives up on the source before the request does.
     timeout_seconds: float | None = None
+    #: Whether the row starts switched on. Only used when the row is first created: after that the
+    #: admin's switch is theirs, and a re-seed never overwrites it (`upsert_source`).
+    enabled_by_default: bool = True
 
     def as_fields(self) -> dict[str, Any]:
         """The keyword arguments `repository.upsert_source` takes (minus slug/name/category)."""
@@ -82,6 +85,7 @@ class SourceSpec:
             "rate_limit_per_day": self.rate_limit_per_day,
             "cache_ttl_seconds": self.cache_ttl_seconds,
             "config": self.config,
+            "is_enabled": self.enabled_by_default,
         }
 
 

@@ -42,6 +42,7 @@ make test-all   # everything, including the database integrity suite
 make check      # run the data-integrity checks against the live database
 make serve      # the HTTP API on 127.0.0.1:8000
 make ui         # the web UI on http://localhost:5173 (Node.js + npm needed)
+make tor-up     # optional: Tor proxy for the dark-web search (ADR 0045); see RUN.md
 ```
 
 `make help` lists every target.

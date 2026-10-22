@@ -509,6 +509,23 @@ def cmd_source(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_darkweb(args: argparse.Namespace) -> int:
+    """Dark-web search (ADR 0045): `status` (is Tor there), `purge` (drop stored links the current filter withholds)."""
+    from .config import settings
+    from .pipeline.darkweb import refilter_stored
+    from .sources.darkweb import tor_status
+
+    if args.action == "status":
+        status = tor_status(deep=True, timeout=5.0)
+        print(f"  {'ok  ' if status.is_tor else 'FAIL'} {status.detail}")
+        print(f"  (TOR_SOCKS_URL {'is set' if settings.tor_socks_url else 'is not valid'}; the address is not printed)")
+        return 0 if status.is_tor else 1
+    with session_scope() as session:
+        removed = refilter_stored(session)
+    print(f"  removed {removed} stored link{'s' if removed != 1 else ''} the current content filter withholds")
+    return 0
+
+
 def cmd_alert(args: argparse.Namespace) -> int:
     """Telegram alerts (ADR 0028). Someone with this shell has the database, so no role check here."""
     from .pipeline.alerts import alerts_status, discover_chats, send_test
@@ -970,6 +987,10 @@ def main(argv: list[str] | None = None) -> int:
     src.add_argument("--days", type=int, default=7, help="health: look back this many days (default 7)")
     src.add_argument("slug", nargs="?", help="which source (see: banteay source list)")
     src.set_defaults(func=cmd_source)
+
+    darkweb = sub.add_parser("darkweb", help="dark-web search: Tor status, or purge stored links the current rules drop")
+    darkweb.add_argument("action", choices=["status", "purge"])
+    darkweb.set_defaults(func=cmd_darkweb)
 
     alert = sub.add_parser("alert", help="Telegram alerts from scheduled searches: status, team chat, test")
     alert.add_argument("action", choices=["status", "discover", "use", "test", "notify"])

@@ -89,6 +89,8 @@ class ApiContext:
     clock: Callable[[], dt.datetime] = field(default=lambda: dt.datetime.now(UTC))
     #: The HTTP client for Telegram (ADR 0028); None = a real one per call. Tests pass a mock transport.
     telegram_client: Any = None
+    #: Asks the dark-web engines through Tor (ADR 0045); None = the real one. Tests pass a fake.
+    darkweb_searcher: Any = None
     #: Starts looking up a stored batch without blocking the request. Tests swap in a synchronous one.
     start_batch: Callable[[ApiContext, int], None] = _run_batch_in_thread
 

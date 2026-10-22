@@ -148,6 +148,20 @@ export interface LookupResult {
   report_total?: number
 }
 
+/** Dark-web search through Tor (ADR 0045). `enabled` is the admin's master switch; `tor` is only probed when it is on. */
+export interface DarkwebStatus {
+  enabled: boolean; engines: number; cache_seconds: number; cooldown_seconds: number
+  tor: { configured: boolean; reachable: boolean; is_tor: boolean | null; detail: string } | null
+}
+export interface DarkwebHit { url: string; title: string; host: string; is_onion: boolean; engines: string[] }
+export interface DarkwebView {
+  /** served | fetched | none | off | unsupported | cooldown | unreachable */
+  status: string; message: string; retry_after_seconds: number; fresh: boolean; hits: DarkwebHit[]
+  search: { id: number; query: string; type: string; searched_at: string; age_seconds: number; status: string
+            engines_asked: number; engines_ok: number; hit_count: number; hits_withheld: number; linked_to_node: boolean
+            engines: { name: string; status: string; hits: number; latency_ms: number | null; error: string | null }[] } | null
+}
+
 export interface Assessment {
   verdict: string; score: number | null; confidence: number; confidence_label: string; summary: string
   findings: { kind: string; text: string; evidence: string[] }[]

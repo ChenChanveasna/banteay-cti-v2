@@ -45,6 +45,28 @@ domains that have an RDAP server. The Public Suffix List is subject to the Mozil
 (<https://mozilla.org/MPL/2.0/>); the extracted rules are unmodified apart from IDN labels being
 written in their ASCII (punycode) form, and the original is available at the address above.
 
+### Dark-web search (OpenTor)
+
+The engine list, the result-page parsing and the content blacklist in `src/banteay/sources/darkweb.py` are
+adapted from OpenTor, <https://github.com/vichhka-git/OpenTor>, MIT Licence, © 2026 OpenTor Contributors.
+OpenTor states that it includes code adapted from SICRY (<https://github.com/JacobJandon/Sicry>) and
+OnionClaw (<https://github.com/JacobJandon/OnionClaw>), both by JacobJandon, and that its engine catalogue
+originates from Robin (<https://github.com/apurvsinghgautam/robin>, @apurvsinghgautam); all MIT Licence.
+OpenTor's page fetching, crawler, cache and command line are not included.
+
+> MIT License — Copyright (c) 2026 OpenTor Contributors
+>
+> Permission is hereby granted, free of charge, to any person obtaining a copy of this software and
+> associated documentation files (the "Software"), to deal in the Software without restriction, including
+> without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+> copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the
+> following conditions: The above copyright notice and this permission notice shall be included in all
+> copies or substantial portions of the Software. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY
+> KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+> PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR
+> ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+> OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
 ### Test fixtures
 
 `tests/fixtures/golden/` holds responses recorded from VirusTotal, AbuseIPDB, AlienVault OTX, NIST
@@ -72,7 +94,8 @@ trademark of The MITRE Corporation, used nominatively.
 |---|---|
 | SQLAlchemy | MIT |
 | pydantic | MIT |
-| httpx | BSD-3-Clause |
+| httpx (with socksio, for the Tor proxy) | BSD-3-Clause |
+| Beautiful Soup 4 (dark-web result pages) | MIT |
 | defusedxml | PSF-2.0 |
 | stix2, stix2-patterns (OASIS Open, STIX 2.1 export) | BSD-3-Clause |
 | antlr4-python3-runtime (used by stix2-patterns) | BSD-3-Clause |
@@ -84,6 +107,7 @@ trademark of The MITRE Corporation, used nominatively.
 | mypy | MIT (development only) |
 | **psycopg2-binary** | **LGPL-3.0-or-later** (see note) |
 | PostgreSQL, pgvector (`pgvector/pgvector` Docker image) | PostgreSQL Licence |
+| Tor, Privoxy (in the `dperson/torproxy` Docker image, run unmodified, not redistributed) | BSD-3-Clause, GPL-2.0-or-later |
 
 > **psycopg2 note.** psycopg2 is used unmodified, as a library, through its public API. The LGPL
 > permits this without imposing its terms on the calling application, so Banteay CTI's own MIT

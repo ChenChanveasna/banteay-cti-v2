@@ -1,0 +1,149 @@
+"""Dark-web search over HTTP (ADR 0045).
+
+The decisions under test: off until an admin switches the `darkweb` source on (the same switch as
+Administration -> Sources); then a viewer can read what is stored but not ask Tor, an analyst can;
+asking Tor is audited and a stored answer is not; an unreachable Tor is a 200 with a status and stores
+nothing; reading never sends; refused queries say why; the proxy address is never sent to the browser.
+"""
+
+from __future__ import annotations
+
+import pytest
+from api_helpers import Api
+from sqlalchemy import select
+
+from banteay.db.models import AuditLog
+from banteay.pipeline import darkweb as pd
+from banteay.sources.darkweb import DarkwebResult, EngineReport, Hit
+
+pytestmark = [pytest.mark.db]
+
+URL = "http://abcdefghij234567abcdefghij234567abcdefghij234567abcdefgh.onion/leak"
+
+
+class Tor:
+    def __init__(self, up: bool = True) -> None:
+        self.up, self.asked = up, []
+
+    def __call__(self, indicator):
+        self.asked.append(indicator.lookup_key)
+        if not self.up:
+            return DarkwebResult([], 0, [EngineReport("Ahmia", "error", error="ConnectError")], 50, asked=1)
+        return DarkwebResult([Hit(URL, "ShinyHunters leak", "abcdefghij234567abcdefghij234567abcdefghij234567abcdefgh.onion",
+                                  True, ("Ahmia",))], 1, [EngineReport("Ahmia", "ok", hits=1)], 900, asked=1)
+
+
+@pytest.fixture
+def team(api: Api) -> Api:
+    pd._asked.clear()
+    api.user("root", "admin")
+    api.user("ana", "analyst")
+    api.user("vic", "viewer")
+    api.ctx.darkweb_searcher = Tor()
+    return api
+
+
+def switch(api: Api, enabled: bool) -> None:
+    r = api.as_("root").patch("/api/v1/sources/darkweb", json={"enabled": enabled})
+    assert r.status_code == 200, r.text
+
+
+def search(api: Api, who: str, q: str = "ShinyHunters", **kw):
+    return api.as_(who).post("/api/v1/darkweb/search", json={"q": q, **kw})
+
+
+def test_it_is_a_source_in_the_admin_list_and_starts_off(team: Api):
+    sources = {s["slug"]: s for s in team.as_("ana").get("/api/v1/sources").json()["sources"]}
+    assert sources["darkweb"]["enabled"] is False and sources["darkweb"]["category"] == "darkweb"
+    status = team.as_("ana").get("/api/v1/darkweb/status").json()
+    assert status["enabled"] is False and status["tor"] is None
+
+
+def test_off_means_nothing_is_sent_or_shown(team: Api):
+    r = search(team, "ana")
+    assert r.status_code == 200 and r.json()["status"] == "off"
+    assert team.ctx.darkweb_searcher.asked == []
+    assert team.as_("ana").get("/api/v1/darkweb", params={"q": "ShinyHunters"}).json()["status"] == "off"
+
+
+def test_only_an_admin_flips_the_master_switch_and_it_shows_in_status(team: Api):
+    assert team.as_("ana").patch("/api/v1/sources/darkweb", json={"enabled": True}).status_code == 403
+    switch(team, True)
+    status = team.as_("vic").get("/api/v1/darkweb/status").json()
+    assert status["enabled"] is True and status["engines"] == 12
+    assert set(status["tor"]) == {"configured", "reachable", "is_tor", "detail"}
+    assert "socks5" not in str(status)       # the proxy address never reaches the browser
+
+
+def test_an_analyst_searches_and_the_answer_is_stored_and_served_to_a_reader(team: Api):
+    switch(team, True)
+    r = search(team, "ana")
+    body = r.json()
+    assert r.status_code == 200 and body["status"] == "fetched" and body["hits"][0]["url"] == URL
+    assert body["search"]["hits_withheld"] == 1 and body["search"]["engines_ok"] == 1
+    read = team.as_("vic").get("/api/v1/darkweb", params={"q": "shinyhunters"}).json()
+    assert read["status"] == "served" and read["fresh"] and read["hits"][0]["title"] == "ShinyHunters leak"
+    assert team.ctx.darkweb_searcher.asked == ["keyword:shinyhunters"]       # reading sent nothing
+
+
+def test_a_viewer_cannot_ask_tor_and_the_refusal_is_audited(team: Api):
+    switch(team, True)
+    r = search(team, "vic")
+    assert r.status_code == 403 and team.ctx.darkweb_searcher.asked == []
+    denied = team.db.scalars(select(AuditLog).where(AuditLog.action == "access.denied")).all()
+    assert any("/darkweb/search" in (a.target or "") for a in denied)
+
+
+def test_nothing_stored_for_a_query_reads_as_none(team: Api):
+    switch(team, True)
+    assert team.as_("ana").get("/api/v1/darkweb", params={"q": "lockbit"}).json()["status"] == "none"
+
+
+def test_asking_tor_is_audited_and_serving_a_stored_answer_is_not(team: Api):
+    switch(team, True)
+    search(team, "ana")
+    search(team, "ana")                                           # served from the database
+    rows = team.db.scalars(select(AuditLog).where(AuditLog.action == "darkweb.search")).all()
+    assert len(rows) == 1 and rows[0].username == "ana" and rows[0].outcome == "ok"
+    assert len(team.ctx.darkweb_searcher.asked) == 1
+
+
+def test_an_unreachable_tor_is_a_200_that_stores_nothing_and_is_audited_as_failed(team: Api):
+    switch(team, True)
+    team.ctx.darkweb_searcher = Tor(up=False)
+    r = search(team, "ana")
+    assert r.status_code == 200 and r.json()["status"] == "unreachable" and "Tor" in r.json()["message"]
+    assert team.as_("ana").get("/api/v1/darkweb", params={"q": "ShinyHunters"}).json()["status"] == "none"
+    row = team.db.scalars(select(AuditLog).where(AuditLog.action == "darkweb.search")).one()
+    assert row.outcome == "failed"
+
+
+def test_search_again_is_cooled_down(team: Api):
+    switch(team, True)
+    search(team, "ana")
+    r = search(team, "ana", refresh=True)
+    assert r.status_code == 200 and r.json()["status"] == "cooldown" and r.json()["retry_after_seconds"] > 0
+    team.clock.advance(300)
+    assert search(team, "ana", refresh=True).json()["status"] == "fetched"
+
+
+@pytest.mark.parametrize("q", ["8.8.8.8", "intranet.local", "CVE-2024-1234"])
+def test_a_query_that_may_not_leave_the_building_says_why(team: Api, q: str):
+    switch(team, True)
+    body = search(team, "ana", q).json()
+    assert body["status"] == "unsupported" and body["message"] and team.ctx.darkweb_searcher.asked == []
+
+
+def test_bad_input_is_refused_like_every_other_route(team: Api):
+    switch(team, True)
+    assert search(team, "ana", "   ").status_code == 422
+    assert search(team, "ana", "a\u0000b").status_code == 422
+    assert team.client.post("/api/v1/darkweb/search", json={"q": "x"}).status_code == 401
+
+
+def test_switching_off_stops_it_again(team: Api):
+    switch(team, True)
+    search(team, "ana")
+    switch(team, False)
+    assert search(team, "ana").json()["status"] == "off"
+    assert team.as_("ana").get("/api/v1/darkweb", params={"q": "ShinyHunters"}).json()["status"] == "off"

@@ -1,0 +1,194 @@
+/**
+ * Dark-web search through Tor (ADR 0045).
+ *
+ * Two switches. The admin's master switch (Administration -> Sources) decides whether the feature exists
+ * at all; the Tor switch beside the search bar is each person's own choice, kept in THIS browser, so one
+ * person turning it on or off never changes what anyone else sees or sends.
+ *
+ * With it on, a search shows the normal case file AND a "Dark web" panel. The panel reads what is stored
+ * first; Tor is asked only when nothing fresh is stored (or on "Search again"), and only by an analyst
+ * or admin. With it off, none of these routes is called: no query reaches Tor, no stored link is read.
+ */
+import { createContext, useContext, useEffect, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
+import { Alert, Box, Button, Chip, CircularProgress, IconButton, Stack, Switch, Tooltip, Typography } from '@mui/material'
+import VpnLockIcon from '@mui/icons-material/VpnLock'
+import ContentCopyIcon from '@mui/icons-material/ContentCopy'
+import RefreshIcon from '@mui/icons-material/Refresh'
+import { useLocation } from 'react-router-dom'
+import { request } from './api'
+import type { DarkwebStatus, DarkwebView } from './api'
+import { useAuth } from './auth'
+import { Section, ago } from './ui'
+
+const POLL_MS = 60_000
+
+interface Ctx {
+  status: DarkwebStatus | null
+  /** This person's own choice. */
+  on: boolean
+  setOn: (v: boolean) => void
+  /** On, and the admin allows it: what decides whether anything is shown or sent. */
+  active: boolean
+  reload: () => void
+}
+
+const DarkwebContext = createContext<Ctx>({ status: null, on: false, setOn: () => {}, active: false, reload: () => {} })
+export const useDarkweb = () => useContext(DarkwebContext)
+
+const prefKey = (username: string) => `banteay.darkweb.${username}`
+const readPref = (username: string | undefined) => {
+  try { return !!username && localStorage.getItem(prefKey(username)) === '1' } catch { return false }
+}
+
+export function DarkwebProvider({ children }: { children: ReactNode }) {
+  const { user } = useAuth()
+  const [status, setStatus] = useState<DarkwebStatus | null>(null)
+  const [on, setOnState] = useState(false)
+  const [nonce, setNonce] = useState(0)
+  const { pathname } = useLocation()
+
+  useEffect(() => { setOnState(readPref(user?.username)) }, [user?.username])
+
+  useEffect(() => {
+    if (!user) { setStatus(null); return }
+    let live = true
+    const load = () => request<DarkwebStatus>('/darkweb/status').then((s) => { if (live) setStatus(s) }).catch(() => {})
+    void load()
+    const t = setInterval(() => { if (document.visibilityState === 'visible') void load() }, POLL_MS)
+    // The admin's switch may have changed in another tab or while this one was in the background.
+    const onFocus = () => { void load() }
+    window.addEventListener('focus', onFocus)
+    return () => { live = false; clearInterval(t); window.removeEventListener('focus', onFocus) }
+    // `pathname`: opening another page re-reads the status, so it is never older than one navigation.
+  }, [user?.username, nonce, pathname]) // eslint-disable-line
+
+  const setOn = (v: boolean) => {
+    setOnState(v)
+    try { if (user) localStorage.setItem(prefKey(user.username), v ? '1' : '0') } catch { /* private mode: it lasts this tab */ }
+    if (v) setNonce((n) => n + 1)   // check Tor now, so the dot is right as it turns on
+  }
+  return <DarkwebContext.Provider value={{ status, on, setOn, active: on && !!status?.enabled, reload: () => setNonce((n) => n + 1) }}>
+    {children}
+  </DarkwebContext.Provider>
+}
+
+/** The switch beside the search bar. */
+export function DarkwebToggle() {
+  const { status, on, setOn } = useDarkweb()
+  const { can } = useAuth()
+  if (!status) return null
+  const allowed = status.enabled
+  const tor = status.tor
+  const down = on && allowed && tor && !tor.reachable
+  const color = !allowed ? 'text.disabled' : down ? 'error.main' : on ? 'success.main' : 'text.secondary'
+  const help = !allowed
+    ? `The dark-web search is switched off by an admin${can('source:admin') ? ' (Administration → Sources)' : ''}.`
+    : on
+      ? `Searches also ask the dark-web engines through Tor, and show what they find, for you only. ${tor?.detail ?? ''}`
+      : 'Also search the dark web through Tor. This is your own setting: it does not change anyone else\'s searches. '
+        + 'The text you search is sent to third-party engines.'
+  return <Tooltip title={help}>
+    <Stack direction="row" alignItems="center" sx={{ color, flexShrink: 0 }}>
+      <VpnLockIcon fontSize="small" />
+      <Typography variant="caption" sx={{ ml: 0.5, display: { xs: 'none', md: 'block' } }}>Tor</Typography>
+      <Switch size="small" checked={on && allowed} disabled={!allowed} onChange={(e) => setOn(e.target.checked)}
+        inputProps={{ 'aria-label': 'search the dark web through Tor' }} />
+      {on && allowed && <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: down ? 'error.main' : 'success.main' }} />}
+    </Stack>
+  </Tooltip>
+}
+
+/** `http://abc.onion/x` -> `hxxp://abc[.]onion/x`: shown inert; "Copy" gives the real address. */
+const defang = (u: string) => u.replace(/^http/i, 'hxxp').replace(/\./g, '[.]')
+
+const failureText = (v: DarkwebView) => v.message || 'The dark-web search did not run.'
+
+/** The Dark web panel of a lookup (keyword, domain, e-mail or BTC address). */
+export function DarkwebPanel({ q }: { q: string }) {
+  const { active, reload } = useDarkweb()
+  const { can } = useAuth()
+  const [view, setView] = useState<DarkwebView | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [wait, setWait] = useState(0)
+  const latest = useRef(0)
+
+  const search = async (refresh: boolean, id: number) => {
+    setBusy(true)
+    try {
+      const v = await request<DarkwebView>('/darkweb/search', { method: 'POST', body: JSON.stringify({ q, refresh }) })
+      if (id !== latest.current) return
+      setView((old) => (v.status === 'unreachable' && !v.hits.length && old?.hits.length ? { ...old, message: v.message, status: 'unreachable' } : v))
+      setWait(v.retry_after_seconds)
+      reload()   // the Tor dot: this may be what showed it was down
+    } catch (e) {
+      if (id === latest.current) setError((e as Error).message)
+    } finally {
+      if (id === latest.current) setBusy(false)
+    }
+  }
+
+  useEffect(() => {
+    const id = ++latest.current
+    setView(null); setError(null); setBusy(false); setWait(0)
+    if (!active || !q) return
+    request<DarkwebView>(`/darkweb?q=${encodeURIComponent(q)}`).then((v) => {
+      if (id !== latest.current) return
+      setView(v)
+      // nothing fresh stored: ask Tor now, if this person may
+      if ((v.status === 'none' || (v.status === 'served' && !v.fresh)) && can('lookup:fetch')) void search(false, id)
+    }).catch((e) => { if (id === latest.current) setError((e as Error).message) })
+  }, [q, active]) // eslint-disable-line
+
+  useEffect(() => {
+    if (wait <= 0) return
+    const t = setTimeout(() => setWait((w) => w - 1), 1000)
+    return () => clearTimeout(t)
+  }, [wait])
+
+  if (!active) return null
+  if (view && (view.status === 'unsupported' || view.status === 'off')) {
+    return <Typography variant="caption" color="text.secondary">Dark web: not searched. {view.message}</Typography>
+  }
+  const s = view?.search ?? null
+  return (
+    <Section title={<>Dark web (Tor) <Chip size="small" variant="outlined" label="unverified" sx={{ ml: 1 }} /></>}
+      action={can('lookup:fetch') && <Tooltip title={wait > 0 ? `Tor was asked a moment ago; again in ${wait}s` : 'Ask the engines again now'}>
+        <span><Button size="small" startIcon={<RefreshIcon />} disabled={busy || wait > 0}
+          onClick={() => void search(true, latest.current)}>{wait > 0 ? `Search again (${wait}s)` : 'Search again'}</Button></span>
+      </Tooltip>}>
+      {error && <Alert severity="error" sx={{ mb: 1 }}>{error}</Alert>}
+      {busy && <Stack direction="row" spacing={1.5} alignItems="center" sx={{ mb: 1 }}>
+        <CircularProgress size={18} /><Typography variant="body2">Asking the dark-web engines through Tor… (up to a minute)</Typography>
+      </Stack>}
+      {view?.status === 'unreachable' && <Alert severity="warning" sx={{ mb: 1 }}>{failureText(view)}</Alert>}
+      {view?.status === 'none' && !busy && !can('lookup:fetch') &&
+        <Typography variant="body2" color="text.secondary">Nothing is stored for this yet. An analyst can run the dark-web search.</Typography>}
+      {s && <>
+        <Typography variant="caption" color="text.secondary" component="div" sx={{ mb: 1 }}>
+          Searched {ago(s.searched_at)}{view && !view.fresh ? ' (old: refreshing)' : ''} · {s.engines_ok} of {s.engines_asked} engines answered
+          {s.hits_withheld > 0 && ` · ${s.hits_withheld} link${s.hits_withheld > 1 ? 's' : ''} withheld by the content filter`}
+          {' · '}Links only: unverified, never part of the verdict, and never opened by Banteay. Copy one only into Tor Browser.
+        </Typography>
+        {view!.hits.length === 0
+          ? <Typography variant="body2" color="text.secondary">No page was found. That says the engines list nothing for this text, not that nothing exists.</Typography>
+          : view!.hits.map((h) => (
+            <Stack key={h.url} direction="row" alignItems="flex-start" sx={{ py: 0.6, borderTop: 1, borderColor: 'divider' }}>
+              <Box sx={{ flex: 1, minWidth: 0 }}>
+                <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>{h.title}</Typography>
+                <Typography variant="caption" color="text.secondary" sx={{ fontFamily: 'monospace', overflowWrap: 'anywhere' }}>
+                  {defang(h.url)}
+                </Typography>
+              </Box>
+              <Tooltip title={`Found by ${h.engines.join(', ')}`}><Chip size="small" label={h.engines.length} sx={{ mx: 1 }} /></Tooltip>
+              <Tooltip title="Copy the address">
+                <IconButton size="small" aria-label="copy address" onClick={() => void navigator.clipboard?.writeText(h.url)}>
+                  <ContentCopyIcon fontSize="inherit" />
+                </IconButton>
+              </Tooltip>
+            </Stack>))}
+      </>}
+    </Section>
+  )
+}

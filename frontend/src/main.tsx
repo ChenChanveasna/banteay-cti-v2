@@ -8,6 +8,7 @@ import '@fontsource/noto-sans-khmer/khmer-400.css'
 import '@fontsource/noto-sans-khmer/khmer-700.css'
 import App from './App'
 import { AuthProvider } from './auth'
+import { DarkwebProvider } from './darkweb'
 import { theme } from './theme'
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
@@ -16,7 +17,9 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
       <CssBaseline />
       <BrowserRouter>
         <AuthProvider>
-          <App />
+          <DarkwebProvider>
+            <App />
+          </DarkwebProvider>
         </AuthProvider>
       </BrowserRouter>
     </ThemeProvider>

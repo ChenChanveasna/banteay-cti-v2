@@ -39,10 +39,12 @@ def upsert_source(session: Session, *, slug: str, name: str, category: str,
     """Register or update a source. Used by the catalogue seed and the admin API.
 
     `config` is merged rather than replaced so a hand-edited endpoint
-    override survives a redeploy that re-seeds the catalogue.
+    override survives a redeploy that re-seeds the catalogue. `is_enabled`
+    is only the starting state of a NEW row: an admin's switch is never
+    overwritten by a re-seed.
     """
     values: dict[str, Any] = {"slug": slug, "name": name, "category": category, **fields}
-    update = {k: v for k, v in values.items() if k not in ("slug", "config")}
+    update = {k: v for k, v in values.items() if k not in ("slug", "config", "is_enabled")}
     if "config" in values:
         update["config"] = Source.__table__.c.config.op("||")(values["config"])
 

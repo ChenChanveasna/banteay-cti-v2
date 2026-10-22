@@ -60,6 +60,37 @@ def _public_url(value: str) -> str:
         return ""
 
 
+DEFAULT_TOR_SOCKS_URL = "socks5h://127.0.0.1:9055"   # the compose `tor` service (ADR 0045)
+
+
+def _tor_url(value: str) -> str:
+    """The Tor SOCKS proxy URL, as `socks5h://host:port`, or "" when it is not usable.
+
+    Only `socks5` / `socks5h` are accepted. `socks5` is upgraded to `socks5h`: the host name must be
+    resolved BY Tor, or an .onion address cannot be reached and every look-up leaks to the local DNS.
+    Unset gives the compose default; a value that is set but wrong gives "" (dark-web search reports
+    "TOR_SOCKS_URL is not valid") rather than quietly falling back to a proxy nobody chose."""
+    from urllib.parse import urlsplit
+
+    value = value.strip()
+    if not value:
+        return DEFAULT_TOR_SOCKS_URL
+    if any(c.isspace() or ord(c) < 32 for c in value):
+        return ""
+    try:
+        parts = urlsplit(value)
+        port = parts.port
+    except ValueError:
+        return ""
+    if parts.scheme.lower() not in ("socks5", "socks5h") or not parts.hostname or port is None:
+        return ""
+    if parts.path not in ("", "/") or parts.query or parts.fragment:
+        return ""
+    userinfo = f"{parts.netloc.rpartition('@')[0]}@" if "@" in parts.netloc else ""
+    host = f"[{parts.hostname}]" if ":" in parts.hostname else parts.hostname
+    return f"socks5h://{userinfo}{host}:{port}"
+
+
 @dataclass(frozen=True, slots=True)
 class Settings:
     dsn: str = field(
@@ -132,6 +163,20 @@ class Settings:
     #: Where people open Banteay (the UI), for the "Open this run" link in a Telegram alert, e.g.
     #: https://banteay.example.org. Unset or not http(s): messages carry no link.
     public_url: str = field(default_factory=lambda: _public_url(os.environ.get("BANTEAY_PUBLIC_URL", "")))
+
+    # ------------------------------------------------------------ dark-web search (ADR 0045)
+    #: The Tor SOCKS proxy. Env only, never editable from the UI. May point at another machine (a Tor
+    #: at home, reached over Tailscale); never expose Tor's SOCKS port to the internet.
+    tor_socks_url: str = field(default_factory=lambda: _tor_url(os.environ.get("TOR_SOCKS_URL", "")))
+
+    #: Per-request timeout through Tor (a hidden service is slow: 5-30 s is normal).
+    tor_timeout_seconds: float = field(default_factory=lambda: float(os.environ.get("BANTEAY_TOR_TIMEOUT", "40")))
+
+    #: How long stored dark-web hits count as current before a new search asks Tor again.
+    darkweb_cache_seconds: int = field(default_factory=lambda: _int("BANTEAY_DARKWEB_CACHE_SECONDS", 86400))
+
+    #: Least time between two Tor searches for the same query, "Search again" included.
+    darkweb_cooldown_seconds: int = field(default_factory=lambda: _int("BANTEAY_DARKWEB_COOLDOWN_SECONDS", 120))
 
 
 settings = Settings()

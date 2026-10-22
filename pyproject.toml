@@ -11,7 +11,9 @@ dependencies = [
     "sqlalchemy>=2.0",
     "psycopg2-binary>=2.9",
     "pydantic>=2.7",
-    "httpx>=0.27",
+    "httpx[socks]>=0.27",
+    # dark-web search (ADR 0045): parse the engines' result pages
+    "beautifulsoup4>=4.12",
     # RSS is untrusted XML: defusedxml refuses entity-expansion (billion laughs) and external
     # entities, which the stdlib parser does not.
     "defusedxml>=0.7",

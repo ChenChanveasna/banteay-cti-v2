@@ -20,6 +20,7 @@ import GavelIcon from '@mui/icons-material/GavelOutlined'
 import ManageSearchIcon from '@mui/icons-material/ManageSearch'
 import AdminIcon from '@mui/icons-material/ShieldOutlined'
 import { useAuth } from './auth'
+import { DarkwebToggle } from './darkweb'
 
 // One entry per page. `perm` only hides the entry; the server refuses what a role may not do.
 const NAV = [
@@ -84,6 +85,7 @@ export default function Shell({ children }: { children: ReactNode }) {
                 placeholder="IP, domain, URL, hash, CVE, ATT&CK id, actor or malware name…"
                 inputProps={{ 'aria-label': 'search' }} />
             </Paper>
+            <DarkwebToggle />
             <Box sx={{ flex: 1 }} />
             <Chip size="small" label={user?.role.toUpperCase()} sx={{ color: 'primary.main' }} />
             <IconButton size="small" onClick={(e) => setMenu(e.currentTarget)} aria-label="account">

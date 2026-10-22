@@ -22,6 +22,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { ApiError, request, safeUrl, token } from '../api'
 import type { Analyst, Assessment, CaseFile, Decay, LlmSummary, LookupResult, Passage } from '../api'
 import AnalystPanel from './AnalystPanel'
+import { DarkwebPanel } from '../darkweb'
 import { useAuth } from '../auth'
 import { typeColor } from '../theme'
 import { SEARCH_EXAMPLES, Section, TlpChip, VerdictChip, ago, graphLink, lookupLink, pct, plain } from '../ui'
@@ -152,6 +153,9 @@ export default function Lookup() {
 
       {c && <CaseFileView c={c} message={result!.message} busy={busy} cooldown={cooldown}
         canRefresh={can('lookup:fetch')} onRefresh={(only) => void run(true, only)} assessment={assessment} onAnalyst={onAnalyst} />}
+
+      {/* Only when this person has the Tor switch on (and an admin allows it): stored links first, Tor if none are fresh. */}
+      <DarkwebPanel q={q} />
     </Stack>
   )
 }

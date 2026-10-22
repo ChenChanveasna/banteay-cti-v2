@@ -30,6 +30,7 @@ from .routes import (
     auth,
     batches,
     browse,
+    darkweb,
     export,
     hunts,
     intel,
@@ -98,6 +99,6 @@ def create_app(ctx: ApiContext | None = None) -> FastAPI:
         return JSONResponse({"status": "ok" if database == "ok" else "degraded", "database": database,
                              "version": __version__}, status_code=200 if database == "ok" else 503)
 
-    for module in (auth, intel, browse, batches, hunts, schedules, analyst, admin, alerts, export):
+    for module in (auth, intel, browse, batches, hunts, schedules, analyst, admin, alerts, export, darkweb):
         app.include_router(module.router, prefix=PREFIX)
     return app

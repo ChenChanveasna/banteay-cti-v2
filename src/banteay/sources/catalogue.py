@@ -16,6 +16,7 @@ from . import (
     abuseipdb,
     attack,
     crtsh,
+    darkweb,
     epss,
     internetdb,
     kev,
@@ -34,7 +35,7 @@ from .rss import RSS_FEEDS
 #: Every source the code knows how to query. Add each adapter's SPEC here.
 SPECS: tuple[SourceSpec, ...] = (virustotal.SPEC, abuseipdb.SPEC, otx.SPEC, threatfox.SPEC, urlhaus.SPEC, malwarebazaar.SPEC,
                                 internetdb.SPEC, rdap.SPEC, urlscan.SPEC, crtsh.SPEC, kev.SPEC, nvd.SPEC, epss.SPEC, *RSS_FEEDS.values(),
-                                attack.SPEC)
+                                attack.SPEC, darkweb.SPEC)
 
 
 def register_sources(session: Session, specs: tuple[SourceSpec, ...] = SPECS) -> dict[str, Source]:

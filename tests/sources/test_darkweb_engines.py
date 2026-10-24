@@ -9,6 +9,7 @@ validated and `socks5` becomes `socks5h`; the module never touches the database 
 
 from __future__ import annotations
 
+import pathlib
 import sys
 import time
 
@@ -347,11 +348,53 @@ def test_tor_status_says_when_nothing_listens():
     assert status.configured and not status.reachable and "make tor-up" in status.detail
 
 
+# --------------------------------------------------------------------- found in review (2026-10-24)
+ONIONLAND = dict(dw.ENGINES)["OnionLand"]
+
+
+def test_a_redirect_link_on_an_unrecognised_page_is_unwrapped_and_does_not_break_the_page():
+    """The redirect's parameters once replaced the query, so the next relevance check raised and the engine
+    lost every result. OnionLand has no recognised layout: its links are judged against the query."""
+    page = (f'<a href="/redirect/?redirect_url={ONION_A}%2Fshinyhunters">ShinyHunters leak site</a>'
+            f'<a href="{ONION_B}/menu">Engine menu</a>'
+            f'<a href="{ONION_B}/shinyhunters-mirror">A mirror of it</a>')
+    assert dw.parse_results("OnionLand", ONIONLAND, page, "ShinyHunters") == [
+        ("ShinyHunters leak site", f"{ONION_A}/shinyhunters"), ("A mirror of it", f"{ONION_B}/shinyhunters-mirror")]
+    assert len(dw.parse_results("OnionLand", ONIONLAND, page, None)) == 3     # no query: every link, as OpenTor
+
+
+def test_a_link_with_an_impossible_port_is_skipped_not_fatal_to_the_page():
+    page = (f'<div class="result"><a href="{ONION_A}:99999/x">Bad port link</a></div>'
+            f'<div class="result"><a href="{ONION_B}/leak">Good link</a></div>')
+    assert dw.canonical_url(f"{ONION_A}:99999/x") is None
+    assert dw.parse_results("Ahmia", AHMIA, page, "leak") == [("Good link", f"{ONION_B}/leak")]
+
+
+def test_a_query_longer_than_what_is_sent_is_refused_not_cut():
+    """A cut-down text was sent to the engines, then the full one could not be stored (500, no audit row)."""
+    assert dw.eligibility(detect("a" * dw.MAX_QUERY_CHARS)) is None
+    assert "at most" in (dw.eligibility(detect("a" * (dw.MAX_QUERY_CHARS + 1))) or "")
+
+
+@pytest.mark.parametrize("text, safe", [
+    ("Torpedo ransomware group leaks", True), ("Stuxnet torpedo control firmware", True),
+    ("pedo forum", False), ("PedoBear archive", False), ("paedophile network", False), ("pedo-videos", False),
+])
+def test_pedo_is_read_at_the_start_of_a_word_only(text, safe):
+    assert dw.is_content_safe(text) is safe
+
+
+def test_tor_status_never_names_the_proxy_address():
+    """The detail reaches every viewer's browser (GET /darkweb/status, the switch's tooltip)."""
+    status = dw.tor_status("socks5h://127.0.0.1:1", timeout=1)
+    assert "127.0.0.1" not in status.detail and ":1" not in status.detail
+
+
 # --------------------------------------------------------------------- the rule that makes it thread-safe
 def test_the_module_never_imports_the_database_or_the_repository():
     """ADR 0002: it runs on worker threads, so it must not be able to reach a Session."""
     mods = [m for m in sys.modules if m.startswith("banteay.sources.darkweb")]
     assert mods
-    source = open(dw.__file__, encoding="utf-8").read()
+    source = pathlib.Path(dw.__file__).read_text(encoding="utf-8")
     for forbidden in ("banteay.db", "..db", "..repository", "sqlalchemy"):
         assert f"import {forbidden}" not in source and f"from {forbidden}" not in source

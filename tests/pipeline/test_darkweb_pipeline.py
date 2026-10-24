@@ -18,8 +18,8 @@ from sqlalchemy.orm import Session
 from banteay.config import settings
 from banteay.db.models import DarkwebHit, DarkwebSearch, SourceObservation
 from banteay.indicators import detect
-from banteay.pipeline import ensure_sources
 from banteay.pipeline import darkweb as pd
+from banteay.pipeline import ensure_sources
 from banteay.repository.graph import upsert_indicator
 from banteay.sources.darkweb import DarkwebResult, EngineReport, Hit
 
@@ -278,3 +278,32 @@ def test_stored_menu_links_are_not_shown_and_the_purge_removes_them(on: Session)
     row = on.scalars(select(DarkwebSearch)).one()
     assert (row.hit_count, row.hits_withheld) == (2, 0)      # a menu link was never a result: not "withheld"
     assert [r.violations for r in run_checks(on, only="darkweb_search_counts_match")] == [0]
+
+
+def test_two_requests_for_the_same_query_at_once_ask_tor_once(monkeypatch):
+    """Found in review (2026-10-24): the cooldown was checked outside the lock and claimed inside it, so two
+    requests arriving together both saw "not asked yet" and both sent the query. The cooldown check is made
+    slow here to hold that window open; no database is needed (gate and stored row are stubbed)."""
+    import threading
+    import time
+
+    monkeypatch.setattr(pd, "_gate", lambda session, q: (detect(q), None))
+    monkeypatch.setattr(pd, "latest_search", lambda session, key: None)
+    real = pd._cooldown_left
+
+    def slow(*args):
+        left = real(*args)
+        time.sleep(0.2)    # after reading the cooldown, before claiming it: the window a second request fell into
+        return left
+
+    monkeypatch.setattr(pd, "_cooldown_left", slow)
+    tor = FakeTor(DOWN)        # not answered: nothing is stored, so no session is touched
+    outcomes: list[str] = []
+    threads = [threading.Thread(target=lambda: outcomes.append(
+        pd.search_darkweb(None, "ShinyHunters", user_id=None, now=at(), searcher=tor).status)) for _ in range(2)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert tor.asked == ["keyword:shinyhunters"]
+    assert sorted(outcomes) == ["cooldown", "unreachable"]

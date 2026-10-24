@@ -101,3 +101,22 @@ about someone else, and the page may be anything.
   ADR and an explicit analyst action), scheduled searches or alerts on Tor (would send queries repeatedly),
   a case-file panel showing mentions for related indicators, per-engine switches, and a cooldown shared
   between several server processes (it is in memory; the server is one process).
+
+## Addendum (2026-10-24): fixes from review
+
+Each is pinned by a test that failed before the fix.
+
+* **A redirect link no longer breaks an engine's page.** `parse_results` reused the name `query` for the
+  redirect's parameters, so on a page without a recognised layout the next relevance check raised and the
+  engine was reported `error` with every result lost. An out-of-range port (`.onion:99999`) is now an
+  unusable link, skipped, instead of an exception for the whole page.
+* **A query longer than 200 characters is refused** (`eligibility`), instead of being cut, sent to the
+  engines, and then failing the table's length CHECK (a 500 with nothing stored and no audit row).
+* **The proxy address never reaches the browser**: `tor_status().detail` no longer names host and port
+  (it is shown to every viewer in `GET /darkweb/status` and the switch's tooltip). `deep=true` (a real
+  request through Tor) is honoured for admins only; anyone else gets the one-connection check.
+* **The cooldown is checked and claimed under one lock**, so two requests for the same query at once ask
+  Tor once (the second is `cooldown`).
+* **`pedo` / `paedo` are matched at the start of a word only**: "torpedo" is no longer withheld;
+  `pedobear`, `paedophile`, `pedo-videos` still are. The minor-plus-"watch" rule (layer 5) is unchanged and
+  still withholds titles such as "Young hackers chat": erring toward withholding there is deliberate.

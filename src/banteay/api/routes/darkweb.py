@@ -33,12 +33,13 @@ router = APIRouter(prefix="/darkweb", tags=["darkweb"])
 def status_route(deep: bool = False, user: CurrentUser = Depends(require("intel:read")),
                  ctx: ApiContext = Depends(get_ctx)) -> dict[str, Any]:
     """`enabled` is the admin's master switch. Tor is only probed when it is on. `deep` really fetches
-    check.torproject.org through the proxy (several seconds); the default is one TCP connection."""
+    check.torproject.org through the proxy (several seconds), so only an admin may ask for it; for anyone
+    else, and by default, it is one TCP connection."""
     from ...config import settings
 
     with ctx.session_scope() as session:
         enabled = is_enabled(session)
-    tor = tor_status(deep=deep, timeout=2.0) if enabled else None
+    tor = tor_status(deep=deep and user.can("source:admin"), timeout=2.0) if enabled else None
     return {"enabled": enabled, "engines": len(ENGINES), "cache_seconds": settings.darkweb_cache_seconds,
             "cooldown_seconds": settings.darkweb_cooldown_seconds,
             "tor": None if tor is None else {"configured": tor.configured, "reachable": tor.reachable,

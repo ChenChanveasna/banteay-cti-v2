@@ -33,7 +33,14 @@ from ..db.models import DarkwebSearch
 from ..indicators import Indicator, Kind, detect
 from ..repository.darkweb import all_hits, delete_hits, hits_of, latest_search, record_search
 from ..repository.graph import node_id_for
-from ..sources.darkweb import DarkwebResult, eligibility, is_content_safe, is_unrelated, link_text, search
+from ..sources.darkweb import (
+    DarkwebResult,
+    eligibility,
+    is_content_safe,
+    is_unrelated,
+    link_text,
+    search,
+)
 from .lookup import ensure_sources
 
 UTC = dt.UTC
@@ -108,7 +115,7 @@ def stored_view(session: Session, q: str, *, now: dt.datetime | None = None) -> 
     return DarkwebOutcome("served", search=meta, hits=rows, fresh=fresh)
 
 
-def _cooldown_left(session: Session, key: str, latest: DarkwebSearch | None, now: dt.datetime) -> int:
+def _cooldown_left(key: str, latest: DarkwebSearch | None, now: dt.datetime) -> int:
     last = [t for t in (latest.started_at if latest else None, _asked.get(key)) if t is not None]
     if not last:
         return 0
@@ -132,17 +139,19 @@ def search_darkweb(session: Session, q: str, *, user_id: int | None, refresh: bo
         meta, rows, fresh = _present(latest, hits_of(session, latest.id), now)
         if fresh:
             return DarkwebOutcome("served", search=meta, hits=rows, fresh=True)
-    left = _cooldown_left(session, key, latest, now)
+    # Checked and claimed under one lock: two requests for the same query at once must not both ask Tor.
+    with _asked_lock:
+        left = _cooldown_left(key, latest, now)
+        if left == 0:
+            _asked[key] = now
+            if len(_asked) > 2000:   # forget the oldest: this is a rate limit, not a record
+                for stale in sorted(_asked, key=_asked.__getitem__)[:1000]:
+                    del _asked[stale]
     if left > 0:
         out = stored_view(session, q, now=now)
         out.status, out.retry_after_seconds = "cooldown", left
         out.message = f"Tor was asked about this {settings.darkweb_cooldown_seconds}s ago or less; try again in {left}s."
         return out
-    with _asked_lock:
-        _asked[key] = now
-        if len(_asked) > 2000:   # forget the oldest: this is a rate limit, not a record
-            for stale in sorted(_asked, key=_asked.__getitem__)[:1000]:
-                del _asked[stale]
     result = (searcher or search)(indicator)
     if not result.answered:
         why = result.refused or _failure_summary(result)

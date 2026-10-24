@@ -100,7 +100,7 @@ _USER_AGENTS = (
 #: minor-plus-"video" rule, no compound words and nothing for adult content that does not involve minors.
 #: Layers 4-7 are ours.
 _BLACKLIST: frozenset[str] = frozenset({   # 1. phrases (OpenTor)
-    "csam", "child porn", "childporn", "pedo", "paedo",
+    "csam", "child porn", "childporn",
     "lolita", "loli ", "lolicon", "shotacon",
     "preteen sex", "preteen nude",
     "underage sex", "underage nude", "underage porn",
@@ -195,6 +195,9 @@ def is_content_safe(text: str) -> bool:
     for lower in _readings(text):
         if any(term in lower for term in _BLACKLIST):
             return False
+        # "pedo"/"paedo" begin a word ("pedobear", "paedophile"); inside one they are chance letters ("torpedo")
+        if re.search(r"\bpa?edo", lower):
+            return False
         if re.search(r"\brape\b", lower) and any(word in lower for word in _RAPE_CONTEXT):
             return False
         tokens = set(re.findall(r"[a-z]+", lower))
@@ -240,6 +243,8 @@ def eligibility(indicator: Indicator) -> str | None:
     reason = indicator.outbound_block_reason
     if reason is not None:
         return f"Not sent to dark-web engines: {reason}. Internal and non-public values never leave the building (ADR 0004)."
+    if len(indicator.value) > MAX_QUERY_CHARS:
+        return f"A dark-web query can be at most {MAX_QUERY_CHARS} characters."
     text = clean_query_text(indicator.value)
     if len(text) < MIN_QUERY_CHARS:
         return f"A dark-web query needs at least {MIN_QUERY_CHARS} characters."
@@ -312,11 +317,12 @@ def canonical_url(url: str) -> str | None:
     try:
         parts = urlsplit(url)
         host = parts.hostname
+        port = parts.port
     except ValueError:
         return None
     if parts.scheme.lower() not in ("http", "https") or not host:
         return None
-    netloc = host + (f":{parts.port}" if parts.port else "")
+    netloc = host + (f":{port}" if port else "")
     out = f"{parts.scheme.lower()}://{netloc}{parts.path.rstrip('/') if parts.path != '/' else ''}"
     if parts.query:
         out += f"?{parts.query}"
@@ -346,10 +352,10 @@ def parse_results(engine_name: str, engine_template: str, html: str, query: str 
         if len(title) < 4:
             continue
         if "redirect_url=" in href or "url=" in href:
-            query = parse_qs(urlsplit(href).query)
+            params = parse_qs(urlsplit(href).query)
             for param in ("redirect_url", "url"):
-                if param in query:
-                    href = unquote(query[param][0])
+                if param in params:
+                    href = unquote(params[param][0])
                     break
         candidates = [u for u in _ONION_URL.findall(href) if not (own_host and own_host in u.lower())]
         if not candidates:
@@ -558,7 +564,8 @@ def tor_status(proxy_url: str | None = None, *, deep: bool = False, timeout: flo
     """Is the proxy there, and (deep) does traffic through it really leave through Tor?
 
     Never raises. The shallow check is one TCP connection; the deep one fetches check.torproject.org
-    through the proxy, which is a real request and slower (several seconds)."""
+    through the proxy, which is a real request and slower (several seconds). `detail` never names the
+    proxy's address: it is shown in the browser (ADR 0045 #10)."""
     url = proxy_url if proxy_url is not None else settings.tor_socks_url
     if not url:
         return TorStatus(False, False, None, "TOR_SOCKS_URL is not a valid socks5h://host:port URL.")
@@ -568,10 +575,10 @@ def tor_status(proxy_url: str | None = None, *, deep: bool = False, timeout: flo
         with socket.create_connection((host, port), timeout=timeout):
             pass
     except OSError as exc:
-        return TorStatus(True, False, None, f"Cannot connect to the Tor proxy at {host}:{port} ({type(exc).__name__}). "
+        return TorStatus(True, False, None, f"Cannot connect to the Tor proxy ({type(exc).__name__}). "
                                            "Start it with `make tor-up`, or check TOR_SOCKS_URL.")
     if not deep:
-        return TorStatus(True, True, None, f"The Tor proxy at {host}:{port} accepts connections.")
+        return TorStatus(True, True, None, "The Tor proxy accepts connections.")
     own = client is None
     http = client or make_client(url, timeout=max(timeout, 15.0))
     try:

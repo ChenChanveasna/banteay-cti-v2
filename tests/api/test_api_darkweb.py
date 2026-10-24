@@ -147,3 +147,39 @@ def test_switching_off_stops_it_again(team: Api):
     switch(team, False)
     assert search(team, "ana").json()["status"] == "off"
     assert team.as_("ana").get("/api/v1/darkweb", params={"q": "ShinyHunters"}).json()["status"] == "off"
+
+
+# --------------------------------------------------------------------- found in review (2026-10-24)
+def test_a_query_too_long_to_send_whole_is_refused_before_tor_is_asked(team: Api):
+    """It was cut to 200 characters and sent, then the full text broke the table's limit: a 500, nothing
+    stored and no audit row although twelve engines had received it."""
+    switch(team, True)
+    r = search(team, "ana", q="x" * 250)
+    assert r.status_code == 200 and r.json()["status"] == "unsupported"
+    assert team.ctx.darkweb_searcher.asked == []
+
+
+def test_the_status_never_shows_the_proxy_address(team: Api, monkeypatch):
+    """The scheme was hidden but the detail said "Cannot connect to the Tor proxy at 127.0.0.1:9055"."""
+    from banteay.api.routes import darkweb as route
+
+    real = route.tor_status   # the real probe, against a proxy nothing listens on
+    monkeypatch.setattr(route, "tor_status", lambda deep=False, timeout=2.0: real("socks5h://127.0.0.1:1", timeout=1))
+    switch(team, True)
+    body = team.as_("vic").get("/api/v1/darkweb/status").json()
+    assert body["tor"]["reachable"] is False
+    assert "127.0.0.1" not in str(body)
+
+
+def test_only_an_admin_can_ask_for_the_deep_tor_check(team: Api, monkeypatch):
+    """The deep check is a real request through Tor; anyone else gets the one-connection check."""
+    from banteay.api.routes import darkweb as route
+    from banteay.sources.darkweb import TorStatus
+
+    deep_asked: list[bool] = []
+    monkeypatch.setattr(route, "tor_status", lambda deep=False, timeout=2.0: deep_asked.append(deep)
+                        or TorStatus(True, True, None, "ok"))
+    switch(team, True)
+    for who in ("vic", "ana", "root"):
+        assert team.as_(who).get("/api/v1/darkweb/status", params={"deep": "true"}).status_code == 200
+    assert deep_asked == [False, False, True]

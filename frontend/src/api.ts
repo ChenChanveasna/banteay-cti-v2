@@ -85,6 +85,14 @@ export interface Decay {
 export interface SourceRow extends Opinion {
   checked_at: string | null; stale: boolean; evidence_url: string | null; enabled: boolean
   context_only: boolean
+  sample?: Sample   // MalwareBazaar only: its stored sample record
+}
+
+/** MalwareBazaar's sample record: each vendor's own verdict, tags, ClamAV, origin (casefile SAMPLE_FIELDS). */
+export interface Sample {
+  signature: string | null; origin_country: string | null; delivery_method: string | null; reporter: string | null
+  tags: string[] | null; clamav: string[] | null; imphash: string | null; tlsh: string | null
+  vendors: Record<string, { verdict: string | null; family: string | null; link: string | null }> | null
 }
 
 export interface Edge {

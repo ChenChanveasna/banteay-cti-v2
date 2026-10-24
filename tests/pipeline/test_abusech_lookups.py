@@ -10,6 +10,7 @@ without the key nothing is sent and nothing is stored.
 from __future__ import annotations
 
 import datetime as dt
+import json
 
 import pytest
 from pipeline_helpers import ALL_KEYS, EVERY_KEY, FakeNetwork
@@ -18,6 +19,7 @@ from sqlalchemy.orm import Session
 
 from banteay.db.models import SourceObservation
 from banteay.pipeline import default_adapters, expand, lookup
+from banteay.pipeline.llm import redact
 from banteay.sources import NVDAdapter
 
 pytestmark = [pytest.mark.db, pytest.mark.integrity]
@@ -71,6 +73,20 @@ def test_a_sample_gets_its_family_and_yara_rules_from_malwarebazaar(db: Session)
     assert r.casefile.facts["malware_families"] == ["RustyStealer"] and len(r.casefile.facts["yara_rules"]) == 11
     assert r.casefile.facts["field_sources"]["yara_rules"]["source"] == "malwarebazaar"
     assert "RustyStealer" in {e["name"] for e in r.casefile.entities}
+
+
+def test_the_case_file_carries_malwarebazaars_sample_record_for_the_ui(db: Session):
+    # the "Sample details" panel: each vendor's own verdict, tags, ClamAV, origin; stored as evidence
+    # since ADR 0042 but shown only as a summary sentence, which names at most six vendors
+    r, _ = run(db, RUSTY, FakeNetwork())
+    lines = {s["source"]: s for s in r.casefile.as_dict()["sources"]}
+    sample = lines["malwarebazaar"]["sample"]
+    assert [s for s, line in lines.items() if line.get("sample")] == ["malwarebazaar"]
+    assert (sample["signature"], sample["origin_country"], sample["delivery_method"]) == ("RustyStealer", "US", "web_download")
+    assert len(sample["vendors"]) == 7 and sample["vendors"]["ANY.RUN"]["family"] == "tinynuke"
+    assert sample["tags"] == ["exe", "RustyStealer"] and "volatile" not in sample
+    # the AI summary's prompt is built from an allowlist: none of this reaches the model
+    assert "tria.ge" not in json.dumps(redact(r.casefile.as_dict()))
 
 
 def test_a_samples_c2_comes_from_the_threatfox_expansion(db: Session):

@@ -105,6 +105,32 @@ def refresh_sources(session: Session, indicator: Indicator, *, adapters: Sequenc
             and a.will_request(indicator, api_key=key_for(a.spec.api_key_env) if a.spec.api_key_env else None)]
 
 
+def sample_details(evidence: dict[str, Any]) -> dict[str, Any]:
+    """MalwareBazaar's stored evidence as the lookup page's "Sample details" shows it: each vendor's own
+    verdict and family, tags, ClamAV, origin (its summary sentence names at most six vendors and none of
+    their families; the YARA rules are already a fact).
+
+    Re-checked on the way out, not only in the adapter: a vendor link is rendered as a link, so only a web
+    address is kept (never `javascript:` or `data:`), and every field has the type the page expects, so an
+    older or misshapen row cannot break the page."""
+    def text(v: Any) -> str | None:
+        return v[:120] if isinstance(v, str) and v else None
+
+    def texts(v: Any) -> list[str]:
+        return [t[:128] for t in v if isinstance(t, str)][:30] if isinstance(v, list) else []
+
+    def link(v: Any) -> str | None:
+        return text(v) if isinstance(v, str) and v.lower().startswith(("https://", "http://")) else None
+
+    vendors = evidence.get("vendors") if isinstance(evidence.get("vendors"), dict) else {}
+    return {
+        **{k: text(evidence.get(k)) for k in ("signature", "origin_country", "delivery_method", "reporter", "imphash", "tlsh")},
+        "tags": texts(evidence.get("tags")), "clamav": texts(evidence.get("clamav")),
+        "vendors": {str(name)[:40]: {"verdict": text(v.get("verdict")), "family": text(v.get("family")), "link": link(v.get("link"))}
+                    for name, v in list(vendors.items())[:16] if isinstance(v, dict)},
+    }
+
+
 @dataclass(slots=True)
 class CaseFile:
     indicator: dict[str, Any]
@@ -170,6 +196,8 @@ def _opinions(session: Session, node_id: int, by_id: dict[int, Any],
             # describes the indicator but never judges it (ADR 0032): shown, never in the aggregate
             "context_only": src.slug in CONTEXT_ONLY,
         })
+        if src.slug == "malwarebazaar" and obs.status == "ok":
+            lines[-1]["sample"] = sample_details(obs.evidence or {})
     return opinions, lines
 
 

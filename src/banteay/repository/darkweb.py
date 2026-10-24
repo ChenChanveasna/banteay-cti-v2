@@ -25,7 +25,7 @@ def record_search(session: Session, *, query_text: str, query_key: str, query_ty
                   engine_report: Sequence[Mapping[str, Any]], hits: Sequence[Mapping[str, Any]],
                   withheld: int) -> DarkwebSearch:
     """Store one search Tor answered, with its hits. `hits` items: url, url_key, host, is_onion, title,
-    engines. Raises ValueError for a search no engine answered: that describes our setup, not the query,
+    engines, and optionally snippet (the engine's description). Raises ValueError for a search no engine answered: that describes our setup, not the query,
     and is never stored (ADR 0003)."""
     engines_ok = sum(1 for e in engine_report if e.get("status") == "ok")
     if engines_ok == 0:
@@ -40,6 +40,7 @@ def record_search(session: Session, *, query_text: str, query_key: str, query_ty
     for position, hit in enumerate(hits):
         session.add(DarkwebHit(search_id=search.id, url=hit["url"], url_key=hit["url_key"], host=hit["host"],
                                is_onion=bool(hit["is_onion"]), title=hit["title"], engines=list(hit["engines"]),
+                               snippet=str(hit.get("snippet") or "")[:600],
                                position=min(position, 32_000)))
     session.flush()
     session.execute(delete(DarkwebSearch).where(DarkwebSearch.started_at < started_at - dt.timedelta(days=RETENTION_DAYS)))
@@ -77,3 +78,10 @@ def delete_hits(session: Session, hit_ids: Sequence[int], *, withheld: bool = Tr
 
 def all_hits(session: Session) -> list[DarkwebHit]:
     return list(session.scalars(select(DarkwebHit)).all())
+
+
+def recent_engine_reports(session: Session, since: dt.datetime) -> list[tuple[dt.datetime, list[dict[str, Any]]]]:
+    """`(started_at, engine_report)` of every stored search since `since`, newest first (engine health)."""
+    rows = session.execute(select(DarkwebSearch.started_at, DarkwebSearch.engine_report)
+                           .where(DarkwebSearch.started_at >= since).order_by(DarkwebSearch.started_at.desc())).all()
+    return [(at, list(report or [])) for at, report in rows]

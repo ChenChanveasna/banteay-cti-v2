@@ -11,13 +11,14 @@
  */
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { Alert, Box, Button, Chip, CircularProgress, IconButton, Stack, Switch, Tooltip, Typography } from '@mui/material'
+import { Alert, Box, Button, Chip, CircularProgress, Collapse, IconButton, Stack, Switch, Table, TableBody, TableCell,
+  TableHead, TableRow, Tooltip, Typography } from '@mui/material'
 import VpnLockIcon from '@mui/icons-material/VpnLock'
 import ContentCopyIcon from '@mui/icons-material/ContentCopy'
 import RefreshIcon from '@mui/icons-material/Refresh'
 import { useLocation } from 'react-router-dom'
 import { request } from './api'
-import type { DarkwebStatus, DarkwebView } from './api'
+import type { DarkwebHit, DarkwebStatus, DarkwebView } from './api'
 import { useAuth } from './auth'
 import { Section, ago } from './ui'
 
@@ -173,22 +174,86 @@ export function DarkwebPanel({ q }: { q: string }) {
         </Typography>
         {view!.hits.length === 0
           ? <Typography variant="body2" color="text.secondary">No page was found. That says the engines list nothing for this text, not that nothing exists.</Typography>
-          : view!.hits.map((h) => (
-            <Stack key={h.url} direction="row" alignItems="flex-start" sx={{ py: 0.6, borderTop: 1, borderColor: 'divider' }}>
-              <Box sx={{ flex: 1, minWidth: 0 }}>
-                <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>{h.title}</Typography>
-                <Typography variant="caption" color="text.secondary" sx={{ fontFamily: 'monospace', overflowWrap: 'anywhere' }}>
-                  {defang(h.url)}
-                </Typography>
-              </Box>
-              <Tooltip title={`Found by ${h.engines.join(', ')}`}><Chip size="small" label={h.engines.length} sx={{ mx: 1 }} /></Tooltip>
-              <Tooltip title="Copy the address">
-                <IconButton size="small" aria-label="copy address" onClick={() => void navigator.clipboard?.writeText(h.url)}>
-                  <ContentCopyIcon fontSize="inherit" />
-                </IconButton>
-              </Tooltip>
-            </Stack>))}
+          : <HitLists q={q} type={s.type} hits={view!.hits} />}
+        <EngineBreakdown engines={s.engines} />
       </>}
     </Section>
   )
+}
+
+const MATCH_HELP: Record<string, string> = {
+  exact: 'The title, address or description contains what you searched.',
+  partial: 'Some of the words you searched appear; not all.',
+}
+
+function HitRow({ h }: { h: DarkwebHit }) {
+  return <Stack direction="row" alignItems="flex-start" sx={{ py: 0.7, borderTop: 1, borderColor: 'divider' }}>
+    <Box sx={{ flex: 1, minWidth: 0 }}>
+      <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>
+        {h.title}
+        {h.match === 'partial' && <Tooltip title={MATCH_HELP.partial}><Chip size="small" variant="outlined" label="partial" sx={{ ml: 1, height: 18 }} /></Tooltip>}
+      </Typography>
+      {h.snippet && h.snippet !== h.title && <Typography variant="caption" color="text.secondary" component="div"
+        sx={{ overflowWrap: 'anywhere', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+        {h.snippet}
+      </Typography>}
+      <Typography variant="caption" color="text.secondary" sx={{ fontFamily: 'monospace', overflowWrap: 'anywhere' }}>
+        {defang(h.url)}
+      </Typography>
+    </Box>
+    <Tooltip title={`Listed by ${h.engines.join(', ')}${h.agreement < h.engines.length ? ' (Ahmia over .onion and clearnet count once)' : ''}`}>
+      <Chip size="small" label={h.agreement} sx={{ mx: 1 }} />
+    </Tooltip>
+    <Tooltip title="Copy the address">
+      <IconButton size="small" aria-label="copy address" onClick={() => void navigator.clipboard?.writeText(h.url)}>
+        <ContentCopyIcon fontSize="inherit" />
+      </IconButton>
+    </Tooltip>
+  </Stack>
+}
+
+/** Results that mention the query first; what the engines listed without mentioning it, folded away (ADR 0047). */
+function HitLists({ q, type, hits }: { q: string; type: string; hits: DarkwebHit[] }) {
+  const [open, setOpen] = useState(false)
+  const mentions = hits.filter((h) => h.match !== 'none')
+  const others = hits.filter((h) => h.match === 'none')
+  const exactKind = ['domain', 'email', 'btc_address'].includes(type)
+  return <>
+    {mentions.length === 0
+      ? <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+          No result mentions “{q}”{exactKind ? ' exactly' : ''}. {others.length > 0 && 'The engines listed other pages, below; they may not be about it.'}
+        </Typography>
+      : mentions.map((h) => <HitRow key={h.url} h={h} />)}
+    {others.length > 0 && <Box sx={{ mt: 1 }}>
+      <Button size="small" onClick={() => setOpen((o) => !o)}>
+        {open ? 'Hide' : 'Show'} {others.length} other link{others.length > 1 ? 's' : ''} the engines listed (they do not mention “{q}”)
+      </Button>
+      <Collapse in={open} unmountOnExit><Box sx={{ opacity: 0.75 }}>{others.map((h) => <HitRow key={h.url} h={h} />)}</Box></Collapse>
+    </Box>}
+  </>
+}
+
+/** Which engines answered this search, with how many links and ads; an engine whose page could not be read says so. */
+function EngineBreakdown({ engines }: { engines: { name: string; status: string; hits: number; latency_ms: number | null
+                                                   error: string | null; ads?: number; layout?: boolean }[] }) {
+  const [open, setOpen] = useState(false)
+  if (!engines?.length) return null
+  const verdict = (e: typeof engines[number]) => e.status !== 'ok' ? (e.error || e.status)
+    : e.layout === false ? 'answered; page not understood' : e.hits ? 'answered' : 'answered; nothing listed'
+  return <Box sx={{ mt: 1 }}>
+    <Button size="small" onClick={() => setOpen((o) => !o)}>{open ? 'Hide' : 'Show'} engines</Button>
+    <Collapse in={open} unmountOnExit>
+      <Table size="small">
+        <TableHead><TableRow><TableCell>Engine</TableCell><TableCell>Result</TableCell><TableCell align="right">Links</TableCell>
+          <TableCell align="right">Ads skipped</TableCell><TableCell align="right">Time</TableCell></TableRow></TableHead>
+        <TableBody>{engines.map((e) => <TableRow key={e.name}>
+          <TableCell>{e.name}</TableCell>
+          <TableCell sx={{ color: e.status === 'ok' ? 'text.primary' : 'warning.main' }}>{verdict(e)}</TableCell>
+          <TableCell align="right">{e.hits}</TableCell>
+          <TableCell align="right">{e.ads ?? 0}</TableCell>
+          <TableCell align="right">{e.latency_ms != null ? `${(e.latency_ms / 1000).toFixed(1)} s` : '—'}</TableCell>
+        </TableRow>)}</TableBody>
+      </Table>
+    </Collapse>
+  </Box>
 }

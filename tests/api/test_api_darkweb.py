@@ -14,7 +14,7 @@ from sqlalchemy import select
 
 from banteay.db.models import AuditLog
 from banteay.pipeline import darkweb as pd
-from banteay.sources.darkweb import DarkwebResult, EngineReport, Hit
+from banteay.sources.darkweb import ENGINES, INACTIVE, DarkwebResult, EngineReport, Hit
 
 pytestmark = [pytest.mark.db]
 
@@ -70,7 +70,7 @@ def test_only_an_admin_flips_the_master_switch_and_it_shows_in_status(team: Api)
     assert team.as_("ana").patch("/api/v1/sources/darkweb", json={"enabled": True}).status_code == 403
     switch(team, True)
     status = team.as_("vic").get("/api/v1/darkweb/status").json()
-    assert status["enabled"] is True and status["engines"] == 12
+    assert status["enabled"] is True and status["engines"] == len(ENGINES) - len(INACTIVE)
     assert set(status["tor"]) == {"configured", "reachable", "is_tor", "detail"}
     assert "socks5" not in str(status)       # the proxy address never reaches the browser
 
@@ -183,3 +183,15 @@ def test_only_an_admin_can_ask_for_the_deep_tor_check(team: Api, monkeypatch):
     for who in ("vic", "ana", "root"):
         assert team.as_(who).get("/api/v1/darkweb/status", params={"deep": "true"}).status_code == 200
     assert deep_asked == [False, False, True]
+
+
+
+def test_engine_health_is_readable_by_a_viewer_and_sends_nothing(team: Api):
+    switch(team, True)
+    search(team, "ana")
+    body = team.as_("vic").get("/api/v1/darkweb/engines", params={"days": 7}).json()
+    rows = {r["name"]: r for r in body["engines"]}
+    assert body["days"] == 7 and rows["Ahmia"]["searches"] == 1 and rows["Ahmia"]["answered"] == 1
+    assert rows["Torgol"]["active"] is False
+    assert team.ctx.darkweb_searcher.asked == ["keyword:shinyhunters"]     # only the search itself asked Tor
+    assert team.as_("vic").get("/api/v1/darkweb/engines", params={"days": 0}).status_code == 422

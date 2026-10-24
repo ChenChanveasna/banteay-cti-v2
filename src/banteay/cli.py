@@ -522,7 +522,7 @@ def cmd_darkweb(args: argparse.Namespace) -> int:
         return 0 if status.is_tor else 1
     with session_scope() as session:
         removed = refilter_stored(session)
-    print(f"  removed {removed} stored link{'s' if removed != 1 else ''} the current content filter withholds")
+    print(f"  removed {removed} stored link{'s' if removed != 1 else ''} the current rules drop (content filter, or an engine's menu or ad)")
     return 0
 
 

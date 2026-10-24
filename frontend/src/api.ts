@@ -153,13 +153,22 @@ export interface DarkwebStatus {
   enabled: boolean; engines: number; cache_seconds: number; cooldown_seconds: number
   tor: { configured: boolean; reachable: boolean; is_tor: boolean | null; detail: string } | null
 }
-export interface DarkwebHit { url: string; title: string; host: string; is_onion: boolean; engines: string[] }
+/** `match`: does the result mention what was searched (ADR 0047). A domain, e-mail or BTC address must appear
+ *  exactly; a keyword's words all (`exact`) or some (`partial`). `agreement`: independent indexes that listed it. */
+export interface DarkwebHit { url: string; title: string; host: string; is_onion: boolean; engines: string[]
+                              snippet: string; match: 'exact' | 'partial' | 'none'; agreement: number }
+export interface DarkwebEngineReport { name: string; status: string; hits: number; latency_ms: number | null
+                                       error: string | null; ads?: number; layout?: boolean }
+export interface DarkwebEngineHealth { name: string; active: boolean; inactive_reason: string | null
+  same_index_as: string | null; searches: number; answered: number; with_links: number; errors: number; timeouts: number
+  unreadable: number; links: number; ads: number; median_ms: number | null; last_error: string | null
+  last_answered_at: string | null }
 export interface DarkwebView {
   /** served | fetched | none | off | unsupported | cooldown | unreachable */
   status: string; message: string; retry_after_seconds: number; fresh: boolean; hits: DarkwebHit[]
   search: { id: number; query: string; type: string; searched_at: string; age_seconds: number; status: string
             engines_asked: number; engines_ok: number; hit_count: number; hits_withheld: number; linked_to_node: boolean
-            engines: { name: string; status: string; hits: number; latency_ms: number | null; error: string | null }[] } | null
+            mentions?: number; engines: DarkwebEngineReport[] } | null
 }
 
 export interface Assessment {

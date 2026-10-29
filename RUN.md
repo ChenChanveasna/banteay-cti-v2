@@ -121,6 +121,16 @@ make serve        # terminal 1
 make ui           # terminal 2
 ```
 
+Or start and stop the whole stack with one command (database, migrations, backend, UI in the
+background; logs and PID files in `local/run/`):
+
+```bash
+scripts/banteay.sh                 # start if stopped, stop if running
+scripts/banteay.sh start --tor     # also the Tor proxy; --no-scheduler skips feeds and scheduled searches
+scripts/banteay.sh status          # what is running
+scripts/banteay.sh logs            # follow the backend and UI logs
+```
+
 ## Checks
 
 ```bash

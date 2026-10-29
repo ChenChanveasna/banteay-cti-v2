@@ -45,7 +45,8 @@ make ui         # the web UI on http://localhost:5173 (Node.js + npm needed)
 make tor-up     # optional: Tor proxy for the dark-web search (ADR 0045); see RUN.md
 ```
 
-`make help` lists every target.
+`make help` lists every target. `scripts/banteay.sh` starts or stops the whole stack in one command
+(see RUN.md).
 
 ---
 

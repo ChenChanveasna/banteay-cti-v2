@@ -207,7 +207,7 @@ TLP:AMBER/RED left out; any logged-in user, audited. 0 errors from the OASIS val
   source from `jobs.events`; Admin → Source health, `banteay source health`. First finding:
   ransomware.live ran past its 15 s timeout (26.6 s).
 * **LLM summary — done 2026-10-12 (ADR 0036, no migration): DeepSeek (`deepseek-flash`), TLP:CLEAR/GREEN
-  only, redacted case file, findings must cite it; verdict and actions stay the rules'. RAG stage A done 2026-10-18 (ADR 0044, migration 016): up to 6 report/reference passages found by keyword search on the case file's names, cited as `passage:<n>`; stage B (pgvector + fastembed) not built.** Was: **LLM summary** behind the existing validator (case file + retrieved report passages → model →
+  only, redacted case file, findings must cite it; verdict and actions stay the rules'. RAG stage A done 2026-10-18 (ADR 0044, migration 016): up to 6 report/reference passages found by keyword search on the case file's names, cited as `passage:<n>`; Stage B done 2026-10-29 (ADR 0046) as spelling variants (gh0st RAT = GhostRAT, Cl0p = Clop), not vectors: BGE-small ranked gh0st RAT 1,161st for "GhostRAT" and returned Saint Bear for "Fancy Bear" [measured].** Was: **LLM summary** behind the existing validator (case file + retrieved report passages → model →
   `analysis.validate`, which drops anything the case file cannot back). After the items above; the
   rule engine stays the fallback.
 * **Ransomware groups as entities — done 2026-10-15 (ADR 0037, migration 015).** One

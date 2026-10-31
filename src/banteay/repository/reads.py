@@ -144,6 +144,17 @@ def report_text_candidates(session: Session, terms: list[str], linked: list[int]
     return [dict(r) for r in rows]
 
 
+def attack_names(session: Session) -> list[dict[str, Any]]:
+    """Every ATT&CK group and software by name and aliases: what a case-file name may be matched to by its
+    spelling (`passages.spelling_matches`, ADR 0046). ~1,000 short rows; descriptions are read for the few
+    that match, with `entity_rows`."""
+    rows = session.execute(
+        text("SELECT node_id, ent_type, name, aliases FROM entities "
+             "WHERE ent_type IN ('attack_group', 'attack_software') AND NOT is_synthetic ORDER BY node_id"),
+    ).mappings()
+    return [{**dict(r), "aliases": list(r["aliases"] or [])} for r in rows]
+
+
 def entity_rows(session: Session, node_ids: list[int]) -> list[dict[str, Any]]:
     """Name, aliases and reference text of the entity nodes in `node_ids`, in that order."""
     rows = session.execute(

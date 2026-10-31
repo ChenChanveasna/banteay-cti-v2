@@ -178,10 +178,11 @@ export interface Assessment {
 }
 
 /** A piece of report or reference text given to the model with the case file (ADR 0044). `linked`: the
- *  report names this indicator; otherwise it only mentions the names in `matched`. */
+ *  report names this indicator; otherwise it only mentions the names in `matched`. `same_name_as`: an
+ *  ATT&CK entry matched to that case-file name by spelling only, not linked in the graph (ADR 0046). */
 export interface Passage {
   id: number; kind: 'report' | 'entity'; title: string; publisher: string; published_at: string | null
-  url: string | null; linked: boolean; matched: string[]; text: string
+  url: string | null; linked: boolean; matched: string[]; same_name_as: string | null; text: string
 }
 
 /** POST /analysis/llm (ADR 0036): `assessment` is the model's when `status` is ok, else the rules'. */

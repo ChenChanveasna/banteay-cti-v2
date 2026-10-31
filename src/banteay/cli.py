@@ -435,7 +435,8 @@ def render_passages(passages: list[dict]) -> str:
         return "\n  passages: none (no linked report with text, and no name in the case file matched one)"
     out = ["\n  passages:"]
     for p in passages:
-        why = "reference text" if p["kind"] == "entity" else (
+        why = ("reference text" + (f", matched by name to {p['same_name_as']}, not linked"
+                                   if p.get("same_name_as") else "")) if p["kind"] == "entity" else (
             "names this indicator" if p["linked"] else "mentions " + ", ".join(p["matched"] or ["(stemmed match)"]))
         date = str(p["published_at"] or "")[:10]
         out.append(f"  [{p['id']}] {p['title'][:90]} - {p['publisher']}{' ' + date if date else ''} ({why})")

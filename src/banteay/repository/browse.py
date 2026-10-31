@@ -275,7 +275,7 @@ def list_entities(session: Session, *, q: str | None = None, ent_type: str | Non
     """Named things: threat actors, malware families, ATT&CK groups/software/techniques/tactics, CVEs.
     `q` matches the name, an alias or the catalogue id at the start of a word."""
     limit, offset = _paging(limit, offset)
-    where: list[str] = []
+    where: list[str] = ["""NOT e.attributes @> '{"deprecated": true}'"""]   # retired ATT&CK ids: reachable by lookup only
     params: dict[str, Any] = {}
     if (term := _term(q)) is not None:
         where.append("""(e.name ~* :word OR e.external_id ~* :word
@@ -307,8 +307,10 @@ def dashboard_counts(session: Session, *, now: dt.datetime) -> dict[str, Any]:
           (SELECT count(*) FROM observables WHERE verdict = 'malicious')            AS malicious,
           (SELECT count(*) FROM observables WHERE verdict = 'suspicious')           AS suspicious,
           (SELECT count(*) FROM observables WHERE verdict = 'benign')               AS benign,
-          (SELECT count(*) FROM entities WHERE ent_type IN ('threat_actor', 'attack_group')) AS actors,
-          (SELECT count(*) FROM entities WHERE ent_type IN ('malware_family', 'attack_software')) AS malware,
+          (SELECT count(*) FROM entities WHERE ent_type IN ('threat_actor', 'attack_group')
+             AND NOT attributes @> '{"deprecated": true}')                         AS actors,
+          (SELECT count(*) FROM entities WHERE ent_type IN ('malware_family', 'attack_software')
+             AND NOT attributes @> '{"deprecated": true}')                         AS malware,
           (SELECT count(*) FROM entities WHERE ent_type = 'ransomware_group')      AS ransomware_groups,
           (SELECT count(*) FROM cve_facts)                                          AS cves,
           (SELECT count(*) FROM cve_facts WHERE in_kev)                             AS kev,
@@ -351,7 +353,7 @@ def attack_matrix(session: Session) -> list[dict[str, Any]]:
         FROM entities e JOIN nodes n ON n.id = e.node_id
         LEFT JOIN links l ON l.node_id = n.id AND l.rel_type <> 'subtechnique-of'
         LEFT JOIN entities other ON other.node_id = l.other_id
-        WHERE e.ent_type = 'attack_technique'
+        WHERE e.ent_type = 'attack_technique' AND NOT e.attributes @> '{"deprecated": true}'
         GROUP BY n.id, e.external_id, e.name, e.attributes
         ORDER BY e.external_id""")).mappings()]
     by_tactic: dict[str, list[dict[str, Any]]] = {t["shortname"]: [] for t in tactics}

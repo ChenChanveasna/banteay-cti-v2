@@ -150,7 +150,8 @@ def attack_names(session: Session) -> list[dict[str, Any]]:
     that match, with `entity_rows`."""
     rows = session.execute(
         text("SELECT node_id, ent_type, name, aliases FROM entities "
-             "WHERE ent_type IN ('attack_group', 'attack_software') AND NOT is_synthetic ORDER BY node_id"),
+             "WHERE ent_type IN ('attack_group', 'attack_software') AND NOT is_synthetic "
+             "AND NOT attributes @> '{\"deprecated\": true}' ORDER BY node_id"),
     ).mappings()
     return [{**dict(r), "aliases": list(r["aliases"] or [])} for r in rows]
 

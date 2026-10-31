@@ -69,7 +69,8 @@ RE_BTC = re.compile(r"\A(?:[13][a-km-zA-HJ-NP-Z1-9]{25,34}|bc1[a-z0-9]{8,87})\Z"
 #: `_trim_url` in extract.py removes the unbalanced ones prose wraps around it.
 EX_URL = re.compile(r"\b[a-z][a-z0-9+.\-]{1,15}://[^\s<>\"']+", re.I)
 EX_CVE = re.compile(r"\bCVE-\d{4}-\d{4,7}\b", re.I)
-EX_TECHNIQUE = re.compile(r"\bT\d{4}(?:\.\d{3})?\b")
+#: Not after a dot: MITRE ATLAS ids are `AML.T0068`, a different catalogue from ATT&CK's T0068.
+EX_TECHNIQUE = re.compile(r"(?<!\.)\bT\d{4}(?:\.\d{3})?\b")
 EX_HASH = re.compile(r"\b[a-fA-F0-9]{32,128}\b")
 EX_EMAIL = re.compile(r"\b[A-Za-z0-9._%+\-]{1,64}@[A-Za-z0-9.\-]{1,255}\.[A-Za-z]{2,24}\b")
 EX_IPV4 = re.compile(r"\b(?:\d{1,3}\.){3}\d{1,3}\b")

@@ -100,10 +100,11 @@ def test_seeding_writes_entities_edges_and_is_idempotent(db: Session, small: Att
 
 def test_the_full_extract_seeds_every_object_and_edge(db: Session, full: AttackCatalogue):
     result = seed_attack(db, full)
-    assert result.counts == {"tactic": 15, "technique": 697, "group": 176, "software": 825}
+    assert result.counts == {"tactic": 15, "technique": 697, "group": 176, "software": 825,
+                             "deprecated technique": 12, "deprecated group": 9, "deprecated software": 1}
     assert result.edges_total == 17139 + 475 and result.edges_created == result.edges_total
-    assert attack_status(db) == {"counts": {"attack_group": 176, "attack_software": 825, "attack_tactic": 15,
-                                            "attack_technique": 697}, "versions": {"19.2": 1713}, "not_in_reference_data": 0}
+    assert attack_status(db) == {"counts": {"attack_group": 185, "attack_software": 826, "attack_tactic": 15,
+                                            "attack_technique": 709}, "versions": {"19.2": 1735}, "not_in_reference_data": 0}
     assert errors_in_checks(db) == []
     failing_warnings = [r.check.name for r in run_checks(db) if not r.passed]
     assert failing_warnings == []
@@ -196,6 +197,34 @@ def test_an_id_the_reference_data_lacks_is_flagged_once_it_is_loaded(db: Session
     seed_attack(db, small)
     [after] = [r for r in run_checks(db, only="attack_ids_are_in") if r.check.name == "attack_ids_are_in_the_reference_data"]
     assert not after.passed and after.samples[0]["external_id"] == "T1999"
+
+
+def test_a_deprecated_id_from_a_sandbox_is_named_but_kept_out_of_the_matrix_lists_and_name_links(
+        db: Session, full: AttackCatalogue, small: AttackCatalogue):
+    """VirusTotal's sandbox cited T1064 Scripting, deprecated by MITRE with no replacement: it used to stay
+    a nameless stub (make check warned). It gets MITRE's name and text, and nothing treats it as current."""
+    from dataclasses import replace
+
+    from banteay.repository.browse import attack_matrix, dashboard_counts, list_entities
+    upsert_indicator(db, detect("T1064"), provenance="vendor-report")
+    deprecated = [o for o in full.deprecated if o.external_id in {"T1064", "G0014"}]
+    seed_attack(db, replace(small, deprecated=deprecated))
+    t = entity(db, "T1064")
+    assert (t.name, t.attributes["deprecated"]) == ("Scripting", True) and "deprecated" in t.description
+    assert entity(db, "T1059").attributes["deprecated"] is False
+    assert all(r.passed for r in run_checks(db, only="attack_ids_are_in"))
+    in_matrix = {x["external_id"] for tactic in attack_matrix(db) for x in tactic["techniques"]}
+    assert "T1059" in in_matrix and "T1064" not in in_matrix
+    listed = {i["external_id"] for q in ("Scripting", "T1064", "Night Dragon") for i in list_entities(db, q=q).items}
+    assert listed == {"T1059"}, "Command and Scripting Interpreter matches the word; the deprecated ones are hidden"
+    assert dashboard_counts(db, now=dt.datetime.now(dt.UTC))["actors"] == 3, "G0014 is not counted"
+    assert _alias_target(db, _mention(db, "threat_actor", "Night Dragon")) == [], "never name-linked"
+    assert look(db, "T1064").casefile.entity["name"] == "Scripting", "still reachable by its id"
+
+    # MITRE brings it back: attributes merge, so the flag must be written as False, not left behind
+    seed_attack(db, replace(small, objects=[*small.objects, replace(deprecated[1], attributes={"tactics": ["execution"]})]))
+    assert entity(db, "T1064").attributes["deprecated"] is False
+    assert "T1064" in {x["external_id"] for tactic in attack_matrix(db) for x in tactic["techniques"]}
 
 
 # ================================================================ name search

@@ -122,7 +122,8 @@ export interface CaseFile {
              sources?: string[]; cooling?: Record<string, number> }
   last_job: { events: { level: string; source: string; message: string }[] } | null
   entity: { ent_type: string; name: string; aliases: string[]; description: string | null
-            external_id: string | null; external_url: string | null } | null
+            external_id: string | null; external_url: string | null
+            attributes?: { deprecated?: boolean } } | null
   /** For a URL: its host's stored verdict, shown beside the URL's own (never counted in it). */
   host?: { value: string; type: string; lookup_key: string; verdict: string; score: number | null
            confidence: number } | null

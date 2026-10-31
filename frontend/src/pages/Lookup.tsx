@@ -431,6 +431,9 @@ function CaseFileView({ c, message, busy, cooldown, canRefresh, onRefresh, asses
             ? <MuiLink href={safeUrl(c.entity.external_url)} target="_blank" rel="noopener noreferrer">{c.entity.external_id}</MuiLink>
             : c.entity.external_id}
         </Typography>}
+        {c.entity.attributes?.deprecated === true && <Alert severity="warning" sx={{ mb: 1 }}>
+          Deprecated in MITRE ATT&CK, with no replacement named. Kept so a source that still cites it is
+          recognised; it is left out of the matrix.</Alert>}
         {c.entity.aliases.length > 0 && <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
           Also known as: {c.entity.aliases.join(', ')}</Typography>}
         {c.entity.description && <Typography variant="body2" sx={{ whiteSpace: 'pre-line' }}>{plain(c.entity.description)}</Typography>}

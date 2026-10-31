@@ -74,7 +74,7 @@ export default function Shell({ children }: { children: ReactNode }) {
       <Box sx={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
         <AppBar position="sticky" elevation={0}
           sx={{ bgcolor: '#0d141d', borderBottom: '1px solid', borderColor: 'divider' }}>
-          <Toolbar variant="dense" sx={{ gap: 2, minHeight: 54 }}>
+          <Toolbar variant="dense" sx={{ gap: { xs: 1, sm: 2 }, minHeight: 54, px: { xs: 1, sm: 2 } }}>
             <Typography variant="h6" sx={{ display: { xs: 'none', md: 'block' } }}>
               Banteay<Box component="span" sx={{ color: 'primary.main' }}>CTI</Box>
             </Typography>
@@ -86,8 +86,9 @@ export default function Shell({ children }: { children: ReactNode }) {
                 inputProps={{ 'aria-label': 'search' }} />
             </Paper>
             <DarkwebToggle />
-            <Box sx={{ flex: 1 }} />
-            <Chip size="small" label={user?.role.toUpperCase()} sx={{ color: 'primary.main' }} />
+            {/* on a phone the search box keeps the width: no spacer, no role chip */}
+            <Box sx={{ flex: 1, display: { xs: 'none', sm: 'block' } }} />
+            <Chip size="small" label={user?.role.toUpperCase()} sx={{ color: 'primary.main', display: { xs: 'none', sm: 'flex' } }} />
             <IconButton size="small" onClick={(e) => setMenu(e.currentTarget)} aria-label="account">
               <Avatar sx={{ width: 30, height: 30, fontSize: '0.78rem', bgcolor: 'primary.dark' }}>
                 {user?.username.slice(0, 2).toUpperCase()}

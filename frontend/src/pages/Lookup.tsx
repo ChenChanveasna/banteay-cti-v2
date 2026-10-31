@@ -9,7 +9,7 @@
  *    so the page keeps showing it and counts down to when Refresh is allowed again. Each source cools
  *    down on its own (ADR 0039): Refresh asks the ones that are free, "Refresh only…" picks some.
  */
-import { useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Alert, Box, Button, ButtonGroup, Checkbox, Chip, CircularProgress, Link as MuiLink, List, ListItemButton,
   ListItemText, Menu, MenuItem, Paper,
@@ -30,6 +30,11 @@ import { SEARCH_EXAMPLES, Section, TlpChip, VerdictChip, ago, graphLink, lookupL
 import { Flag, countryName, isIp, typeText } from '../vt'
 
 const EDGES_SHOWN = 25
+// On a phone the side columns of a table fold into the main cell as a caption; `scroll` keeps
+// anything still too wide inside its card instead of widening the page.
+const wide = { display: { xs: 'none', sm: 'table-cell' } }
+const narrow = { display: { xs: 'block', sm: 'none' } }
+const scroll = { overflowX: 'auto', '& .MuiTableCell-root': { px: { xs: 1, sm: 2 } } }
 /** "2026-05-22T10:15:06+00:00" -> "2026-05-22 10:15 UTC"; anything else unchanged. */
 const when = (v: string) => v.replace(/^(\d{4}-\d\d-\d\d)T(\d\d:\d\d)[\d:.]*\+00:00$/, '$1 $2 UTC')
 
@@ -482,13 +487,22 @@ function CaseFileView({ c, message, busy, cooldown, canRefresh, onRefresh, asses
       </Section>}
 
       {c.sources.length > 0 && <Section title="Sources">
-        <Table size="small">
+        <Box sx={scroll}><Table size="small">
           <TableHead><TableRow>
-            <TableCell>Source</TableCell><TableCell>Answer</TableCell><TableCell>Summary</TableCell><TableCell>Pulled</TableCell>
+            <TableCell>Source</TableCell><TableCell>Answer</TableCell><TableCell sx={wide}>Summary</TableCell><TableCell sx={wide}>Pulled</TableCell>
           </TableRow></TableHead>
           <TableBody>
-            {c.sources.map((s) => (
-              <TableRow key={s.source}>
+            {c.sources.map((s) => {
+              const share = agg.opinions.find((o) => o.source === s.source)?.decay_factor
+              const pulled = <>
+                <Tooltip title={s.checked_at ? new Date(s.checked_at).toLocaleString() : ''}><span>{ago(s.checked_at)}</span></Tooltip>
+                {share != null && share < 1 && <Tooltip title={`This answer keeps ${Math.round(share * 100)}% of its
+                  weight in the confidence because it is old. The score still counts it in full.`}>
+                  <Typography variant="caption" color="warning.main" component="div">counts {Math.round(share * 100)}%</Typography>
+                </Tooltip>}
+              </>
+              return <Fragment key={s.source}>
+              <TableRow sx={{ '& td': { borderBottomWidth: { xs: 0, sm: 1 } } }}>
                 <TableCell>
                   {safeUrl(s.evidence_url)
                     ? <MuiLink href={safeUrl(s.evidence_url)} target="_blank" rel="noopener noreferrer">{s.name}</MuiLink> : s.name}
@@ -502,21 +516,17 @@ function CaseFileView({ c, message, busy, cooldown, canRefresh, onRefresh, asses
                   ? <VerdictChip verdict={s.verdict} score={s.score} />
                   : <Chip size="small" variant="outlined" label={s.status === 'ok' ? 'no opinion' : s.status.replace('_', ' ')} />}
                 </TableCell>
-                <TableCell sx={{ maxWidth: 520 }}>{s.summary}</TableCell>
-                <TableCell sx={{ whiteSpace: 'nowrap' }}>
-                  <Tooltip title={s.checked_at ? new Date(s.checked_at).toLocaleString() : ''}><span>{ago(s.checked_at)}</span></Tooltip>
-                  {(() => {
-                    const share = agg.opinions.find((o) => o.source === s.source)?.decay_factor
-                    return share != null && share < 1 && <Tooltip title={`This answer keeps ${Math.round(share * 100)}% of its
-                      weight in the confidence because it is old. The score still counts it in full.`}>
-                      <Typography variant="caption" color="warning.main" component="div">counts {Math.round(share * 100)}%</Typography>
-                    </Tooltip>
-                  })()}
-                </TableCell>
+                <TableCell sx={{ ...wide, maxWidth: 520, overflowWrap: 'anywhere' }}>{s.summary}</TableCell>
+                <TableCell sx={{ ...wide, whiteSpace: 'nowrap' }}>{pulled}</TableCell>
               </TableRow>
-            ))}
+              <TableRow sx={{ display: { xs: 'table-row', sm: 'none' } }}>
+                <TableCell colSpan={2} sx={{ pt: 0, overflowWrap: 'anywhere', color: 'text.secondary' }}>
+                  {s.summary}<Typography variant="caption" component="div">pulled {pulled}</Typography></TableCell>
+              </TableRow>
+            </Fragment>
+            })}
           </TableBody>
-        </Table>
+        </Table></Box>
         {agg.rationale.length > 0 && <Box sx={{ mt: 1.5 }}>
           {agg.rationale.map((r) => <Typography key={r} variant="caption" color="text.secondary" component="div">{r}</Typography>)}
         </Box>}
@@ -525,38 +535,42 @@ function CaseFileView({ c, message, busy, cooldown, canRefresh, onRefresh, asses
       {c.sources.filter((s) => s.sample).map((s) => <SampleDetails key={s.source} s={s} />)}
 
       {facts.length > 0 && <Section title="Facts">
-        <Table size="small"><TableBody>
+        <Box sx={scroll}><Table size="small"><TableBody>
           {facts.map(([k, v]) => {
             const from = c.facts?.field_sources?.[k]
             return <TableRow key={k}>
-              <TableCell sx={{ width: 200, color: 'text.secondary' }}>{k.replace(/_/g, ' ')}</TableCell>
+              <TableCell sx={{ width: { xs: 110, sm: 200 }, color: 'text.secondary' }}>{k.replace(/_/g, ' ')}</TableCell>
               <TableCell sx={{ overflowWrap: 'anywhere' }}>{k === 'country' && typeof v === 'string' ? <><Flag country={v} /> {countryName(v)} ({v})</>
                 : k === 'epss_score' && typeof v === 'number' ? `${pct(v)} chance of exploitation in the next 30 days`
                 : k === 'epss_percentile' && typeof v === 'number' ? `higher than ${pct(v)} of all CVEs`
-                : Array.isArray(v) ? v.join(', ') : when(String(v))}</TableCell>
-              <TableCell sx={{ width: 160 }}>{from && <Typography variant="caption" color="text.secondary">
+                : Array.isArray(v) ? v.join(', ') : when(String(v))}
+                {from && <Typography variant="caption" color="text.secondary" sx={narrow}>{from.source} ({from.grade})</Typography>}
+              </TableCell>
+              <TableCell sx={{ ...wide, width: 160 }}>{from && <Typography variant="caption" color="text.secondary">
                 {from.source} ({from.grade})</Typography>}</TableCell>
             </TableRow>
           })}
-        </TableBody></Table>
+        </TableBody></Table></Box>
       </Section>}
 
       {c.edges.length > 0 && <Section title={`Relationships (${c.edges.length})`}>
-        {c.edges.length > 0 && <Table size="small">
+        {c.edges.length > 0 && <Box sx={scroll}><Table size="small">
           <TableHead><TableRow><TableCell>Relation</TableCell><TableCell>Other end</TableCell>
-            <TableCell>Said by</TableCell><TableCell>Last seen</TableCell></TableRow></TableHead>
+            <TableCell sx={wide}>Said by</TableCell><TableCell sx={wide}>Last seen</TableCell></TableRow></TableHead>
           <TableBody>
             {(allEdges ? c.edges : c.edges.slice(0, EDGES_SHOWN)).map((e) => <TableRow key={e.id}>
               <TableCell>{e.direction === 'out' ? `${e.rel_type} →` : `← ${e.rel_type}`}</TableCell>
               <TableCell sx={{ overflowWrap: 'anywhere' }}>
                 <Chip size="small" label={typeText(e.other_type)} sx={{ mr: 1, color: typeColor(e.other_type) }} />
                 <MuiLink component={Link} to={lookupLink(e.other_key)}>{e.other_name}</MuiLink>
+                <Typography variant="caption" color="text.secondary" sx={narrow}>
+                  {e.sources.join(', ')} · {ago(e.last_seen)}</Typography>
               </TableCell>
-              <TableCell>{e.sources.join(', ')}</TableCell>
-              <TableCell>{ago(e.last_seen)}</TableCell>
+              <TableCell sx={wide}>{e.sources.join(', ')}</TableCell>
+              <TableCell sx={wide}>{ago(e.last_seen)}</TableCell>
             </TableRow>)}
           </TableBody>
-        </Table>}
+        </Table></Box>}
         {c.edges.length > EDGES_SHOWN && <Button sx={{ mt: 1 }} onClick={() => setAllEdges(!allEdges)}>
           {allEdges ? 'Show fewer' : `Show all ${c.edges.length}`}</Button>}
       </Section>}

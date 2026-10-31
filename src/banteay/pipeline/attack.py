@@ -11,6 +11,9 @@ functions, so ATT&CK objects are plain catalogue entities with the same identity
   software   -> entity `attack_software`   attributes: software_kind (malware | tool)
   T1059.001 --subtechnique-of--> T1059     confidence 100
   G0016 --uses--> T1059 / S0154            confidence 90, as MITRE documents it
+  deprecated (T1064 Scripting)             attributes: deprecated=true; no edges, no replacement.
+                                           Named so a sandbox citing it is not a stub; kept out of
+                                           the matrix, the counts and every name match.
 
 Idempotent: a second run of the same version changes nothing and creates nothing. A later version
 updates names/descriptions in place and adds what is new; an object MITRE dropped is not deleted
@@ -106,17 +109,20 @@ def seed_attack(session: Session, catalogue: AttackCatalogue, *, now: dt.datetim
         old_ids.setdefault(new, []).append(old)
 
     node_of: dict[str, int] = {}
-    for obj in catalogue.objects:
+    # `deprecated` is written both ways: attributes merge on update, so an object MITRE brings
+    # back must lose the flag it got in an earlier version
+    for obj, deprecated in [*((o, False) for o in catalogue.objects), *((o, True) for o in catalogue.deprecated)]:
         node_id, created = upsert_entity(
             session, ent_type=_ENT_TYPE[obj.kind], name=obj.name, external_id=obj.external_id,
             description=obj.description, external_url=obj.url, confidence=100,
             aliases=[*obj.aliases, *old_ids.get(obj.external_id, [])],
-            attributes={**obj.attributes, "attack_version": catalogue.version,
+            attributes={**obj.attributes, "attack_version": catalogue.version, "deprecated": deprecated,
                         **({"revoked_ids": sorted(old_ids[obj.external_id])} if obj.external_id in old_ids else {})},
             first_seen=now, last_seen=now)
         node_of[obj.external_id] = node_id
-        result.counts[obj.kind] = result.counts.get(obj.kind, 0) + 1
-        result.created[obj.kind] = result.created.get(obj.kind, 0) + int(created)
+        kind = f"deprecated {obj.kind}" if deprecated else obj.kind
+        result.counts[kind] = result.counts.get(kind, 0) + 1
+        result.created[kind] = result.created.get(kind, 0) + int(created)
 
     edges: list[tuple[str, str, RelType, int]] = [
         (o.external_id, o.attributes["parent"], RelType.SUBTECHNIQUE_OF, 100)
@@ -152,7 +158,7 @@ _LINKABLE = {"threat_actor": "attack_group", "malware_family": "attack_software"
 _MATCH = text(
     """
     SELECT e.node_id FROM entities e
-    WHERE e.ent_type = :target AND e.attributes ? 'attack_version'
+    WHERE e.ent_type = :target AND e.attributes ? 'attack_version' AND NOT e.attributes @> '{"deprecated": true}'
       AND (regexp_replace(lower(e.name), '[^a-z0-9]', '', 'g') = :key
            OR EXISTS (SELECT 1 FROM unnest(e.aliases) a WHERE regexp_replace(lower(a), '[^a-z0-9]', '', 'g') = :key))
     LIMIT 2

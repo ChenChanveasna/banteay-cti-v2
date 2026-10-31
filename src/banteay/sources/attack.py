@@ -19,6 +19,9 @@ TA0005 and Defense Impairment TA0112 - do not "correct" this to 14); 191 intrusi
 current); 828 malware + tool objects (825 current); 17,139 current `uses` relationships between
 current objects. Revoked techniques point at their replacement with a `revoked-by` relationship
 (`T1562 -> T1685`); that map is kept so an old id in a report or a sandbox still resolves.
+Deprecated objects have no replacement (12 techniques, 9 groups, 1 malware in v19.2); sandboxes
+still cite them (VirusTotal: T1064 Scripting), so they are kept as a `deprecated` list - id, name and
+MITRE's own text ("deprecated, use T1059 where appropriate"), no edges - and never mapped to a guess.
 
 Licence: reproduced with MITRE's permission and attribution, see NOTICE.md.
 """
@@ -56,6 +59,7 @@ SPEC = SourceSpec(
 _KIND_TYPE = {"tactic": IocType.ATTACK_TACTIC, "technique": IocType.ATTACK_TECHNIQUE,
               "group": IocType.ATTACK_GROUP, "software": IocType.ATTACK_SOFTWARE}
 _SHORTNAME = re.compile(r"^[a-z][a-z0-9-]{1,63}$")
+_DEPRECATED_KIND = {"attack-pattern": "technique", "intrusion-set": "group", "malware": "software", "tool": "software"}
 MAX_DESCRIPTION = 8000
 
 
@@ -76,7 +80,8 @@ def extract_bundle(bundle: dict[str, Any]) -> dict[str, Any]:
 
     Keeps only current (not revoked, not deprecated) objects, and only `uses` relationships whose
     two ends are both kept. `revoked_map` maps every revoked ATT&CK id to its current replacement,
-    following chains (A revoked by B revoked by C gives A -> C)."""
+    following chains (A revoked by B revoked by C gives A -> C). `deprecated` lists the deprecated
+    (not revoked) techniques, groups and software, so a source citing one gets a name, not a stub."""
     objects = [o for o in bundle.get("objects") or [] if isinstance(o, dict)]
     by_stix = {o["id"]: o for o in objects if "id" in o}
     version = next((o.get("x_mitre_version") for o in objects if o.get("type") == "x-mitre-collection"), None)
@@ -85,16 +90,19 @@ def extract_bundle(bundle: dict[str, Any]) -> dict[str, Any]:
         obj = by_stix.get(stix_id)
         return _attack_ref(obj)[0] if obj else None
 
-    tactics, techniques, groups, software = [], [], [], []
+    tactics, techniques, groups, software, deprecated = [], [], [], [], []
     kept: dict[str, tuple[str, str]] = {}      # stix id -> (kind, external id)
     for o in objects:
-        if not _current(o):
-            continue
         ext, url = _attack_ref(o)
         if not ext:
             continue
         kind = o.get("type")
         base = {"external_id": ext, "name": o.get("name", ""), "url": url, "description": o.get("description", "")}
+        if not _current(o):
+            # a mitigation (course-of-action) reuses technique ids (T1064 "Scripting Mitigation"): not kept
+            if o.get("x_mitre_deprecated") and not o.get("revoked") and kind in _DEPRECATED_KIND:
+                deprecated.append({**base, "kind": _DEPRECATED_KIND[kind]})
+            continue
         if kind == "x-mitre-tactic":
             tactics.append({**base, "shortname": o.get("x_mitre_shortname")})
             kept[o["id"]] = ("tactic", ext)
@@ -139,9 +147,11 @@ def extract_bundle(bundle: dict[str, Any]) -> dict[str, Any]:
             revoked_map[old] = new
 
     key = lambda r: r["external_id"]  # noqa: E731
+    deprecated = [d for d in deprecated if d["external_id"] not in current_ids and d["external_id"] not in revoked_map]
     return {"attack_version": version, "tactics": sorted(tactics, key=key), "techniques": sorted(techniques, key=key),
             "groups": sorted(groups, key=key), "software": sorted(software, key=key),
-            "uses": sorted(uses, key=lambda u: (u["source"], u["target"])), "revoked_map": dict(sorted(revoked_map.items()))}
+            "uses": sorted(uses, key=lambda u: (u["source"], u["target"])), "revoked_map": dict(sorted(revoked_map.items())),
+            "deprecated": sorted(deprecated, key=lambda d: (d["kind"], d["external_id"]))}
 
 
 # ---------------------------------------------------------------- extract -> records
@@ -163,6 +173,7 @@ class AttackCatalogue:
     uses: list[tuple[str, str]]               # (source id, target id), both present in `objects`
     revoked_map: dict[str, str]               # old technique/group/software id -> current id
     skipped: dict[str, int] = field(default_factory=dict)
+    deprecated: list[AttackObject] = field(default_factory=list)   # no replacement, no edges
 
     def of_kind(self, kind: str) -> list[AttackObject]:
         return [o for o in self.objects if o.kind == kind]
@@ -265,10 +276,25 @@ def parse_catalogue(data: Any) -> AttackCatalogue:
         else:
             skip("revoked_map: not a current replacement")
 
+    deprecated: dict[str, AttackObject] = {}
+    raw_deprecated = data.get("deprecated")
+    for entry in raw_deprecated if isinstance(raw_deprecated, list) else []:
+        if not isinstance(entry, dict) or entry.get("kind") not in ("technique", "group", "software"):
+            skip("deprecated: not an object of a known kind")
+            continue
+        kind = str(entry["kind"])
+        ext, name = _canonical(kind, entry.get("external_id")), _text(entry.get("name"), 300)
+        if ext is None or not name or ext in objects or ext in revoked or ext in deprecated:
+            skip("deprecated: bad id, no name, or also current/revoked")
+            continue
+        url = entry.get("url") if isinstance(entry.get("url"), str) and entry["url"].startswith("https://") else None
+        deprecated[ext] = AttackObject(kind, ext, name, _text(entry.get("description"), MAX_DESCRIPTION), url)
+
     version = data.get("attack_version")
     return AttackCatalogue(version if isinstance(version, str) and len(version) < 20 else None,
                            sorted(objects.values(), key=lambda o: (o.kind, o.external_id)),
-                           sorted(uses), dict(sorted(revoked.items())), skipped)
+                           sorted(uses), dict(sorted(revoked.items())), skipped,
+                           sorted(deprecated.values(), key=lambda o: (o.kind, o.external_id)))
 
 
 def _canonical_any(value: Any) -> str | None:

@@ -153,3 +153,15 @@ def test_own_hosts_drops_a_publishers_site_with_its_links_and_addresses() -> Non
 def test_the_global_stoplist_still_keeps_a_url_on_a_stoplisted_host() -> None:
     # A repository on github.com is a real indicator even though github.com itself is not.
     assert "url:https://github.com/evil/kit" in {i.lookup_key for i in extract_iocs("got https://github.com/evil/kit")}
+
+
+@pytest.mark.parametrize("text", ["LLM prompt obfuscation (AML.T0068)", "AML.T0051.000 and aml.t0054"])
+def test_mitre_atlas_ids_are_not_attack_techniques(text: str) -> None:
+    # MITRE ATLAS (AI attacks) numbers its techniques AML.T####; the T#### part is not an ATT&CK id.
+    # A Microsoft post citing AML.T0068 had become the nameless technique T0068 (make check warned).
+    assert _by_type(text, IocType.ATTACK_TECHNIQUE) == []
+
+
+def test_attack_ids_next_to_punctuation_are_still_found() -> None:
+    text = "used T1059.001 (T1190), see attack.mitre.org/techniques/T1566/ and [T1027]."
+    assert _by_type(text, IocType.ATTACK_TECHNIQUE) == ["T1059.001", "T1190", "T1566", "T1027"]

@@ -75,6 +75,27 @@ def test_only_current_objects_and_their_uses_are_kept():
                            {"source": "S0002", "target": "T1059", "kind": "technique"}]
 
 
+def test_deprecated_objects_are_listed_by_name_without_edges():
+    """T1064 Scripting is deprecated with no replacement, yet VirusTotal's sandboxes still cite it."""
+    scripting = {"type": "attack-pattern", "id": "attack-pattern--8", "name": "Scripting", "x_mitre_deprecated": True,
+                 "description": "**This technique has been deprecated.**", "external_references": ref("T1064")}
+    mitigation = {"type": "course-of-action", "id": "course-of-action--1", "name": "Scripting Mitigation",
+                  "x_mitre_deprecated": True, "external_references": ref("T1064")}      # reuses the technique id
+    old_group = {"type": "intrusion-set", "id": "intrusion-set--7", "name": "Night Dragon", "x_mitre_deprecated": True,
+                 "external_references": ref("G0014")}
+    both = {"type": "attack-pattern", "id": "attack-pattern--9", "name": "Old", "x_mitre_deprecated": True,
+            "revoked": True, "external_references": ref("T1000")}
+    out = extract_bundle(bundle(TECH, GROUP, scripting, mitigation, old_group, both,
+                                rel(1, "uses", "intrusion-set--1", "attack-pattern--8")))
+    assert [(d["kind"], d["external_id"], d["name"]) for d in out["deprecated"]] == [
+        ("group", "G0014", "Night Dragon"), ("technique", "T1064", "Scripting")]
+    assert out["uses"] == [], "no edge to a deprecated object"
+    assert [t["external_id"] for t in out["techniques"]] == ["T1059"]
+    catalogue = parse_catalogue(out)
+    assert [o.external_id for o in catalogue.deprecated] == ["G0014", "T1064"]
+    assert "T1064" not in {o.external_id for o in catalogue.objects}
+
+
 def test_revocation_chains_are_followed_to_a_current_object_and_loops_are_dropped():
     """T1073 -> T1574.002 -> T1574.001 in the real bundle: the previous build stopped one step
     early and mapped T1073 to a revoked id."""
@@ -117,6 +138,10 @@ def test_facts_that_are_easy_to_get_wrong_about_19_2(shipped):
     assert (shipped.revoked_map["T1073"], shipped.revoked_map["T1150"], shipped.revoked_map["T1162"]) == (
         "T1574.001", "T1647", "T1647")
     assert all(new in by for new in shipped.revoked_map.values())
+    dep = {o.external_id: o for o in shipped.deprecated}
+    assert len(dep) == 22 and dep["T1064"].name == "Scripting" and dep["G0014"].kind == "group"
+    assert "use [Command and Scripting Interpreter]" in dep["T1064"].description
+    assert not set(dep) & (set(by) | set(shipped.revoked_map))
 
 
 @pytest.mark.parametrize("content, needle", [
@@ -163,7 +188,8 @@ def test_malformed_entries_are_skipped_and_counted_not_raised():
 JSONISH = st.recursive(st.none() | st.booleans() | st.integers() | st.text(max_size=20),
                        lambda inner: st.lists(inner, max_size=5) | st.dictionaries(st.text(max_size=12), inner, max_size=5),
                        max_leaves=30)
-KEYS = st.sampled_from(["tactics", "techniques", "groups", "software", "uses", "revoked_map", "attack_version"])
+KEYS = st.sampled_from(["tactics", "techniques", "groups", "software", "uses", "revoked_map", "attack_version",
+                        "deprecated"])
 
 
 @pytest.mark.fuzz
@@ -183,6 +209,8 @@ def test_parsing_any_input_never_raises_and_every_record_is_consistent(data):
     assert all(s in ids and t in ids and s != t for s, t in catalogue.uses)
     assert all(new in ids and old not in ids for old, new in catalogue.revoked_map.items())
     assert all(o.name and len(o.description) <= 8000 for o in catalogue.objects)
+    dep = [o.external_id for o in catalogue.deprecated]
+    assert len(dep) == len(set(dep)) and not set(dep) & (ids | set(catalogue.revoked_map))
     for o in catalogue.objects:
         parent = o.attributes.get("parent")
         assert parent is None or (parent in ids and o.external_id.startswith(parent + "."))

@@ -47,6 +47,10 @@ docker compose --profile app up -d --build api    # rebuild one service after ch
   whatever `.env` says; API keys and secrets still come from `.env`.
 * The two ways can run at the same time: the containers use port 8080, the local processes 8000 and 5173.
 * Set `BANTEAY_SECRET_KEY` in `.env`, or every restart of `api` logs everyone out.
+* The `api` container runs the feed scheduler (feeds and scheduled searches), so starting it can spend source
+  quota and send Telegram alerts at once if a scheduled search is due. For a demo or a UI check set
+  `BANTEAY_SCHEDULER=off` in `.env` (the container's `--no-scheduler`), then `make up`; `on` is the default, and
+  any other value stops the container with an error.
 * Behind nginx, the audit log records the `ui` container's address instead of the browser's: the API does not
   trust `X-Forwarded-For` (ADR 0017), and was not changed to.
 

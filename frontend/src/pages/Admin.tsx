@@ -7,7 +7,7 @@ import { useState } from 'react'
 import { Alert, Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem, Paper, Stack, Switch,
   Tab, Table, TableBody, TableCell, TableHead, TableRow, Tabs, TextField, Tooltip, Typography } from '@mui/material'
 import { request } from '../api'
-import type { User } from '../api'
+import type { DarkwebEngineHealth, User } from '../api'
 import { useAuth } from '../auth'
 import { useDarkweb } from '../darkweb'
 import { Loading, PageTitle, ago, qs, useApi, useFilters } from '../ui'
@@ -15,7 +15,7 @@ import { Loading, PageTitle, ago, qs, useApi, useFilters } from '../ui'
 export default function Admin() {
   const { can } = useAuth()
   const tabs = [
-    ['users', 'Users', can('user:admin')], ['sources', 'Sources', true], ['health', 'Source health', true],
+    ['users', 'Users', can('user:admin')], ['sources', 'Sources', true], ['health', 'Source health', true], ['darkweb', 'Dark-web engines', true],
     ['feeds', 'Feeds', true], ['alerts', 'Alerts', can('alert:admin')], ['audit', 'Audit log', can('audit:read')],
   ].filter(([, , ok]) => ok) as [string, string, boolean][]
   const { get, set } = useFilters()
@@ -29,6 +29,7 @@ export default function Admin() {
       {tab === 'users' && <Users />}
       {tab === 'sources' && <Sources />}
       {tab === 'health' && <Health />}
+      {tab === 'darkweb' && <DarkwebEngines />}
       {tab === 'feeds' && <Feeds />}
       {tab === 'alerts' && <Alerts />}
       {tab === 'audit' && <Audit />}
@@ -420,5 +421,43 @@ function Audit() {
         <Button disabled={data.entries.length < rows} onClick={() => set('page', page + 1)}>Older</Button>
       </Stack>
     </>}
+  </Paper>
+}
+
+// ------------------------------------------------------------------ dark-web engines (ADR 0049)
+function DarkwebEngines() {
+  const [days, setDays] = useState(7)
+  const { data, error, loading } = useApi<{ days: number; engines: DarkwebEngineHealth[] }>(`/darkweb/engines?days=${days}`)
+  const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)}%` : '—')
+  return <Paper sx={{ p: 2 }}>
+    <Stack direction="row" spacing={2} alignItems="center" sx={{ mb: 1.5 }}>
+      <Typography variant="body2" color="text.secondary" sx={{ flex: 1 }}>
+        How each dark-web search engine did in the stored searches (nothing is sent to check). A search no engine
+        answered is never stored, so it is not counted here. Inactive engines are not asked.
+      </Typography>
+      <TextField select size="small" label="Period" value={days} onChange={(e) => setDays(Number(e.target.value))} sx={{ width: 140 }}>
+        {[1, 7, 30, 90].map((d) => <MenuItem key={d} value={d}>{d === 1 ? 'Last day' : `Last ${d} days`}</MenuItem>)}
+      </TextField>
+    </Stack>
+    <Loading loading={loading && !data} error={error} />
+    {data && <Table size="small">
+      <TableHead><TableRow><TableCell>Engine</TableCell><TableCell>State</TableCell><TableCell align="right">Searches</TableCell>
+        <TableCell align="right">Answered</TableCell><TableCell align="right">Gave links</TableCell><TableCell align="right">Links</TableCell>
+        <TableCell align="right">Ads skipped</TableCell><TableCell align="right">Typical time</TableCell><TableCell>Last error</TableCell></TableRow></TableHead>
+      <TableBody>{data.engines.map((e) => <TableRow key={e.name} sx={{ opacity: e.active ? 1 : 0.55 }}>
+        <TableCell><b>{e.name}</b>{e.same_index_as && <Typography variant="caption" color="text.secondary"> · same index as {e.same_index_as}</Typography>}</TableCell>
+        <TableCell>{e.active
+          ? <Chip size="small" variant="outlined" color={e.searches && !e.answered ? 'error' : e.unreadable ? 'warning' : 'success'}
+              label={e.searches && !e.answered ? 'not answering' : e.unreadable ? 'page not understood' : e.searches ? 'ok' : 'no searches yet'} />
+          : <Tooltip title={e.inactive_reason ?? ''}><Chip size="small" label="inactive" /></Tooltip>}</TableCell>
+        <TableCell align="right">{e.searches}</TableCell>
+        <TableCell align="right">{pct(e.answered, e.searches)}</TableCell>
+        <TableCell align="right">{pct(e.with_links, e.searches)}</TableCell>
+        <TableCell align="right">{e.links}</TableCell>
+        <TableCell align="right">{e.ads}</TableCell>
+        <TableCell align="right">{e.median_ms != null ? `${(e.median_ms / 1000).toFixed(1)} s` : '—'}</TableCell>
+        <TableCell sx={{ maxWidth: 260 }}><Typography variant="caption" color="text.secondary">{e.inactive_reason ?? e.last_error ?? ''}</Typography></TableCell>
+      </TableRow>)}</TableBody>
+    </Table>}
   </Paper>
 }

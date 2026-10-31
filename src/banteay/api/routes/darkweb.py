@@ -20,8 +20,8 @@ from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, Field
 
 from ...db.jsonsafe import json_safe
-from ...pipeline.darkweb import is_enabled, search_darkweb, stored_view
-from ...sources.darkweb import ENGINES, tor_status
+from ...pipeline.darkweb import engine_health, is_enabled, search_darkweb, stored_view
+from ...sources.darkweb import ENGINES, INACTIVE, tor_status
 from ..deps import ApiContext, SafeStr, audit, get_ctx, require
 from ..security import CurrentUser
 from .intel import MAX_QUERY, clean_query
@@ -40,10 +40,18 @@ def status_route(deep: bool = False, user: CurrentUser = Depends(require("intel:
     with ctx.session_scope() as session:
         enabled = is_enabled(session)
     tor = tor_status(deep=deep and user.can("source:admin"), timeout=2.0) if enabled else None
-    return {"enabled": enabled, "engines": len(ENGINES), "cache_seconds": settings.darkweb_cache_seconds,
+    return {"enabled": enabled, "engines": len(ENGINES) - len(INACTIVE), "cache_seconds": settings.darkweb_cache_seconds,
             "cooldown_seconds": settings.darkweb_cooldown_seconds,
             "tor": None if tor is None else {"configured": tor.configured, "reachable": tor.reachable,
                                              "is_tor": tor.is_tor, "detail": tor.detail}}
+
+
+@router.get("/engines", summary="Each dark-web engine over recent searches: answers, failures, links, ads, speed")
+def engines_route(days: int = Query(7, ge=1, le=90), user: CurrentUser = Depends(require("intel:read")),
+                  ctx: ApiContext = Depends(get_ctx)) -> dict[str, Any]:
+    """From the stored searches' engine reports (ADR 0049): nothing is sent to Tor."""
+    with ctx.session_scope() as session:
+        return json_safe({"days": days, "engines": engine_health(session, days=days, now=ctx.clock())})
 
 
 @router.get("", summary="The stored dark-web links for a query (database only: nothing is sent to Tor)")

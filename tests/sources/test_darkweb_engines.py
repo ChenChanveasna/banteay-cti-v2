@@ -26,15 +26,22 @@ ONION_A = "http://abcdefghij234567abcdefghij234567abcdefghij234567abcdefgh.onion
 ONION_B = "http://zzzzzzzzzz234567zzzzzzzzzz234567zzzzzzzzzz234567zzzzzzzz.onion"
 AHMIA = dict(dw.ENGINES)["Ahmia"]
 
+# Ahmia's result page, as measured live 2026-10-25 (structure only): `li.result` > `h4 a` title, `p` description,
+# `cite` host. The first link is Ahmia's own redirect wrapper.
 PAGE = f"""<html><body>
 <a href="/">Home page</a>
-<ul>
-<li class="result"><a href="/redirect/?redirect_url=http%3A%2F%2Fabcdefghij234567abcdefghij234567abcdefghij234567abcdefgh.onion%2Fleak%2F">ShinyHunters leak site</a></li>
-<li class="result"><a href="{ONION_B}/">Another page about it</a></li>
-<li class="result"><a href="{ONION_B}/">Another page about it (again)</a></li>
-<li class="result"><a href="http://example.org/news">A clearnet news item</a></li>
-<li class="result"><a href="x">no</a></li>
-</ul></body></html>"""
+<ol class="searchResults">
+<li class="result"><h4><a href="/search/redirect?search_term=x&redirect_url=http%3A%2F%2Fabcdefghij234567abcdefghij234567abcdefghij234567abcdefgh.onion%2Fleak%2F">ShinyHunters leak site</a></h4>
+  <p>Data stolen by ShinyHunters, posted for sale.</p><cite>abcdefgh.onion</cite></li>
+<li class="result"><h4><a href="{ONION_B}/">Another page about it</a></h4><p>No description provided</p></li>
+<li class="result"><h4><a href="{ONION_B}/">Another page about it (again)</a></h4><p></p></li>
+<li class="result"><h4><a href="http://example.org/news">A clearnet news item</a></h4><p>News.</p></li>
+<li class="result"><h4><a href="x">no</a></h4></li>
+</ol></body></html>"""
+
+
+def pairs(found) -> list[tuple[str, str]]:
+    return [(f.title, f.url) for f in found]
 
 
 def fake_client(handler) -> httpx.Client:
@@ -43,8 +50,10 @@ def fake_client(handler) -> httpx.Client:
 
 # --------------------------------------------------------------------- parsing
 def test_results_are_titles_and_canonical_links():
-    got = dw.parse_results("Ahmia", AHMIA, PAGE)
+    found = dw.parse_results("Ahmia", AHMIA, PAGE)
+    got = pairs(found)
     assert ("ShinyHunters leak site", f"{ONION_A}/leak") in got       # unwrapped, trailing slash gone
+    assert found[0].snippet == "Data stolen by ShinyHunters, posted for sale."   # the engine's description
     assert ("Another page about it", ONION_B) in got
     assert ("A clearnet news item", "http://example.org/news") in got   # the clearnet fallback
     assert len([u for _, u in got if u == ONION_B]) == 1               # one link, once per page
@@ -53,7 +62,7 @@ def test_results_are_titles_and_canonical_links():
 
 def test_a_link_back_to_the_engine_itself_is_not_a_result():
     own = AHMIA.split("/search")[0]
-    page = f'<li class="result"><a href="{own}/about">About this search engine</a></li>'
+    page = f'<li class="result"><h4><a href="{own}/about">About this search engine</a></h4></li>'
     assert dw.parse_results("Ahmia", AHMIA, page) == []
 
 
@@ -184,22 +193,25 @@ def test_a_refused_query_sends_nothing():
 
 # --------------------------------------------------------------------- the fan-out
 def page_for(*engines: str):
-    hosts = {dict(dw.ENGINES)[e].split("/")[2] for e in engines}
+    """Each named engine answers with its own (structure-faithful) result page; every other engine with 503."""
+    pages = {dict(dw.ENGINES)[e].split("/")[2]: ENGINE_PAGES.get(e, PAGE) for e in engines}
 
     def handler(request: httpx.Request) -> httpx.Response:
-        return httpx.Response(200, text=PAGE) if request.url.host in hosts else httpx.Response(503)
+        page = pages.get(request.url.host or "")
+        return httpx.Response(200, text=page) if page is not None else httpx.Response(503)
     return handler
 
 
 def test_engines_are_asked_in_parallel_and_their_answers_merged():
-    result = dw.search(detect("ShinyHunters"), client=fake_client(page_for("Ahmia", "Tor66")))
-    assert result.answered and result.engines_ok == 2 and result.asked == len(dw.ENGINES)
+    result = dw.search(detect("ShinyHunters"), client=fake_client(page_for("Ahmia", "Torland")))
+    active = [n for n, _ in dw.ENGINES if n not in dw.INACTIVE]
+    assert result.answered and result.engines_ok == 2 and result.asked == len(active)
     by = {e.name: e for e in result.engines}
     assert by["Ahmia"].status == "ok" and by["Ahmia"].hits == 3
     assert by["Excavator"].status == "error" and by["Excavator"].error == "HTTP 503"
-    assert [e.name for e in result.engines] == [n for n, _ in dw.ENGINES]   # engine order, not arrival order
-    top = result.hits[0]
-    assert set(top.engines) == {"Ahmia", "Tor66"}
+    assert [e.name for e in result.engines] == active   # engine order, not arrival order; inactive ones not asked
+    assert {e for h in result.hits for e in h.engines} == {"Ahmia", "Torland"}
+    assert result.hits[0].snippet                      # the engine's description travels with the hit
 
 
 def test_the_query_is_encoded_into_the_engine_url():
@@ -260,24 +272,27 @@ MENU_PAGE = """<html><head><title>Search results for ShinyHunters</title></head>
 <a href="http://shadowm4vpk2xffxqx5ngu5ckrq63oraoyb6hs7w23yaaaaaaaaaaaaaa.onion">Sponsored SHADOW MARKET a secure market</a>
 <a href="http://dnlinksokifwzfjbvedvxu3xdiyn7sjr6msbau3bmaoaaaaaaaaaaaaaa.onion">Discover the Best Darknet Links Directory</a>
 </div></body></html>"""
-AMNESIA = dict(dw.ENGINES)["Amnesia"]
+# An engine with no layout (Torgol answers with an empty page) falls back to OpenTor's reading of every link.
+TORGOL = dict(dw.ENGINES)["Torgol"]
 
 
 def test_an_engines_menus_and_ads_are_not_results_for_a_query():
-    assert dw.parse_results("Amnesia", AMNESIA, MENU_PAGE, "ShinyHunters") == []
+    assert dw.parse_results("Torgol", TORGOL, MENU_PAGE, "ShinyHunters") == []
     # without a query to check against, OpenTor's take-every-link behaviour is kept
-    assert len(dw.parse_results("Amnesia", AMNESIA, MENU_PAGE)) == 5
+    assert len(dw.parse_results("Torgol", TORGOL, MENU_PAGE)) == 5
+    # an engine with a layout finds no result in a page of menus, whatever the query
+    assert dw.parse_results("Amnesia", dict(dw.ENGINES)["Amnesia"], MENU_PAGE) == []
 
 
 def test_a_link_on_such_a_page_counts_when_it_mentions_the_query_even_as_a_shorter_word():
     page = MENU_PAGE.replace("</div></body>", f'<a href="{ONION_A}/post">ShinyHunters leak thread</a></div></body>')
-    assert dw.parse_results("Amnesia", AMNESIA, page, "ShinyHunters") == [("ShinyHunters leak thread", f"{ONION_A}/post")]
-    assert dw.parse_results("Amnesia", AMNESIA, page, "Shinyhunter")[0][0] == "ShinyHunters leak thread"   # a typo that drops a letter
-    assert dw.parse_results("Amnesia", AMNESIA, page, "lockbit") == []
+    assert pairs(dw.parse_results("Torgol", TORGOL, page, "ShinyHunters")) == [("ShinyHunters leak thread", f"{ONION_A}/post")]
+    assert dw.parse_results("Torgol", TORGOL, page, "Shinyhunter")[0].title == "ShinyHunters leak thread"   # a typo that drops a letter
+    assert dw.parse_results("Torgol", TORGOL, page, "lockbit") == []
 
 
 def test_a_recognised_result_layout_is_trusted_whatever_the_title_says():
-    got = dw.parse_results("Ahmia", AHMIA, PAGE, "totally unrelated words")
+    got = pairs(dw.parse_results("Ahmia", AHMIA, PAGE, "totally unrelated words"))
     assert ("Another page about it", ONION_B) in got and len(got) == 3
 
 
@@ -289,14 +304,16 @@ def test_a_domain_query_matches_a_clearnet_host_but_a_random_onion_host_matches_
 def test_a_search_over_menu_only_engines_finds_nothing_and_says_the_engines_answered():
     def handler(request: httpx.Request) -> httpx.Response:
         return httpx.Response(200, text=MENU_PAGE)
-    result = dw.search(detect("ShinyHunters"), client=fake_client(handler), engines=["Amnesia", "Excavator"])
+    result = dw.search(detect("ShinyHunters"), client=fake_client(handler), engines=["Excavator", "Torgol"])
     assert result.answered and result.hits == [] and [e.hits for e in result.engines] == [0, 0]
+    assert [e.layout for e in result.engines] == [True, False]     # "nothing listed" vs "page not understood"
 
 
 def test_stored_menu_links_are_recognised_as_unrelated():
-    assert dw.is_unrelated("ShinyHunters", "Marketplaces", "http://a.onion/?cat=1", ["Amnesia"]) is True
-    assert dw.is_unrelated("ShinyHunters", "Marketplaces", "http://a.onion/?cat=1", ["Amnesia", "Ahmia"]) is False
-    assert dw.is_unrelated("ShinyHunters", "ShinyHunters leak", "http://a.onion/", ["Amnesia"]) is False
+    assert dw.is_unrelated("ShinyHunters", "Marketplaces", "http://a.onion/?cat=1", ["Torgol"]) is True
+    assert dw.is_unrelated("ShinyHunters", "Marketplaces", "http://a.onion/?cat=1", ["Torgol", "Ahmia"]) is False
+    assert dw.is_unrelated("ShinyHunters", "ShinyHunters leak", "http://a.onion/", ["Torgol"]) is False
+    assert dw.is_unrelated("ShinyHunters", "Marketplaces", "http://a.onion/", ["Torgol"], "ShinyHunters leak") is False
 
 
 AHMIA_HOME = '<form id="searchForm" action="/search/"><input name="q"><input type="hidden" name="e0e3ab" value="3f63aa"></form>'
@@ -354,20 +371,20 @@ ONIONLAND = dict(dw.ENGINES)["OnionLand"]
 
 def test_a_redirect_link_on_an_unrecognised_page_is_unwrapped_and_does_not_break_the_page():
     """The redirect's parameters once replaced the query, so the next relevance check raised and the engine
-    lost every result. OnionLand has no recognised layout: its links are judged against the query."""
+    lost every result. On an engine with no layout, links are judged against the query."""
     page = (f'<a href="/redirect/?redirect_url={ONION_A}%2Fshinyhunters">ShinyHunters leak site</a>'
             f'<a href="{ONION_B}/menu">Engine menu</a>'
             f'<a href="{ONION_B}/shinyhunters-mirror">A mirror of it</a>')
-    assert dw.parse_results("OnionLand", ONIONLAND, page, "ShinyHunters") == [
+    assert pairs(dw.parse_results("Torgol", TORGOL, page, "ShinyHunters")) == [
         ("ShinyHunters leak site", f"{ONION_A}/shinyhunters"), ("A mirror of it", f"{ONION_B}/shinyhunters-mirror")]
-    assert len(dw.parse_results("OnionLand", ONIONLAND, page, None)) == 3     # no query: every link, as OpenTor
+    assert len(dw.parse_results("Torgol", TORGOL, page, None)) == 3     # no query: every link, as OpenTor
 
 
 def test_a_link_with_an_impossible_port_is_skipped_not_fatal_to_the_page():
-    page = (f'<div class="result"><a href="{ONION_A}:99999/x">Bad port link</a></div>'
-            f'<div class="result"><a href="{ONION_B}/leak">Good link</a></div>')
+    page = (f'<li class="result"><h4><a href="{ONION_A}:99999/x">Bad port link</a></h4></li>'
+            f'<li class="result"><h4><a href="{ONION_B}/leak">Good link</a></h4></li>')
     assert dw.canonical_url(f"{ONION_A}:99999/x") is None
-    assert dw.parse_results("Ahmia", AHMIA, page, "leak") == [("Good link", f"{ONION_B}/leak")]
+    assert pairs(dw.parse_results("Ahmia", AHMIA, page, "leak")) == [("Good link", f"{ONION_B}/leak")]
 
 
 def test_a_query_longer_than_what_is_sent_is_refused_not_cut():
@@ -398,3 +415,127 @@ def test_the_module_never_imports_the_database_or_the_repository():
     source = pathlib.Path(dw.__file__).read_text(encoding="utf-8")
     for forbidden in ("banteay.db", "..db", "..repository", "sqlalchemy"):
         assert f"import {forbidden}" not in source and f"from {forbidden}" not in source
+
+
+# --------------------------------------------------------------------- each engine's own layout (ADR 0049)
+# One result page per engine, with the STRUCTURE measured live on 2026-10-25 (searches for "lockbit" and
+# "ransomware") and the content replaced by safe text. Each has one result about ShinyHunters, and the ads or
+# menus the real page had around it. OpenTor's reading (every link) returned the menus and ads, and missed
+# OnionLand's results entirely (their links are encrypted redirects).
+LEAK = "http://leakleakleakleak234567leakleakleak234567leakleakleak234567aa.onion/shinyhunters"
+AD = "/ads/click?s=eyJpdiI6ImFkIn0="
+ENGINE_PAGES: dict[str, str] = {
+    "OnionLand": f"""<div class="result-block"><div class="title"><a data-category="sponsored-text" href="{AD}">Buy cheap hosting</a></div>
+        <div class="link">http://adadadad.onion</div><div class="desc">An advert.</div></div>
+      <div class="result-block"><div class="title"><a data-category="text-result" href="/r?s=eyJpdiI6InJlYWwifQ==">ShinyHunters leak blog</a></div>
+        <div class="link">{LEAK}</div><div class="desc">Posts by <strong>ShinyHunters</strong> about stolen data.</div></div>
+      <div class="suggestions"><a href="/search?q=shinyhunters+leak&related=1">shinyhunters leak</a></div>""",
+    "Amnesia": f"""<ul><li><a href="http://amndir7jfxnt5glt2tsevwjlnwdvknttxygubw27ulq5c433en75piyd.onion/?cat=1">Marketplaces</a></li></ul>
+      <div class="results"><h2><a href="{LEAK}" target="_blank">ShinyHunters leak blog</a></h2>
+        <a href="{LEAK}">{LEAK}</a><p class="site_desc">Posts by ShinyHunters about stolen data.</p></div>""",
+    "Torland": f"""<div class="searchResults"><div class="rezultat"><h3><a href="{LEAK}"><strong>ShinyHunters</strong> leak blog</a>
+        <a class="websnapr" href="{LEAK}"><img src="x.png"/></a></h3> Posts by ShinyHunters about stolen data.<br/>
+        <cite>{LEAK}</cite> - <span class="date">14 Jul 2025</span></div></div>""",
+    "Excavator": f"""<div class="pricing-header mx-auto text-center"><h1><a href="http://2fd6cemt4gmccflhm6imvdfvli3nf7zn6rfrwpsy7uhxrgbypvwf5fad.onion">EXCAVATOR</a></h1></div>
+      <div class="container"><div class="mx-auto"><h6 class="text-truncate"><a href="{LEAK}">ShinyHunters leak blog</a></h6>
+        {LEAK} <p class="text-truncate"><b>ShinyHunters</b> posts about stolen data.</p></div></div>""",
+    "Onionway": f"""<article class="card"><div class="card-body"><div class="placement-label">Sponsored</div><h5 class="title">TOP ONIONS</h5>
+        <p class="desc">An advert.</p><div class="result-url">http://adadadad.onion/</div></div></article>
+      <article class="row s_result organic-result"><div class="col"><div class="card"><div class="card-body">
+        <a href="{LEAK}"><h2 class="title"><mark>ShinyHunters</mark> leak blog</h2></a>
+        <p class="desc">Posts by <mark>ShinyHunters</mark> about stolen data.</p><div class="result-url">{LEAK}</div></div></div></div></article>""",
+    "TheDeepSearches": f"""<div class="docs"><div class="doc"><a class="title" href="{AD}"><b>Buy cheap hosting</b></a><br/>
+        <span class="label-ad">Ad</span><a class="link" href="{AD}">http://adadadad.onion</a><p class="desc">An advert.</p></div>
+      <div class="doc"><a class="title" href="{LEAK}"><b>ShinyHunters leak blog</b></a><br/><a class="link" href="{LEAK}">{LEAK}</a><br/>
+        <p class="desc">Posts by <strong>ShinyHunters</strong> about stolen data.</p></div></div>""",
+    "DuckDuckGo-Tor": """<div class="result results_links web-result"><div class="links_main result__body"><h2 class="result__title">
+        <a class="result__a" href="/l/?uddg=https%3A%2F%2Fnews.example.org%2Fshinyhunters&amp;rut=abc">ShinyHunters leak blog</a></h2>
+        <a class="result__snippet" href="/l/?uddg=https%3A%2F%2Fnews.example.org%2Fshinyhunters">Posts by <b>ShinyHunters</b> about stolen data.</a>
+        </div></div>""",
+    "Tor66": f"""<div class="sresults"><form action="/search"><input name="q" value="shinyhunters"/></form>
+      <b><a href="{LEAK}">ShinyHunters leak blog</a></b> <br/>Posts by ShinyHunters about stolen data. <br/>
+      <a href="/serviceinfo/?dom=leak.onion">i</a> <a href="{LEAK}">{LEAK}</a> <br/><hr/></div>""",
+}
+
+
+@pytest.mark.parametrize("engine", sorted(ENGINE_PAGES))
+def test_each_engine_layout_finds_its_one_result_with_its_description_and_skips_its_ads(engine):
+    page = dw.parse_page(engine, dict(dw.ENGINES)[engine], ENGINE_PAGES[engine], "ShinyHunters")
+    assert page.layout is True
+    assert len(page.found) == 1, page.found
+    found = page.found[0]
+    assert found.title == "ShinyHunters leak blog"
+    expected = "https://news.example.org/shinyhunters" if engine == "DuckDuckGo-Tor" else LEAK
+    assert found.url == expected
+    assert "stolen data" in found.snippet and LEAK not in found.snippet
+    # OnionLand and TheDeepSearches put ads among their results (skipped, counted); Onionway's sponsored card is
+    # not an `organic-result`, so the layout never reads it
+    assert page.ads == (1 if engine in ("OnionLand", "TheDeepSearches") else 0)
+
+
+def test_onionland_takes_the_real_address_from_its_link_line_not_the_encrypted_redirect():
+    found = dw.parse_results("OnionLand", dict(dw.ENGINES)["OnionLand"], ENGINE_PAGES["OnionLand"])
+    assert [f.url for f in found] == [LEAK]
+
+
+def test_an_engine_whose_page_has_no_layout_says_so():
+    page = dw.parse_page("Torgol", TORGOL, "<html><body></body></html>", "ShinyHunters")
+    assert page.layout is False and page.found == []
+
+
+# --------------------------------------------------------------------- does it mention the query?
+@pytest.mark.parametrize("query,qtype,title,url,snippet,expected", [
+    # a domain is an exact string: "Njalla — .com" is not about facaai3.com (measured: Ahmia listed it)
+    ("facaai3.com", "domain", "Njalla — .com", "http://njalla.onion", "Privacy domains", "none"),
+    ("facaai3.com", "domain", "C2 list", "http://a.onion/x", "seen calling facaai3.com:443", "exact"),
+    ("facaai3.com", "domain", "C2 list", "http://a.onion/x", "seen calling api.facaai3.com", "exact"),   # a subdomain
+    ("facaai3.com", "domain", "C2 list", "http://a.onion/x", "defanged: facaai3[.]com", "exact"),
+    ("facaai3.com", "domain", "Other", "http://a.onion/x", "notfacaai3.com is different", "none"),
+    ("facaai3.com", "domain", "Other", "http://a.onion/x", "facaai3.company", "none"),
+    ("evil@example.com", "email", "not Evil", "http://a.onion", "nothing evil here", "none"),
+    ("evil@example.com", "email", "Combo list", "http://a.onion", "evil(at)example.com:hunter2", "exact"),
+    ("1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa", "btc_address", "Wallet", "http://a.onion", "send to 1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa", "exact"),
+    ("1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa", "btc_address", "Wallet", "http://a.onion", "1a1zp1ep5qgefi2dmpttfl5slmv7divfna", "none"),
+    ("lockbit leak", "keyword", "LockBit leak site", "http://a.onion", "", "exact"),
+    ("lockbit leak", "keyword", "LockBit blog", "http://a.onion", "", "partial"),
+    ("lockbit leak", "keyword", "LockBit blog", "http://a.onion", "the leak list", "exact"),   # in the description
+    ("lockbit", "keyword", "Hacking services", "http://a.onion", "", "none"),
+])
+def test_match_kind(query, qtype, title, url, snippet, expected):
+    assert dw.match_kind(query, qtype, title, url, snippet) == expected
+
+
+def test_results_that_mention_the_query_come_first_then_independent_agreement():
+    hits, _ = dw.merge_hits([
+        ("Ahmia", [dw.Found("Hosting", "http://h.onion", "cheap hosting"), dw.Found("Leak about LockBit", "http://l.onion", "")]),
+        ("Ahmia-clearnet", [dw.Found("Hosting", "http://h.onion", "")]),
+        ("Torland", [dw.Found("LockBit mirror", "http://m.onion", "")]),
+        ("Tor66", [dw.Found("LockBit mirror", "http://m.onion", "")]),
+    ], query="lockbit")
+    assert [h.url for h in hits] == ["http://m.onion", "http://l.onion", "http://h.onion"]
+    assert dw.agreement(("Ahmia", "Ahmia-clearnet")) == 1 and dw.agreement(("Torland", "Tor66")) == 2
+
+
+def test_a_description_the_filter_would_withhold_withholds_the_result():
+    hits, withheld = dw.merge_hits([("Ahmia", [dw.Found("Innocent title", "http://a.onion", "best cp links here"),
+                                               dw.Found("LockBit blog", "http://b.onion", "leak list")])], query="lockbit")
+    assert [h.url for h in hits] == ["http://b.onion"] and withheld == 1
+
+
+def test_inactive_engines_are_not_asked_unless_named():
+    asked: set[str] = set()
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        asked.add(request.url.host or "")
+        return httpx.Response(200, text="")
+    dw.search(detect("ShinyHunters"), client=fake_client(handler))
+    hosts = {n: u.split("/")[2] for n, u in dw.ENGINES}
+    assert not {hosts[n] for n in dw.INACTIVE} & asked
+    assert set(dw.INACTIVE) == {"OSS", "Torgol"}
+    named = dw.search(detect("ShinyHunters"), client=fake_client(handler), engines=["Torgol"])
+    assert [e.name for e in named.engines] == ["Torgol"]
+
+
+def test_duckduckgo_is_asked_through_its_plain_html_page():
+    """Its .onion front page is JavaScript only (measured: the word searched appears only inside <script>)."""
+    assert "/html/?q=" in dict(dw.ENGINES)["DuckDuckGo-Tor"]

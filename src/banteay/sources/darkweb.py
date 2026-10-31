@@ -26,6 +26,7 @@ import time
 from collections.abc import Sequence
 from concurrent.futures import ThreadPoolExecutor, wait
 from dataclasses import dataclass, field
+from typing import Any, NamedTuple
 from urllib.parse import parse_qs, quote_plus, unquote, urlencode, urlsplit
 
 import httpx
@@ -75,9 +76,20 @@ ENGINES: tuple[tuple[str, str], ...] = (
     ("OSS", "http://3fzh7yuupdfyjhwt3ugzqqof6ulbcl27ecev33knxe3u7goi3vfn2qqd.onion/oss/index.php?search={query}"),
     ("Torgol", "http://torgolnpeouim56dykfob6jh5r2ps2j73enc42s2um4ufob3ny4fcdyd.onion/?q={query}"),
     ("TheDeepSearches", "http://searchgf7gdtauh7bhnbyed4ivxqmuoat3nm6zfrg3ymkq6mtnpye3ad.onion/search?q={query}"),
-    ("DuckDuckGo-Tor", "https://duckduckgogg42xjoc72x3sjasowoarfbgcmvfimaftt6twagswzczad.onion/?q={query}&ia=web"),
+    ("DuckDuckGo-Tor", "https://duckduckgogg42xjoc72x3sjasowoarfbgcmvfimaftt6twagswzczad.onion/html/?q={query}"),
     ("Ahmia-clearnet", "https://ahmia.fi/search/?q={query}"),
 )
+
+#: Engines not asked, and why (measured 2026-10-25). They stay in the catalogue so a test or an admin can still
+#: name one explicitly (`search(engines=[...])`); a search that does not name them leaves them out.
+INACTIVE: dict[str, str] = {
+    "OSS": "under maintenance: every search is redirected to /UnderMaintenance",
+    "Torgol": "answers every search with an empty page (no results, no layout)",
+}
+
+#: Engines that are one index reached two ways: Ahmia over its .onion and over the clearnet return the same
+#: links (160 of 160 over four searches, 2026-10-25). They count once when engines "agree" on a link.
+INDEX_OF: dict[str, str] = {"Ahmia-clearnet": "Ahmia"}
 
 #: Engines whose search form carries a hidden, rotating token (measured 2026-10-22: Ahmia answers `302 /`
 #: to a search without it). The home page is read first and the form's hidden fields are sent along.
@@ -254,6 +266,9 @@ def eligibility(indicator: Indicator) -> str | None:
 
 
 # --------------------------------------------------------------------- results
+MAX_SNIPPET_CHARS = 500
+
+
 @dataclass(frozen=True, slots=True)
 class Hit:
     url: str
@@ -261,6 +276,8 @@ class Hit:
     host: str
     is_onion: bool
     engines: tuple[str, ...]
+    #: The engine's description of the page (its own text around the query), when it gives one.
+    snippet: str = ""
 
     @property
     def url_key(self) -> str:
@@ -269,17 +286,21 @@ class Hit:
 
 @dataclass(frozen=True, slots=True)
 class EngineReport:
-    """What one engine did. `status`: ok | error | timeout. Zero hits with `ok` is an answer."""
+    """What one engine did. `status`: ok | error | timeout. Zero hits with `ok` is an answer, but only when the page
+    was understood: `layout` False means the engine answered with a page this module has no layout for, so "no
+    links" says nothing. `ads` counts the sponsored entries skipped."""
 
     name: str
     status: str
     hits: int = 0
     latency_ms: int | None = None
     error: str | None = None
+    ads: int = 0
+    layout: bool = True
 
     def as_dict(self) -> dict[str, object]:
         return {"name": self.name, "status": self.status, "hits": self.hits, "latency_ms": self.latency_ms,
-                "error": self.error}
+                "error": self.error, "ads": self.ads, "layout": self.layout}
 
 
 @dataclass(frozen=True, slots=True)
@@ -303,9 +324,58 @@ class DarkwebResult:
 
 
 # --------------------------------------------------------------------- parsing (pure)
+class Found(NamedTuple):
+    """One result as an engine's page lists it."""
+
+    title: str
+    url: str
+    snippet: str = ""
+
+
+@dataclass(frozen=True, slots=True)
+class PageParse:
+    found: list[Found]
+    ads: int
+    #: An engine layout was applied. False: the generic fallback was (no layout for this engine).
+    layout: bool
+
+
+@dataclass(frozen=True, slots=True)
+class Layout:
+    """Where one engine puts a result. CSS selectors; `title` and the others are looked up inside `item`.
+
+    `snippet` None: the description is the item's own text, less the title and the address. `address`: an element
+    whose TEXT is the page's real address, for engines whose title link is a tracking redirect."""
+
+    item: str
+    title: str
+    snippet: str | None
+    address: str | None = None
+
+
+#: Measured 2026-10-25 against each engine's live result page (a search for "lockbit" and for "ransomware").
+#: OpenTor reads every link on a page; on most engines that is their menus, ads and "featured" listings, and
+#: the results themselves were missed (OnionLand gave none: its links are encrypted redirects).
+LAYOUTS: dict[str, Layout] = {
+    "Ahmia": Layout("li.result", "h4 a", "p"),
+    "Ahmia-clearnet": Layout("li.result", "h4 a", "p"),
+    "OnionLand": Layout("div.result-block", "div.title a", "div.desc", "div.link"),
+    "Amnesia": Layout("div.results", "h2 a", "p.site_desc"),
+    "Torland": Layout("div.rezultat", "h3 a", None, "cite"),
+    "Excavator": Layout("div.mx-auto:has(> h6.text-truncate)", "h6 a", "p.text-truncate"),
+    "Onionway": Layout("article.organic-result", "a", "p.desc", "div.result-url"),
+    "TheDeepSearches": Layout("div.doc", "a.title", "p.desc", "a.link"),
+    "DuckDuckGo-Tor": Layout("div.result", "a.result__a", ".result__snippet"),
+}
+#: Tor66 lists results flat, with no element around each one: `<b><a>title</a></b>`, the description as loose
+#: text, then `<hr>`.
+FLAT_ENGINES: frozenset[str] = frozenset({"Tor66"})
+
 _ONION_URL = re.compile(r"https?://[a-z0-9.\-]+\.onion[^\s\"'<>]*", re.IGNORECASE)
 _ANY_URL = re.compile(r"https?://[a-z0-9.\-]+\.[a-z]{2,}[^\s\"'<>]*", re.IGNORECASE)
-_RESULT_LINKS = (".result a, .results a, li.result a, div.result a, .search-result a, .web-result a, td.result a")
+#: Query-string names engines wrap the real address in: Ahmia `redirect_url`, DuckDuckGo `uddg`, others `url`.
+_REDIRECT_PARAMS = ("redirect_url", "uddg", "url")
+_AD_MARKERS = ("label-ad", "placement-label", "sponsored")
 
 
 def canonical_url(url: str) -> str | None:
@@ -329,48 +399,125 @@ def canonical_url(url: str) -> str | None:
     return out
 
 
-def parse_results(engine_name: str, engine_template: str, html: str, query: str | None = None) -> list[tuple[str, str]]:
-    """`(title, url)` pairs from one engine's result page. Pure: no network, no clock.
+def _text(node: Any) -> str:
+    return re.sub(r"\s+", " ", node.get_text(" ", strip=True)).strip() if node is not None else ""
 
-    Result containers (`.result a`, ...) are results. A page without them has no layout we recognise, and OpenTor
-    then takes EVERY link; measured live 2026-10-22 that returned only the engine's own menus, sponsored ads and
-    featured listings (Amnesia and Excavator answered the same links to ShinyHunters as to a nonsense word). So with
-    a `query`, such a link counts only if the title or the link mentions one of the query's words; with `query`
-    None it is taken as OpenTor does (a caller with no query to check against). A redirect wrapper
-    (`/redirect/?redirect_url=...`) is unwrapped; a link back to the engine itself is skipped; an .onion address is
-    preferred over a clearnet one. The same URL twice on one page is one result."""
+
+def _address(raw: str, own_host: str) -> str | None:
+    """The page address in an href or a text: a redirect wrapper unwrapped, the engine's own host refused, an
+    .onion address preferred over a clearnet one."""
+    raw = raw.strip()
+    if any(p + "=" in raw for p in _REDIRECT_PARAMS):
+        params = parse_qs(urlsplit(raw).query)
+        for name in _REDIRECT_PARAMS:
+            if name in params:
+                raw = unquote(params[name][0])
+                break
+    candidates = [u for u in _ONION_URL.findall(raw) if not (own_host and own_host in u.lower())]
+    if not candidates:
+        candidates = [u for u in _ANY_URL.findall(raw) if not (own_host and own_host in u.lower()) and ".onion" not in u.lower()]
+    return canonical_url(candidates[0]) if candidates else None
+
+
+def _is_ad(item: Any) -> bool:
+    """A sponsored entry: a link through the engine's ad redirect, an "Ad"/"Sponsored" label, or a sponsored
+    tracking category (OnionLand, TheDeepSearches, Onionway, measured 2026-10-25)."""
+    for a in item.find_all("a"):
+        if "/ads/" in str(a.get("href") or "") or "sponsored" in str(a.get("data-category") or "").lower():
+            return True
+    for el in [item, *item.find_all(True)]:
+        if any(m in " ".join(el.get("class") or []).lower() for m in _AD_MARKERS):
+            return True
+    return False
+
+
+def _layout_items(soup: Any, layout: Layout, own_host: str) -> tuple[list[Found], int]:
+    found, ads = [], 0
+    for item in soup.select(layout.item):
+        if _is_ad(item):
+            ads += 1
+            continue
+        link = item.select_one(layout.title)
+        if link is None:
+            continue
+        title = _text(link)
+        where = item.select_one(layout.address) if layout.address else None
+        url = (_address(_text(where), own_host) if where is not None else None) or _address(str(link.get("href") or ""), own_host)
+        if url is None:
+            continue
+        if layout.snippet is not None:
+            snippet = _text(item.select_one(layout.snippet))
+        else:
+            snippet = _text(item)
+            for drop in (title, _text(where)):
+                if drop:
+                    snippet = snippet.replace(drop, " ")
+            snippet = re.sub(r"\s+", " ", snippet).strip(" -")
+        found.append(Found(title, url, snippet))
+    return found, ads
+
+
+def _flat_items(soup: Any, own_host: str) -> list[Found]:
+    """Tor66: `<b><a>title</a></b>`, then loose text up to the next `<hr>`."""
+    found = []
+    for bold in soup.select("b"):
+        link = bold.find("a")
+        if link is None:
+            continue
+        url = _address(str(link.get("href") or ""), own_host)
+        if url is None:
+            continue
+        parts = []
+        for sib in bold.next_siblings:
+            if getattr(sib, "name", None) == "hr":
+                break
+            if getattr(sib, "name", None) == "a":   # the "site information" link and the bare address
+                continue
+            parts.append(sib.get_text(" ", strip=True) if hasattr(sib, "get_text") else str(sib))
+        found.append(Found(_text(link), url, re.sub(r"\s+", " ", " ".join(parts)).strip()))
+    return found
+
+
+def parse_page(engine_name: str, engine_template: str, html: str, query: str | None = None) -> PageParse:
+    """The results on one engine's page, and how many ads were skipped. Pure: no network, no clock.
+
+    An engine with a layout (`LAYOUTS`, `FLAT_ENGINES`) is read by it, and its results count whatever their title
+    says: the engine listed them for the query. An engine without one falls back to OpenTor's reading (every
+    link), and then a link counts only if it mentions one of the query's words (`query` None: OpenTor's reading
+    unchanged). A link back to the engine itself is never a result; the same address twice is one result."""
     own_host = (urlsplit(engine_template.replace("{query}", "x")).hostname or "").lower()
     soup = BeautifulSoup(html or "", "html.parser")
-    links = soup.select(_RESULT_LINKS)
-    recognised = bool(links)
-    links = links or soup.find_all("a")
-    found: list[tuple[str, str]] = []
+    ads = 0
+    if engine_name in LAYOUTS:
+        items, ads = _layout_items(soup, LAYOUTS[engine_name], own_host)
+        known = True
+    elif engine_name in FLAT_ENGINES:
+        items, known = _flat_items(soup, own_host), True
+    else:
+        items, known = [], False
+        for a in soup.find_all("a"):
+            if "/ads/" in str(a.get("href") or ""):
+                ads += 1
+                continue
+            url = _address(str(a.get("href") or ""), own_host)
+            title = _text(a)
+            if url is not None and (query is None or relevance(query, title, url) > 0):
+                items.append(Found(title, url, ""))
+    found: list[Found] = []
     seen: set[str] = set()
-    for a in links:
-        href = str(a.get("href") or "")
-        title = re.sub(r"\s+", " ", a.get_text(" ", strip=True)).strip()
-        if len(title) < 4:
+    for item in items:
+        if len(item.title) < 4 or item.url in seen:
             continue
-        if "redirect_url=" in href or "url=" in href:
-            params = parse_qs(urlsplit(href).query)
-            for param in ("redirect_url", "url"):
-                if param in params:
-                    href = unquote(params[param][0])
-                    break
-        candidates = [u for u in _ONION_URL.findall(href) if not (own_host and own_host in u.lower())]
-        if not candidates:
-            candidates = [u for u in _ANY_URL.findall(href)
-                          if not (own_host and own_host in u.lower()) and ".onion" not in u.lower()]
-        url = canonical_url(candidates[0]) if candidates else None
-        if url is None or url in seen:
-            continue
-        if not recognised and query is not None and relevance(query, title, url) == 0:
-            continue
-        seen.add(url)
-        found.append((title[:MAX_TITLE_CHARS], url))
+        seen.add(item.url)
+        found.append(Found(item.title[:MAX_TITLE_CHARS], item.url, item.snippet[:MAX_SNIPPET_CHARS]))
         if len(found) >= MAX_HITS_PER_ENGINE:
             break
-    return found
+    return PageParse(found, ads, known)
+
+
+def parse_results(engine_name: str, engine_template: str, html: str, query: str | None = None) -> list[Found]:
+    """`parse_page`'s results alone."""
+    return parse_page(engine_name, engine_template, html, query).found
 
 
 def hidden_fields(html: str) -> dict[str, str]:
@@ -384,68 +531,109 @@ def hidden_fields(html: str) -> dict[str, str]:
     return {}
 
 
+# --------------------------------------------------------------------- does a result mention the query?
 _STOPWORDS: frozenset[str] = frozenset({   # OpenTor's, trimmed to what matters for a query
     "the", "and", "for", "are", "was", "with", "from", "this", "that", "www", "com", "http", "https", "onion",
     "html", "page", "site", "click", "here", "link", "home", "forum", "login",
 })
+#: Defanged spellings analysts and leak sites write: `evil[.]com`, `user(at)mail.com`.
+_DEFANG = ((r"\[\.\]|\(\.\)|\{\.\}|\[dot\]|\(dot\)", "."), (r"\[@\]|\(@\)|\[at\]|\(at\)", "@"), (r"\bhxxp", "http"))
 
 
 def _query_terms(query: str) -> set[str]:
     return set(re.findall(r"[a-z0-9]{3,}", query.lower())) - _STOPWORDS
 
 
-def _doc_text(title: str, url: str) -> str:
-    """What a query word is looked for in: the title and the link's path and query, and the host unless it is an
-    .onion address (a random string)."""
+def _doc_text(title: str, url: str, snippet: str = "") -> str:
+    """What a query word is looked for in: the title, the link's path and query, the host unless it is an
+    .onion address (a random string), and the engine's description."""
     parts = urlsplit(url)
     host = "" if (parts.hostname or "").endswith(".onion") else (parts.hostname or "")
-    return f"{title} {host} {parts.path} {parts.query}".lower()
+    return f"{title} {host} {parts.path} {parts.query} {snippet}".lower()
 
 
-def relevance(query: str, title: str, url: str) -> float:
-    """0-1: the share of the query's words found in the title or link (a word inside a longer one counts:
-    `shinyhunter` is in `ShinyHunters`). OpenTor ranks the same way, with BM25-lite. 0 means nothing the engine
-    showed us mentions the query."""
+def relevance(query: str, title: str, url: str, snippet: str = "") -> float:
+    """0-1: the share of the query's words found in the title, link or description (a word inside a longer one
+    counts: `shinyhunter` is in `ShinyHunters`). OpenTor ranks the same way, with BM25-lite."""
     wanted = _query_terms(query)
     if not wanted:
         return 0.0
-    doc = _doc_text(title, url)
+    doc = _doc_text(title, url, snippet)
     return sum(1 for t in wanted if t in doc) / len(wanted)
 
 
-#: Engines whose result pages have a layout `parse_results` recognises (`.result a`): their links are results
-#: whatever their title says. Every other engine's links count only when they mention the query.
-RESULT_LAYOUT_ENGINES: frozenset[str] = frozenset({"Ahmia", "Ahmia-clearnet"})
+def _refanged(text: str) -> str:
+    for pattern, repl in _DEFANG:
+        text = re.sub(pattern, repl, text, flags=re.IGNORECASE)
+    return text
 
 
-def is_unrelated(query: str, title: str, url: str, engines: Sequence[str]) -> bool:
-    """True for a link that came only from engines without a recognised result layout and mentions nothing of the
-    query: an engine's menu or ad that an earlier parser stored as a result."""
-    return not (set(engines) & RESULT_LAYOUT_ENGINES) and relevance(query, title, url) == 0
+def match_kind(query: str, query_type: str, title: str, url: str, snippet: str = "") -> str:
+    """How a result relates to what was searched: `exact`, `partial` or `none`.
+
+    A domain, e-mail or BTC address is an exact string: the result mentions it (as a whole value, defanged
+    spellings included; a BTC address case-sensitively) or it does not - "Njalla — .com" is not a result for
+    facaai3.com, though Ahmia lists it. A keyword: every word present is `exact`, some is `partial`."""
+    doc = _refanged(f"{title} {url} {snippet}")
+    if query_type in ("domain", "email"):
+        value = re.escape(query.strip().lower())
+        return "exact" if re.search(rf"(?<![a-z0-9\-]){value}(?![a-z0-9\-])", doc.lower()) else "none"
+    if query_type == "btc_address":
+        return "exact" if re.search(rf"(?<![A-Za-z0-9]){re.escape(query.strip())}(?![A-Za-z0-9])", doc) else "none"
+    share = relevance(query, title, url, snippet)
+    return "exact" if share == 1 else "partial" if share > 0 else "none"
 
 
-def merge_hits(per_engine: Sequence[tuple[str, list[tuple[str, str]]]], query: str = "") -> tuple[list[Hit], int]:
-    """One `Hit` per URL (the engines that returned it listed together), content-filtered.
+_MATCH_ORDER = {"exact": 0, "partial": 1, "none": 2}
 
-    Returns `(hits, withheld)`; `withheld` counts the distinct URLs the filter dropped. Order: a title that
-    contains the query's words first, then a link more engines agree on; ties keep arrival order."""
-    merged: dict[str, tuple[str, list[str]]] = {}
+
+def agreement(engines: Sequence[str]) -> int:
+    """How many independent indexes listed a link (Ahmia's .onion and clearnet are one)."""
+    return len({INDEX_OF.get(e, e) for e in engines})
+
+
+#: Engines whose links are results whatever their title says (they have a layout). For stored hits: a link that
+#: came only from other engines and mentions nothing of the query was an engine's menu or ad.
+RESULT_LAYOUT_ENGINES: frozenset[str] = frozenset(LAYOUTS) | FLAT_ENGINES
+
+
+def is_unrelated(query: str, title: str, url: str, engines: Sequence[str], snippet: str = "") -> bool:
+    """True for a link that came only from engines without a layout and mentions nothing of the query: an
+    engine's menu or ad that an earlier parser stored as a result."""
+    return not (set(engines) & RESULT_LAYOUT_ENGINES) and relevance(query, title, url, snippet) == 0
+
+
+def merge_hits(per_engine: Sequence[tuple[str, Sequence[Found | tuple[str, str]]]], query: str = "",
+               query_type: str = "keyword") -> tuple[list[Hit], int]:
+    """One `Hit` per URL (the engines that returned it listed together), content-filtered on its title, link and
+    description.
+
+    Returns `(hits, withheld)`; `withheld` counts the distinct URLs the filter dropped. Order: results that mention
+    the query exactly, then partly, then not at all (`match_kind`); within each, a closer match, then more
+    independent indexes agreeing; ties keep arrival order."""
+    merged: dict[str, tuple[str, str, list[str]]] = {}
     for engine, results in per_engine:
-        for title, url in results:
+        for item in results:
+            title, url, snippet = (item[0], item[1], item[2] if len(item) > 2 else "")
             if url in merged:
-                if engine not in merged[url][1]:
-                    merged[url][1].append(engine)
+                old_title, old_snippet, engines = merged[url]
+                if engine not in engines:
+                    engines.append(engine)
+                if not old_snippet and snippet:
+                    merged[url] = (old_title, snippet, engines)
             else:
-                merged[url] = (title, [engine])
+                merged[url] = (title, snippet, [engine])
     hits: list[Hit] = []
     withheld = 0
-    for url, (title, engines) in merged.items():
-        if not is_content_safe(title) or not is_content_safe(link_text(url)):
+    for url, (title, snippet, engines) in merged.items():
+        if not (is_content_safe(title) and is_content_safe(link_text(url)) and is_content_safe(snippet)):
             withheld += 1
             continue
         host = (urlsplit(url).hostname or "").lower()
-        hits.append(Hit(url=url, title=title, host=host, is_onion=host.endswith(".onion"), engines=tuple(engines)))
-    hits.sort(key=lambda h: (-relevance(query, h.title, h.url), -len(h.engines)))
+        hits.append(Hit(url=url, title=title, host=host, is_onion=host.endswith(".onion"), engines=tuple(engines),
+                        snippet=snippet))
+    hits.sort(key=lambda h: (_MATCH_ORDER[match_kind(query, query_type, h.title, h.url, h.snippet)],
+                             -relevance(query, h.title, h.url, h.snippet), -agreement(h.engines)))
     return hits, withheld
 
 
@@ -458,7 +646,7 @@ def make_client(proxy_url: str, *, timeout: float | None = None) -> httpx.Client
 
 
 def _one_engine(client: httpx.Client, name: str, template: str, query: str,
-                timeout: float) -> tuple[EngineReport, list[tuple[str, str]]]:
+                timeout: float) -> tuple[EngineReport, list[Found]]:
     """Ask one engine. Two attempts on a connection failure (a fresh Tor circuit often works); no retry on
     a timeout or an HTTP error. Never raises."""
     url = template.format(query=quote_plus(query))
@@ -474,8 +662,8 @@ def _one_engine(client: httpx.Client, name: str, template: str, query: str,
             target = url
             if name in TOKEN_ENGINES:
                 home = urlsplit(template.replace("{query}", "x"))
-                page = client.get(f"{home.scheme}://{home.netloc}/", headers=headers, timeout=timeout)
-                token = hidden_fields(page.text) if page.status_code == 200 else {}
+                home_page = client.get(f"{home.scheme}://{home.netloc}/", headers=headers, timeout=timeout)
+                token = hidden_fields(home_page.text) if home_page.status_code == 200 else {}
                 target = url + ("&" + urlencode(token) if token else "")
             response = client.get(target, headers=headers, timeout=timeout)
         except httpx.TimeoutException:
@@ -488,10 +676,10 @@ def _one_engine(client: httpx.Client, name: str, template: str, query: str,
         if response.status_code != 200:
             return EngineReport(name, "error", latency_ms=ms(), error=f"HTTP {response.status_code}"), []
         try:
-            results = parse_results(name, template, response.text, query)
+            page = parse_page(name, template, response.text, query)
         except Exception as exc:
             return EngineReport(name, "error", latency_ms=ms(), error=f"unreadable page ({type(exc).__name__})"), []
-        return EngineReport(name, "ok", hits=len(results), latency_ms=ms()), results
+        return EngineReport(name, "ok", hits=len(page.found), latency_ms=ms(), ads=page.ads, layout=page.layout), page.found
     return EngineReport(name, "error", latency_ms=ms(), error=last), []
 
 
@@ -511,7 +699,8 @@ def search(indicator: Indicator, *, client: httpx.Client | None = None, proxy_ur
     why = eligibility(indicator)
     if why is not None:
         return finish([], [], 0, refused=why)
-    selected = [(n, u) for n, u in ENGINES if engines is None or n.lower() in {e.lower() for e in engines}]
+    named = {e.lower() for e in engines} if engines is not None else None
+    selected = [(n, u) for n, u in ENGINES if (n not in INACTIVE if named is None else n.lower() in named)]
     if not selected:
         return finish([], [], 0, refused="No such engine.")
     url = proxy_url if proxy_url is not None else settings.tor_socks_url
@@ -527,7 +716,7 @@ def search(indicator: Indicator, *, client: httpx.Client | None = None, proxy_ur
         futures = {pool.submit(_one_engine, active, n, u, query, timeout): n for n, u in selected}
         done, pending = wait(futures, timeout=budget)
         reports: dict[str, EngineReport] = {}
-        results: list[tuple[str, list[tuple[str, str]]]] = []
+        results: list[tuple[str, list[Found]]] = []
         for future in done:
             name = futures[future]
             try:
@@ -546,7 +735,7 @@ def search(indicator: Indicator, *, client: httpx.Client | None = None, proxy_ur
             active.close()
     order = {n: i for i, (n, _) in enumerate(selected)}
     results.sort(key=lambda r: order[r[0]])   # arrival order is not deterministic; engine order is
-    hits, withheld = merge_hits(results, query)
+    hits, withheld = merge_hits(results, query, indicator.type.value)
     return finish(sorted(reports.values(), key=lambda r: order[r.name]), hits, withheld, asked=len(selected))
 
 

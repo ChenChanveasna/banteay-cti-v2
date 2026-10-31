@@ -677,3 +677,4 @@ class DarkwebHit(Base):
     title: Mapped[str] = mapped_column(Text)
     engines: Mapped[list[str]] = mapped_column(ARRAY(Text))
     position: Mapped[int] = mapped_column(SmallInteger)
+    snippet: Mapped[str] = mapped_column(Text, default="")   # migration 018 (ADR 0049)

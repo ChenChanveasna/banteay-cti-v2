@@ -1,7 +1,11 @@
 # RUN.md
 
-How to install and run Banteay CTI locally. PostgreSQL (and, optionally, Tor) run in containers; the backend
-and the frontend run directly on your machine.
+How to install and run Banteay CTI locally. There are two ways, and they share one database:
+
+* **Everything in containers** (database, Tor, backend, frontend, each its own container): see
+  [Everything in Docker](#everything-in-docker) below. Needs only Docker.
+* **The development loop**: PostgreSQL (and, optionally, Tor) in containers, the backend and the frontend as local
+  processes with autoreload. The rest of this file.
 
 | Part | Runs as | Where | Address |
 |---|---|---|---|
@@ -11,6 +15,40 @@ and the frontend run directly on your machine.
 | Frontend (React + Vite) | local process (Node) | `frontend/` | `http://localhost:5173` |
 
 The UI dev server proxies `/api` to the backend, so start the backend first.
+
+## Everything in Docker
+
+Four separate containers, one per part (ADR 0048). Needs Docker with the Compose plugin and nothing else: no
+Python, no Node.
+
+| Container | What | Address |
+|---|---|---|
+| `db` | PostgreSQL 18 + pgvector | `127.0.0.1:5433` |
+| `tor` | Tor SOCKS proxy (`dperson/torproxy`) | `127.0.0.1:9055` |
+| `api` | the backend (applies migrations, then serves) | not published; reached by `ui` as `http://api:8000` |
+| `ui` | the frontend, built and served by nginx, which forwards `/api` to `api` | **http://localhost:8080** |
+
+```bash
+cp .env.example .env      # optional: API keys, BANTEAY_SECRET_KEY (never copied into an image)
+make up                   # builds the api and ui images, starts all four
+make admin ADMIN_NAME=alice   # first admin account, asks for a password
+```
+
+Then open http://localhost:8080 (API docs at http://localhost:8080/api/docs).
+
+```bash
+make logs                 # follow api and ui
+make down                 # stop all four, keeping the database
+docker compose --profile app up -d --build api    # rebuild one service after changing its code
+```
+
+* The database is the same volume as in the development loop, so accounts and data carry over between the two.
+* The `api` container takes its database and Tor addresses from `docker-compose.yml` (`db:5432`, `tor:9050`),
+  whatever `.env` says; API keys and secrets still come from `.env`.
+* The two ways can run at the same time: the containers use port 8080, the local processes 8000 and 5173.
+* Set `BANTEAY_SECRET_KEY` in `.env`, or every restart of `api` logs everyone out.
+* Behind nginx, the audit log records the `ui` container's address instead of the browser's: the API does not
+  trust `X-Forwarded-For` (ADR 0017), and was not changed to.
 
 ## Prerequisites
 

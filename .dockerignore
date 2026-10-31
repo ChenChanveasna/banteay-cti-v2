@@ -1,0 +1,20 @@
+# Keep images small and keep secrets out of them. Each Dockerfile copies only what it needs, but the
+# whole repo is the build context, so this is what stops .env or a venv being sent to the daemon.
+.git
+.env
+.venv
+.hypothesis
+.pytest_cache
+.mypy_cache
+.ruff_cache
+**/__pycache__
+**/*.pyc
+*.egg-info
+frontend/node_modules
+frontend/dist
+tests
+docs
+CLAUDE.md
+.claude
+.vscode
+*.code-workspace

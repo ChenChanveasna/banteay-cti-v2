@@ -70,6 +70,12 @@ def on(db: Session) -> Session:
     return db
 
 
+def after_cooldown(took_ms: int = 4200) -> float:
+    """Seconds after the first search's start when a new one may run: the cooldown counts from when Tor
+    finished (`good()` takes 4.2 s)."""
+    return settings.darkweb_cooldown_seconds + took_ms / 1000 + 1
+
+
 def ask(db: Session, q: str, tor: FakeTor, *, now: dt.datetime | None = None, refresh: bool = False):
     return pd.search_darkweb(db, q, user_id=None, refresh=refresh, now=now or at(), searcher=tor)
 
@@ -135,7 +141,7 @@ def test_search_again_forces_a_new_search_after_the_cooldown(on: Session):
     out = ask(on, "ShinyHunters", tor, now=at(5), refresh=True)
     assert out.status == "cooldown" and 0 < out.retry_after_seconds <= settings.darkweb_cooldown_seconds
     assert len(out.hits) == 2 and len(tor.asked) == 1                      # the stored hits are still shown
-    assert ask(on, "ShinyHunters", tor, now=at(settings.darkweb_cooldown_seconds + 1), refresh=True).status == "fetched"
+    assert ask(on, "ShinyHunters", tor, now=at(after_cooldown()), refresh=True).status == "fetched"
     assert len(tor.asked) == 2
 
 
@@ -155,7 +161,7 @@ def test_a_failed_refresh_keeps_showing_the_stored_hits(on: Session):
     tor = FakeTor()
     ask(on, "ShinyHunters", tor)
     tor.result = DOWN
-    out = ask(on, "ShinyHunters", tor, now=at(settings.darkweb_cooldown_seconds + 1), refresh=True)
+    out = ask(on, "ShinyHunters", tor, now=at(after_cooldown()), refresh=True)
     assert out.status == "unreachable" and len(out.hits) == 2
 
 
@@ -269,7 +275,7 @@ def test_stored_menu_links_are_not_shown_and_the_purge_removes_them(on: Session)
     from banteay.validation.checks import run_checks
 
     menu = Hit("http://amndir7jfxnt5glt2tsevwjlnwdvknttxygubw27ulq5c433en75piyd.onion/?cat=1", "Marketplaces",
-               "amndir.onion", True, ("Amnesia",))
+               "amndir.onion", True, ("Torgol",))
     base = good()
     ask(on, "ShinyHunters", FakeTor(DarkwebResult([*base.hits, menu], 0, base.engines, 100, asked=3)))
     shown = [h["title"] for h in pd.stored_view(on, "ShinyHunters", now=at(60)).hits]
@@ -307,3 +313,46 @@ def test_two_requests_for_the_same_query_at_once_ask_tor_once(monkeypatch):
         t.join()
     assert tor.asked == ["keyword:shinyhunters"]
     assert sorted(outcomes) == ["cooldown", "unreachable"]
+
+
+
+# --------------------------------------------------------------------- descriptions, matches, engine health (ADR 0049)
+def test_the_description_is_stored_and_each_hit_says_whether_it_mentions_the_query(on: Session):
+    hits = [Hit("http://a1.onion", "Hosting", "a1.onion", True, ("Ahmia",), "cheap hosting for anyone"),
+            Hit("http://a2.onion", "Data leak blog", "a2.onion", True, ("Ahmia", "Torland"), "files from facaai3.com posted")]
+    result = DarkwebResult(hits, 0, [EngineReport("Ahmia", "ok", hits=2, ads=1), EngineReport("Torland", "ok", hits=1)], 50, asked=2)
+    out = ask(on, "facaai3.com", FakeTor(result))
+    assert [(h["url"], h["match"]) for h in out.hits] == [("http://a2.onion", "exact"), ("http://a1.onion", "none")]
+    assert out.hits[0]["snippet"] == "files from facaai3.com posted" and out.hits[0]["agreement"] == 2
+    assert out.search["mentions"] == 1 and "1 of 2 links mention it" in out.message
+    stored = on.scalars(select(DarkwebHit).order_by(DarkwebHit.position)).all()
+    assert [h.snippet for h in stored] == ["cheap hosting for anyone", "files from facaai3.com posted"]
+
+
+def test_engine_health_summarises_the_stored_searches_engine_reports(on: Session):
+    first = DarkwebResult(good().hits, 0, [EngineReport("Ahmia", "ok", hits=2, latency_ms=4000, ads=0),
+                                           EngineReport("Excavator", "timeout", latency_ms=40000, error="no answer within 40s"),
+                                           EngineReport("Tor66", "ok", hits=0, latency_ms=9000, layout=False)], 100, asked=3)
+    ask(on, "ShinyHunters", FakeTor(first), now=at())
+    second = DarkwebResult(good().hits, 0, [EngineReport("Ahmia", "ok", hits=3, latency_ms=6000, ads=2),
+                                            EngineReport("Excavator", "ok", hits=1, latency_ms=8000)], 100, asked=2)
+    ask(on, "lockbit", FakeTor(second), now=at(60))
+    rows = {r["name"]: r for r in pd.engine_health(on, days=7, now=at(120))}
+    assert (rows["Ahmia"]["searches"], rows["Ahmia"]["answered"], rows["Ahmia"]["links"], rows["Ahmia"]["ads"]) == (2, 2, 5, 2)
+    assert rows["Ahmia"]["median_ms"] == 6000
+    assert (rows["Excavator"]["timeouts"], rows["Excavator"]["answered"]) == (1, 1)
+    assert rows["Excavator"]["last_error"] == "no answer within 40s"
+    assert rows["Tor66"]["unreadable"] == 1 and rows["Tor66"]["with_links"] == 0
+    assert rows["OSS"]["active"] is False and rows["OSS"]["inactive_reason"]
+    assert rows["Ahmia-clearnet"]["same_index_as"] == "Ahmia"
+    assert pd.engine_health(on, days=1, now=at(3 * 86400))[0]["searches"] == 0    # outside the window
+
+
+def test_the_cooldown_runs_from_when_tor_finished_not_from_when_it_was_asked(on: Session):
+    """A search that took 100 s left only 20 s of a 120 s cooldown, measured from its start (found end-to-end)."""
+    slow = DarkwebResult(good().hits, 0, good().engines, 100_000, asked=3)
+    tor = FakeTor(slow)
+    ask(on, "ShinyHunters", tor)
+    out = ask(on, "ShinyHunters", tor, now=at(110), refresh=True)       # 10 s after Tor finished
+    assert out.status == "cooldown" and out.retry_after_seconds == settings.darkweb_cooldown_seconds - 10
+    assert ask(on, "ShinyHunters", tor, now=at(100 + settings.darkweb_cooldown_seconds + 1), refresh=True).status == "fetched"

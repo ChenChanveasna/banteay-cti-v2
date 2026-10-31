@@ -80,6 +80,5 @@ vectors for what it misses (spelling variants, descriptions without the name).
 * Found while testing: the ADR 0036 number check read `16,417,616 bytes` as three numbers (16, 417,
   616), so a finding quoting a file size with thousands separators was dropped. Fixed 2026-10-20:
   comma groups of three digits join one number; `1,2,3` stays three.
-* Not built (stage B): `text_chunks` + `chunk_embeddings` (pgvector, `fastembed` BGE-small, hashing
-  fallback), reciprocal-rank fusion of vector and keyword rank, MMR de-duplication, recall@5 evaluation
-  on golden questions.
+* Stage B (2026-10-29, ADR 0046): the planned vectors were measured on the dev corpus and rejected; the
+  spelling gap above is closed by a name key instead (`gh0st RAT` = `GhostRAT`, `Cl0p` = `Clop`).

@@ -274,6 +274,19 @@ def test_passages_are_sent_as_data_with_their_ids_and_restricted_ones_are_not():
     assert "partner-only" not in text and "passage:2" not in text and "url" not in sent_case["passages"][0]
 
 
+def test_a_spelling_match_is_sent_with_the_case_files_spelling_and_the_rule_for_it():
+    """ADR 0046: an ATT&CK entry matched by spelling only is not a graph link, and the model is told so."""
+    model = FakeModel()
+    match = {**passage(1, "gh0st RAT is a remote access tool."), "kind": "entity", "title": "S0032",
+             "same_name_as": "GhostRAT"}
+    llm.summarise(CASE, [match, passage(2, "APT-Q-27 again.")], client=model.client)
+    text = sent(model)
+    sent_case = json.loads(text.split("<case_file>\n")[1].split("\n</case_file>")[0])
+    assert [p.get("same_name_as") for p in sent_case["passages"]] == ["GhostRAT", None]
+    assert '"same_name_as" set is an ATT&CK entry' in llm.SYSTEM and "not linked in the graph" in llm.SYSTEM
+    assert llm.PROMPT_VERSION == "4"     # the cache key: a rewritten prompt must not reuse version 3 answers
+
+
 def test_an_indicator_from_a_passage_may_be_named_only_by_a_finding_that_cites_it():
     answer = {**GOOD, "findings": GOOD["findings"] + [
         {"kind": "fact", "text": "Talos reports APT-Q-27 also used kvsvc[.]top with 3 loaders.", "evidence": ["passage:1"]},

@@ -11,12 +11,15 @@ from __future__ import annotations
 import datetime as dt
 
 import pytest
+from hypothesis import given, settings
+from hypothesis import strategies as st
 from sqlalchemy.orm import Session
 
 from banteay.pipeline.passages import (
     MAX_TERMS,
     WINDOW_CHARS,
     best_window,
+    name_key,
     passages_for,
     plain,
     query_terms,
@@ -173,3 +176,124 @@ def test_a_report_linked_by_the_feed_writer_is_found(db: Session):
     link_report_node(db, report_id=rid, node_id=actor["node_id"])
     case["reports"] = [{"id": rid}]
     assert passages_for(db, case)[0]["linked"] is True
+
+
+# ================================================================== spelling variants (ADR 0046)
+@pytest.mark.unit
+@pytest.mark.parametrize(("a", "b", "same"), [
+    ("GhostRAT", "gh0st RAT", True),         # OTX vs ATT&CK: the case stage A missed
+    ("Cl0p", "Clop", True),
+    ("\uff27\uff48\uff4f\uff53\uff54\uff32\uff21\uff34", "ghostrat", True),   # full-width letters (NFKC)
+    ("Cobalt-Strike", "cobalt strike", True),
+    ("APT28", "APT29", False),               # a digit that is a number stays a digit
+    ("LockBit 3.0", "LockBit", False),
+    ("Win32", "Wine", False),
+    ("GhostRAT", "MagicRAT", False),         # BGE scored this pair 0.81 (measured); a key never confuses them
+])
+def test_a_name_key_joins_spellings_and_keeps_digits_that_are_numbers(a: str, b: str, same: bool):
+    assert (name_key(a) == name_key(b)) is same and name_key(a)
+
+
+@pytest.mark.unit
+def test_a_name_too_short_or_without_letters_has_no_key():
+    assert [name_key(n) for n in ["Net", "a.b", "", "---", "_ _ _"]] == ["", "", "", "", ""]
+
+
+@pytest.mark.fuzz
+@settings(max_examples=2000, derandomize=True, deadline=None)
+@given(st.text(max_size=300))
+def test_name_key_never_raises_is_stable_and_only_letters_and_digits(value: str):
+    key = name_key(value)
+    assert key == "" or len(key) >= 4
+    assert all(ch.isalnum() for ch in key) and name_key(key) == key
+
+
+def attack(db: Session, ent_type: str, name: str, external_id: str, aliases: list[str] | None = None, *,
+           is_synthetic: bool = False) -> int:
+    node, _ = upsert_entity(db, ent_type=ent_type, name=name, external_id=external_id, aliases=aliases or [],
+                            description=f"[{name}](https://attack.mitre.org/x/{external_id}) is {external_id}.",
+                            is_synthetic=is_synthetic)
+    return node
+
+
+def otx(db: Session, ent_type: str, name: str) -> dict:
+    node, _ = upsert_entity(db, ent_type=ent_type, name=name)
+    return ent(node, ent_type, name)
+
+
+@pytest.mark.db
+def test_a_name_spelled_another_way_adds_the_attack_entry_and_its_names_to_the_search(db: Session):
+    gh0st = attack(db, "attack_software", "gh0st RAT", "S0032", ["Mydoor"])
+    family = otx(db, "malware_family", "Trojan:Win32/GhostRAT")      # OTX's spelling, not linked to S0032
+    hit = report(db, 1, "Silver Fox", "The loader drops gh0st RAT on Cambodian targets.")
+    report(db, 2, "Unrelated", "Nothing here.")
+    got = passages_for(db, indicator_case(family))
+    assert [(p["kind"], p["title"], p["same_name_as"]) for p in got] == [
+        ("entity", "S0032", "GhostRAT"), ("report", "Silver Fox", None)]
+    assert got[0]["node_id"] == gh0st and got[0]["text"] == "gh0st RAT is S0032."
+    assert got[1]["report_id"] == hit and got[1]["matched"] == ["gh0st RAT"]
+
+
+@pytest.mark.db
+def test_a_label_word_matches_a_name_without_its_class_word(db: Session):
+    """VirusTotal's `trojan.silverfox/gh0st` gives the word gh0st; ATT&CK says gh0st RAT."""
+    attack(db, "attack_software", "gh0st RAT", "S0032")
+    got = passages_for(db, indicator_case(facts={"threat_label": "trojan.silverfox/gh0st"}))
+    assert [(p["title"], p["same_name_as"]) for p in got] == [("S0032", "gh0st")]
+
+
+@pytest.mark.db
+def test_actor_names_match_groups_and_malware_names_match_software(db: Session):
+    attack(db, "attack_group", "Carbanak", "G0008", ["Anunak"])
+    attack(db, "attack_software", "Carbanak", "S0030", ["Anunak"])
+    assert [p["title"] for p in passages_for(db, indicator_case(otx(db, "threat_actor", "Anunak")))] == ["G0008"]
+    assert [p["title"] for p in passages_for(db, indicator_case(otx(db, "malware_family", "Carbanak")))] == ["S0030"]
+
+
+@pytest.mark.db
+def test_a_name_beats_an_alias_and_an_alias_two_entries_share_matches_neither(db: Session):
+    attack(db, "attack_group", "Thrip", "G0076")
+    attack(db, "attack_group", "Lotus Blossom", "G0030", ["Thrip"])
+    attack(db, "attack_group", "Ember Bear", "G1003", ["UAC-0056"])
+    attack(db, "attack_group", "Saint Bear", "G1031", ["UAC-0056"])   # ATT&CK itself is ambiguous here
+    assert [p["title"] for p in passages_for(db, indicator_case(otx(db, "threat_actor", "Thrip")))] == ["G0076"]
+    assert passages_for(db, indicator_case(otx(db, "threat_actor", "UAC 0056"))) == []
+
+
+@pytest.mark.db
+def test_tracker_names_synthetic_entries_and_linked_entries_are_never_spelling_matches(db: Session):
+    attack(db, "attack_software", "Chaos", "S0220")
+    crew = otx(db, "ransomware_group", "Chaos")                      # ADR 0037: not S0220
+    assert passages_for(db, indicator_case(crew)) == []
+
+    attack(db, "attack_software", "Demo RAT", "S9999", is_synthetic=True)
+    assert passages_for(db, indicator_case(otx(db, "malware_family", "DemoRAT"))) == []
+
+    gh0st = attack(db, "attack_software", "gh0st RAT", "S0032")       # linked: ordinary reference text
+    got = passages_for(db, indicator_case(ent(gh0st, "attack_software", "gh0st RAT"),
+                                          otx(db, "malware_family", "GhostRAT")))
+    assert [(p["title"], p["same_name_as"]) for p in got] == [("S0032", None)]
+
+
+@pytest.mark.db
+def test_an_entity_page_is_matched_on_its_own_names_only(db: Session):
+    """OTX's actor page "Fancy Bear" gets APT28's text; an ATT&CK page never gets another entry's."""
+    apt28 = attack(db, "attack_group", "APT28", "G0007", ["Fancy Bear", "Sofacy"])
+    attack(db, "attack_software", "CORESHELL", "S0137", ["Sofacy"])
+    bear = otx(db, "threat_actor", "Fancy Bear")
+    case = {**indicator_case(), "node_id": bear["node_id"], "entity": {"name": "Fancy Bear"}}
+    assert [(p["title"], p["same_name_as"]) for p in passages_for(db, case)] == [("G0007", "Fancy Bear")]
+
+    case = {**indicator_case(), "node_id": apt28, "entity": {"name": "APT28"}}
+    assert passages_for(db, case) == []                               # Sofacy is APT28's own alias
+
+
+@pytest.mark.db
+@pytest.mark.fuzz
+@pytest.mark.parametrize("name", [
+    "'; DROP TABLE entities; --", ".*", "(?:a|aa)+$", '"phrase" OR x', "\\" * 50, "x" * 20_000,
+    "\u202eTAR ts0hg", "<script>alert(1)</script>", "Trojan:Win32/" + "a1" * 5000])
+def test_hostile_names_never_raise_and_never_match_by_accident(db: Session, name: str):
+    attack(db, "attack_software", "gh0st RAT", "S0032")
+    family = otx(db, "malware_family", name[:5000])
+    assert all(p["same_name_as"] is None for p in passages_for(db, indicator_case(family)))

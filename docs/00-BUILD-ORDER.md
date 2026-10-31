@@ -181,7 +181,7 @@ are right this is mostly serialisation. ADR 0017.
 | Routes: health, auth, lookup, graph, expand, sources, ATT&CK status, batches (background, CSV), admin users/audit, feeds | **done** |
 | Browse lists: reports (+ detail), CVEs/KEV, observables, entities (`repository/browse.py`) | **done** (24 paths in total) |
 | History (migration 007), dashboard, ATT&CK matrix | **done** |
-| AI analysis endpoint: rule-based engine for single lookups (`pipeline/analysis.py`, `GET /analysis`, `banteay analyse`) | **done** (ADR 0019); LLM engine **done** (ADR 0036: DeepSeek, `POST /analysis/llm`, `banteay analyse --llm`); report/reference passages by keyword search **done** (ADR 0044, migration 016: RAG stage A; vectors = stage B, not built) |
+| AI analysis endpoint: rule-based engine for single lookups (`pipeline/analysis.py`, `GET /analysis`, `banteay analyse`) | **done** (ADR 0019); LLM engine **done** (ADR 0036: DeepSeek, `POST /analysis/llm`, `banteay analyse --llm`); report/reference passages by keyword search **done** (ADR 0044, migration 016: RAG stage A); stage B **done as spelling variants, vectors measured and rejected** (ADR 0046: `name_key`, ATT&CK entries matched by name, `same_name_as`) |
 | Export (STIX 2.1 / Markdown) | STIX 2.1 **done** (ADR 0029: `GET /export/stix`, `banteay export stix`); Markdown **done** (ADR 0040: `GET /export/markdown`, `banteay export markdown`) |
 | `banteay serve`, `make serve` | **done** |
 | Admin source switches honoured by every request; per-search source choice (`?sources=`) | **done** (ADR 0020) |

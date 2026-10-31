@@ -456,8 +456,8 @@ function CaseFileView({ c, message, busy, cooldown, canRefresh, onRefresh, asses
           </ul>
         </>}
         {mine && ai.passages.length > 0 && <>
-          <Tooltip title={'Found in the database by searching for the names in this case file (ADR 0044). A report '
-            + 'that only mentions a name may be about a namesake or another campaign.'}>
+          <Tooltip title={'Found in the database by searching for the names in this case file, also spelled another '
+            + 'way (ADR 0044, 0046). A report that only mentions a name may be about a namesake or another campaign.'}>
             <Typography variant="subtitle2" sx={{ mt: 1 }}>
               {shown.engine === 'llm' ? 'Passages given to the model' : 'Related passages'}</Typography>
           </Tooltip>
@@ -467,7 +467,8 @@ function CaseFileView({ c, message, busy, cooldown, canRefresh, onRefresh, asses
                 ? <MuiLink href={safeUrl(p.url)} target="_blank" rel="noopener noreferrer">{p.title}</MuiLink> : p.title}
               <Typography component="span" variant="caption" color="text.secondary">
                 {' '}· {p.publisher}{p.published_at ? ` · ${p.published_at.slice(0, 10)}` : ''} · {p.kind === 'entity'
-                  ? 'reference text' : p.linked ? 'names this indicator' : `mentions ${p.matched.join(', ') || 'a name'}`}
+                  ? (p.same_name_as ? `matched by name to ${p.same_name_as}, not linked` : 'reference text')
+                  : p.linked ? 'names this indicator' : `mentions ${p.matched.join(', ') || 'a name'}`}
               </Typography>
             </Typography>
             <Typography variant="caption" color="text.secondary" component="div"

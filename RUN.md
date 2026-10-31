@@ -24,7 +24,7 @@ Python, no Node.
 | Container | What | Address |
 |---|---|---|
 | `db` | PostgreSQL 18 + pgvector | `127.0.0.1:5433` |
-| `tor` | Tor SOCKS proxy (`dperson/torproxy`) | `127.0.0.1:9055` |
+| `tor` | Tor SOCKS proxy (built from Alpine `tor`, ADR 0050) | `127.0.0.1:9055` |
 | `api` | the backend (applies migrations, then serves) | not published; reached by `ui` as `http://api:8000` |
 | `ui` | the frontend, built and served by nginx, which forwards `/api` to `api` | **http://localhost:8080** |
 
@@ -100,8 +100,10 @@ Destroy the data and rebuild from migrations: `make db-reset`.
 
 ## 3b. Optional: the Tor proxy (dark-web search)
 
-Only needed for the dark-web search (ADR 0045). The `tor` service runs the `dperson/torproxy` image and publishes
-its SOCKS port on `127.0.0.1:9055` only (its Privoxy and control ports are not published).
+Only needed for the dark-web search (ADR 0045). The `tor` service is built here from Alpine's `tor` package
+(`docker/tor`, ADR 0050; the first `make tor-up` builds it) and publishes its SOCKS port on `127.0.0.1:9055` only.
+It has no control port. If it ever stops connecting after a Tor network upgrade, rebuild it:
+`docker compose build --pull tor && make tor-up`.
 
 ```bash
 make tor-up       # docker compose up -d tor

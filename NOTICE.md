@@ -107,7 +107,7 @@ trademark of The MITRE Corporation, used nominatively.
 | mypy | MIT (development only) |
 | **psycopg2-binary** | **LGPL-3.0-or-later** (see note) |
 | PostgreSQL, pgvector (`pgvector/pgvector` Docker image) | PostgreSQL Licence |
-| Tor, Privoxy (in the `dperson/torproxy` Docker image, run unmodified, not redistributed) | BSD-3-Clause, GPL-2.0-or-later |
+| Tor, curl (Alpine Linux packages in the locally built `docker/tor` image, run unmodified, not redistributed) | BSD-3-Clause, curl (MIT-style) |
 
 > **psycopg2 note.** psycopg2 is used unmodified, as a library, through its public API. The LGPL
 > permits this without imposing its terms on the calling application, so Banteay CTI's own MIT

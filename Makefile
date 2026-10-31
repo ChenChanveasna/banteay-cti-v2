@@ -48,7 +48,7 @@ db-down:  ## stop the database (keeps the volume)
 	docker compose stop db
 
 .PHONY: tor-up
-tor-up:  ## start the Tor proxy container (dperson/torproxy, 127.0.0.1:9055) for the dark-web search
+tor-up:  ## start the Tor proxy container (built from docker/tor, 127.0.0.1:9055) for the dark-web search
 	docker compose up -d tor
 
 .PHONY: tor-down

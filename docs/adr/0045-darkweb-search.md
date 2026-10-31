@@ -86,6 +86,8 @@ about someone else, and the page may be anything.
     a developer machine often has a system Tor on 9050; this one did); its Privoxy (8118) and control
     (9051) ports are not. Its own healthcheck (fetch check.torproject.org through Tor) is kept. The image is
     a third-party one and is not pinned by digest; pin it before anything beyond development uses it.
+    **Superseded 2026-10-31 by ADR 0050**: that image stopped at Tor 0.4.3.5, which the network now refuses; the
+    image is built from Alpine's tor package instead (`docker/tor`), SOCKS only.
 
 ## Consequences
 

@@ -34,21 +34,24 @@ services:
       retries: 20
 
   # Optional (ADR 0045): the SOCKS proxy the dark-web search goes through. `make tor-up`.
-  # The image also runs Privoxy (8118) and a control port (9051); neither is published, only SOCKS is.
+  # Built from Alpine's tor package (docker/tor, ADR 0050): SOCKS only, no control port.
   # Published on 127.0.0.1 only - Tor's SOCKS port has no authentication, so it must never be
   # reachable from another machine except through a private network (Tailscale, WireGuard, SSH).
   tor:
-    image: dperson/torproxy:latest
+    build: ./docker/tor
+    image: banteay-tor:local
     restart: unless-stopped
     ports:
       # 9055, not 9050: a developer machine very often already runs a system Tor (or Tor Browser's
       # 9150) on the usual port, and "address already in use" is a bad first impression.
       - "127.0.0.1:${BANTEAY_TOR_PORT:-9055}:9050"
     volumes:
-      - banteay-v2-tor:/var/lib/tor
+      # A new volume name: the old one (banteay-v2-tor) was owned by dperson's tor user (uid 101) and only held
+      # that old Tor's cached network data. Alpine's tor user is uid 100.
+      - banteay-v2-tor-data:/var/lib/tor
     healthcheck:
-      # The image's own check (fetches check.torproject.org through Tor and looks for "Congratulations"),
-      # just run more often so `make tor-up` does not wait a minute to say healthy.
+      # The image's own check (asks check.torproject.org through Tor for "IsTor":true), run more often so
+      # `make tor-up` does not wait a minute to say healthy.
       interval: 15s
       retries: 10
 
@@ -95,4 +98,4 @@ services:
 
 volumes:
   banteay-v2-pgdata:
-  banteay-v2-tor:
+  banteay-v2-tor-data:

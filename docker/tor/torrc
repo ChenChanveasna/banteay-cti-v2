@@ -1,0 +1,12 @@
+# Client only: a SOCKS port, nothing else (no relay, no control port, no exit).
+# 0.0.0.0 inside the container so Docker can forward to it; docker-compose.yml publishes it on 127.0.0.1 only,
+# and the policy below refuses any client that is not on a private network (the host, the compose network).
+SocksPort 0.0.0.0:9050
+SocksPolicy accept 127.0.0.0/8
+SocksPolicy accept 10.0.0.0/8
+SocksPolicy accept 172.16.0.0/12
+SocksPolicy accept 192.168.0.0/16
+SocksPolicy reject *
+
+DataDirectory /var/lib/tor
+Log notice stdout

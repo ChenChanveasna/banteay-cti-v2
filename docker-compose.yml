@@ -14,6 +14,9 @@
 services:
   db:
     image: pgvector/pgvector:pg18-trixie
+    # Without this the database stays down after a reboot while api/ui/tor come back
+    # (depends_on only applies at `compose up`), and the api restarts in a loop.
+    restart: unless-stopped
     environment:
       POSTGRES_USER: banteay
       POSTGRES_PASSWORD: banteay-dev

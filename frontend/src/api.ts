@@ -180,6 +180,29 @@ export interface DarkwebView {
             mentions?: number; engines: DarkwebEngineReport[] } | null
 }
 
+/** News headlines for a query (ADR 0052): a publisher's claim, not evidence. `searched` is the exact text sent. */
+export interface NewsItem { key: string; title: string; publisher: string; url: string; published_at: string | null }
+export interface NewsView {
+  status: 'served' | 'fetched' | 'off' | 'unsupported' | 'error' | 'none'; message: string; searched: string
+  items: NewsItem[]; fetched_at: string | null
+}
+/** What the database holds about the parent organisation of a sub-domain (GET /related): stored, nothing is sent. */
+export interface RelatedLink { key: string; url: string; title: string; host: string; is_onion: boolean; snippet: string
+                               engines: string[]; agreement: number }
+export interface Related {
+  parent: string | null; label: string | null; darkweb: boolean; links: RelatedLink[]; report_total?: number
+  reports: { id: number; title: string; published_at: string | null; source_name: string }[]
+}
+
+/** POST /darkweb/summary (ADR 0051): an LLM's reading of the stored links. `relevant` and each finding's `evidence`
+ *  (`hit:<n>`) are indexes into the links as the page orders them (mentions first). Anything but `ok`: keep the rules' summary. */
+export interface DarkwebAi {
+  status: 'ok' | 'no_key' | 'refused' | 'invalid' | 'error' | 'off' | 'none' | 'unsupported'
+  /** ids of the items judged to be about the search: `hit:<n>`, `news:<key>`, `link:<key>`, `report:<id>` */
+  message: string; model: string; summary: string; relevant: string[]; sent: number; dropped: string[]
+  findings: { kind: string; text: string; evidence: string[] }[]
+}
+
 export interface Assessment {
   verdict: string; score: number | null; confidence: number; confidence_label: string; summary: string
   findings: { kind: string; text: string; evidence: string[] }[]

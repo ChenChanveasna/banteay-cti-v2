@@ -1,6 +1,6 @@
 # ADR 0045 — Dark-web search through Tor: links in their own tables, a switch per person
 
-Status: accepted (2026-10-22) · migration 017 · source: OpenTor (MIT)
+Status: accepted (2026-10-22) · migration 017 · source: OpenTor (MIT) · the LLM clause of point 1 is relaxed by ADR 0051
 
 ## Context
 

@@ -20,6 +20,8 @@ from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, Field
 
 from ...db.jsonsafe import json_safe
+from ...indicators import detect
+from ...pipeline import darkweb_llm
 from ...pipeline.darkweb import engine_health, is_enabled, search_darkweb, stored_view
 from ...sources.darkweb import ENGINES, INACTIVE, tor_status
 from ..deps import ApiContext, SafeStr, audit, get_ctx, require
@@ -82,3 +84,37 @@ def search_route(body: SearchIn, request: Request, user: CurrentUser = Depends(r
                   detail={"refresh": body.refresh, "status": outcome.status,
                           "hits": (outcome.search or {}).get("hit_count")})
         return json_safe(outcome.as_dict())
+
+
+@router.post("/summary", summary="An LLM's reading of what the search found: which results are about it, and what they claim")
+def summary_route(body: SearchIn, request: Request, user: CurrentUser = Depends(require("lookup:fetch")),
+                  ctx: ApiContext = Depends(get_ctx)) -> dict[str, Any]:
+    """ADR 0051, 0052. Analysts and admins only, one click at a time: it spends money and sends text to a third
+    party. The server gathers what is sent from the database and its own news cache, never from the request body:
+    the stored, filtered dark-web links (titles and descriptions, never addresses), stored links and reports about
+    the parent organisation of a sub-domain, the news headlines already held for the query (nothing is fetched for
+    this), and the feed reports that mention it. Always a 200 with a `status` (ok | no_key | refused | invalid |
+    error); anything but `ok` means the page keeps its own summary. The model is called with the session closed."""
+    from ...pipeline import news as pn
+    from ...pipeline.related import related_for
+    from ...repository.browse import list_reports
+
+    q = clean_query(body.q)
+    indicator = detect(q)
+    with ctx.session_scope() as session:
+        view = stored_view(session, q, now=ctx.clock())
+        hits = view.hits if view.status == "served" else []
+        related = related_for(session, q)
+        reports = related["reports"] + [r for r in list_reports(session, q=q, limit=5).items
+                                        if r["id"] not in {x["id"] for x in related["reports"]}]
+        news_gate, refusal = pn.gate(session, q)
+    held = pn.cached(news_gate, now=ctx.clock()) if refusal is None and news_gate is not None else None
+    extra = darkweb_llm.prepare_extra(related=related["links"], news=held.items if held else [], reports=reports)
+    if not hits and not extra:
+        return {"status": "refused", "message": "Nothing is stored or held for this search to read.", "summary": "",
+                "findings": [], "relevant": [], "sent": 0, "dropped": [], "model": darkweb_llm.MODEL}
+    out = darkweb_llm.summarise_links(q, hits, extra=extra)
+    audit(ctx, request, user, "darkweb.llm", target=q[:200], outcome="ok" if out.status == "ok" else "failed",
+          detail={"status": out.status, "model": out.model, "links_sent": out.sent, "dropped": len(out.dropped),
+                  "kind": indicator.type.value})
+    return json_safe(out.as_dict())

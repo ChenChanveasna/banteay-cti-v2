@@ -8,6 +8,10 @@
  *  - Refresh is refused by the server during the cooldown (429). The body still carries the case file,
  *    so the page keeps showing it and counts down to when Refresh is allowed again. Each source cools
  *    down on its own (ADR 0039): Refresh asks the ones that are free, "Refresh only…" picks some.
+ *
+ * Layout: the page reads as a story. The written summary comes first, with numbered citations on every
+ * finding; the supporting detail (about, facts, relationships) follows; the last section lists every source
+ * the story cites (provider answers, reports, passages), numbered to match, then the ones it does not cite.
  */
 import { Fragment, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
@@ -21,10 +25,13 @@ import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome'
 import ArrowDropDownIcon from '@mui/icons-material/ArrowDropDown'
 import { Link, useSearchParams } from 'react-router-dom'
 import { ApiError, request, safeUrl, token } from '../api'
-import type { Analyst, Assessment, CaseFile, Decay, LlmSummary, LookupResult, Passage, SourceRow } from '../api'
+import type { Analyst, Assessment, CaseFile, Decay, DarkwebAi, DarkwebView, LlmSummary, LookupResult, Passage, SourceRow } from '../api'
 import AnalystPanel from './AnalystPanel'
-import { DarkwebPanel } from '../darkweb'
+import { DarkwebPanel, useDarkweb } from '../darkweb'
+import { NewsSection, RelatedSection, buildNumbers, useNews, useRelated } from '../openweb'
+import { SearchStory } from '../searchStory'
 import { useAuth } from '../auth'
+import { CITABLE, Cites, RefNo, refId } from '../citations'
 import { typeColor } from '../theme'
 import { SEARCH_EXAMPLES, Section, TlpChip, VerdictChip, ago, graphLink, lookupLink, pct, plain } from '../ui'
 import { Flag, countryName, isIp, typeText } from '../vt'
@@ -48,6 +55,14 @@ export default function Lookup() {
   const [notice, setNotice] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [cooldown, setCooldown] = useState(0)
+  const [dw, setDw] = useState<DarkwebView | null>(null)   // the dark-web panel's answer, for the free-text storyline
+  // The AI reading of the dark-web links (ADR 0051), asked by a click. Kept with the search it read, so a newer
+  // search (Search again) never shows an answer about the old links.
+  const [dwAi, setDwAi] = useState<{ sid: string; busy: boolean; note: string; res: DarkwebAi | null } | null>(null)
+  const { active: torOn } = useDarkweb()
+  // News headlines and what is stored about the parent organisation of a sub-domain (ADR 0052); neither is a verdict input.
+  const { news } = useNews(q, can('lookup:fetch'))
+  const { related, reload: reloadRelated } = useRelated(q, torOn)
   const latest = useRef(0)   // answers to an older query that arrive late are dropped
 
   const run = async (refresh: boolean, only: string[] = []) => {
@@ -90,6 +105,7 @@ export default function Lookup() {
     if (key) loadAssessment(key, latest.current)
   }
 
+  useEffect(() => { setDwAi(null) }, [q])
   useEffect(() => { if (q) void run(false); else { setResult(null); setError(null) } }, [q]) // eslint-disable-line
 
   useEffect(() => {
@@ -112,6 +128,31 @@ export default function Lookup() {
   }
 
   const c = result?.casefile ?? null
+  // Free text (no case file): a storyline over the feed reports, the news, and the dark-web links, listed last as its
+  // numbered Sources. With a case file the case file keeps its own storyline and a second card adds what lies outside it,
+  // with its own numbers ([W1]) so two lists on one page never both say [1].
+  const freeText = !!result && !c
+  const reports = result?.reports ?? []
+  const { nums: storyNums, base } = buildNumbers({ reports: freeText ? reports : [], news, related, hits: dw?.hits ?? [] })
+  const tag = c ? 'W' : ''
+  const sid = `${dw?.search?.id ?? 0}|${news?.fetched_at ?? ''}|${related?.links.length ?? 0}`
+  const aiNow = dwAi && dwAi.sid === sid ? dwAi : null
+  const relevant = aiNow?.res?.status === 'ok' ? aiNow.res.relevant : undefined
+  const askDwAi = () => {
+    setDwAi({ sid, busy: true, note: '', res: null })
+    request<DarkwebAi>('/darkweb/summary', { method: 'POST', body: JSON.stringify({ q }) })
+      .then((r) => setDwAi({ sid, busy: false, res: r, note: r.status === 'ok' ? '' : r.message }))
+      .catch((e) => setDwAi({ sid, busy: false, res: null, note: e instanceof ApiError ? e.message : String(e) }))
+  }
+  const story = result && (freeText || c) ? <SearchStory q={q} mode={c ? 'case' : 'free'} reports={reports}
+    total={result.report_total ?? reports.length} hasMatches={!!result.matches?.length} dw={dw} news={news} related={related}
+    nums={storyNums} tag={tag}
+    ai={{ canAsk: can('lookup:fetch'), busy: !!aiNow?.busy, note: aiNow?.note ?? '', result: aiNow?.res ?? null, ask: askDwAi }} /> : null
+  const outside = <>
+    <NewsSection news={news} nums={storyNums} tag={tag} relevant={relevant} />
+    <RelatedSection related={related} nums={storyNums} tag={tag} relevant={relevant} onSearched={reloadRelated}
+      canSearch={can('lookup:fetch') && torOn} />
+  </>
   return (
     <Stack spacing={2} sx={{ maxWidth: 1200 }}>
       {busy && !result && <Stack direction="row" spacing={1.5} alignItems="center">
@@ -120,6 +161,8 @@ export default function Lookup() {
       {error && <Alert severity="error">{error}</Alert>}
       {notice && <Alert severity="info">{notice}</Alert>}
       {result && !c && <Alert severity={result.status === 'not_found' ? 'warning' : 'info'}>{result.message}</Alert>}
+
+      {freeText && story}
 
       {result?.matches && result.matches.length > 0 && !c && (
         <Section title={`Matches for "${q}"`}>
@@ -136,11 +179,11 @@ export default function Lookup() {
       )}
 
       {result?.reports && result.reports.length > 0 && (
-        <Section title={`${result.report_total} report${result.report_total === 1 ? '' : 's'} mention "${q}"`}>
+        <Section title={`${freeText ? 'Sources · ' : ''}${result.report_total} report${result.report_total === 1 ? '' : 's'} mention "${q}"`}>
           <List dense disablePadding>
             {result.reports.map((r) => (
-              <ListItemButton key={r.id} component={Link} to={`/reports/${r.id}`}>
-                <ListItemText primary={r.title} secondary={`${r.source_name} · ${r.published_at ? new Date(r.published_at).toLocaleDateString() : 'undated'}`} />
+              <ListItemButton key={r.id} id={refId(`report:${r.id}`)} component={Link} to={`/reports/${r.id}`}>
+                <ListItemText primary={<><RefNo n={storyNums.get(`report:${r.id}`)} />{r.title}</>} secondary={`${r.source_name} · ${r.published_at ? new Date(r.published_at).toLocaleDateString() : 'undated'}`} />
               </ListItemButton>
             ))}
           </List>
@@ -158,10 +201,12 @@ export default function Lookup() {
       </Stack>}
 
       {c && <CaseFileView c={c} message={result!.message} busy={busy} cooldown={cooldown}
-        canRefresh={can('lookup:fetch')} onRefresh={(only) => void run(true, only)} assessment={assessment} onAnalyst={onAnalyst} />}
+        canRefresh={can('lookup:fetch')} onRefresh={(only) => void run(true, only)} assessment={assessment} onAnalyst={onAnalyst}
+        afterSummary={story} afterSources={outside} />}
+      {freeText && outside}
 
       {/* Only when this person has the Tor switch on (and an admin allows it): stored links first, Tor if none are fresh. */}
-      <DarkwebPanel q={q} />
+      <DarkwebPanel q={q} onView={setDw} numberFrom={result ? base.hits : undefined} numberTag={tag} relevant={relevant} />
     </Stack>
   )
 }
@@ -322,12 +367,16 @@ function RefreshButtons({ c, busy, cooldown, onRefresh }: {
   </>
 }
 
+const KIND_LABELS: Record<string, string> = { judgment: 'Judgment', caveat: 'Caveat' }
+
 const TLP_HELP = 'How freely this indicator may be shared, from its most restricted source. It only ever rises; '
   + 'AMBER or RED is never exported (STIX) or sent to Telegram.'
 
-function CaseFileView({ c, message, busy, cooldown, canRefresh, onRefresh, assessment, onAnalyst }: {
+function CaseFileView({ c, message, busy, cooldown, canRefresh, onRefresh, assessment, onAnalyst, afterSummary, afterSources }: {
   c: CaseFile; message: string; busy: boolean; cooldown: number; canRefresh: boolean
   onRefresh: (only?: string[]) => void; assessment: Assessment | null; onAnalyst: (a: Analyst) => void
+  /** Cards the page adds around the case file: the news and parent-organisation card after the summary, its sources after ours. */
+  afterSummary?: ReactNode; afterSources?: ReactNode
 }) {
   const ind = c.indicator
   const agg = c.aggregate
@@ -350,6 +399,15 @@ function CaseFileView({ c, message, busy, cooldown, canRefresh, onRefresh, asses
       .catch((e) => setAi({ key, busy: false, note: e instanceof ApiError ? e.message : String(e), assessment: null,
         passages: [] }))
   }
+
+  // Citations are numbered in the order the story first uses them, and only when the Sources section has the
+  // entry (an id the case file cannot show is left unnumbered rather than pointing nowhere).
+  const passages = mine ? ai.passages : []
+  const available = new Set([...c.sources.map((s) => `source:${s.source}`), ...c.reports.map((r) => `report:${r.id}`),
+    ...passages.map((p) => `passage:${p.id}`)])
+  const nums = new Map<string, number>()
+  for (const f of shown?.findings ?? [])
+    for (const e of f.evidence) if (CITABLE.test(e) && available.has(e) && !nums.has(e)) nums.set(e, nums.size + 1)
 
   return (
     <>
@@ -422,6 +480,38 @@ function CaseFileView({ c, message, busy, cooldown, canRefresh, onRefresh, asses
         </Stack>
       </Paper>
 
+      {shown && <Paper sx={{ p: 2.5 }}>
+        <Stack direction="row" alignItems="center" spacing={1} sx={{ mb: 1.5, flexWrap: 'wrap', gap: 1 }}>
+          <Typography variant="subtitle2" color="text.secondary" sx={{ textTransform: 'uppercase', flex: 1 }}>
+            Summary</Typography>
+          <Chip size="small" variant="outlined" label={shown.engine === 'llm' ? 'AI · citations checked' : shown.engine} />
+          {canRefresh && shown.engine !== 'llm' && <Tooltip title={
+            'DeepSeek writes the summary from this case file; every finding must cite it. Verdict and actions stay '
+            + "the rules'. TLP:AMBER/RED data, internal values and team notes are never sent."}>
+            <span><Button size="small" startIcon={ai.busy && mine ? <CircularProgress size={14} /> : <AutoAwesomeIcon />}
+              disabled={ai.busy} onClick={askAi}>AI summary</Button></span></Tooltip>}
+        </Stack>
+        {mine && ai.note && <Alert severity="info" sx={{ mb: 1 }}>{ai.note}</Alert>}
+        <Typography variant="body1" sx={{ lineHeight: 1.65 }}>{plain(shown.summary)}</Typography>
+        {shown.findings.map((f, i) => <Typography key={i} variant="body2" sx={{ mt: 1.25, lineHeight: 1.65 }}>
+          {KIND_LABELS[f.kind] && <Typography component="span" variant="caption" color="text.secondary"
+            sx={{ textTransform: 'uppercase', mr: 0.75 }}>{KIND_LABELS[f.kind]}</Typography>}
+          {plain(f.text)}<Cites ids={f.evidence} nums={nums} />
+        </Typography>)}
+        {shown.recommendations.length > 0 && <Box sx={{ mt: 2 }}>
+          <Typography variant="subtitle2">What to do</Typography>
+          <ul style={{ margin: '4px 0 0', paddingLeft: 20 }}>
+            {shown.recommendations.map((r, i) => <li key={i}><Typography variant="body2">
+              <b>{r.action}</b> — {r.why}</Typography></li>)}
+          </ul>
+        </Box>}
+        <Typography variant="caption" color="text.secondary" component="div" sx={{ mt: 1.5 }}>
+          Confidence: {shown.confidence_label}. Numbers in brackets point to the sources at the bottom of the page.
+        </Typography>
+      </Paper>}
+
+      {afterSummary}
+
       {c.analyst && <AnalystPanel nodeId={c.node_id} analyst={c.analyst} onChange={onAnalyst}
         canJudge={c.entity == null && ind.type !== 'cve'}
         flagged={agg.verdict === 'malicious' || agg.verdict === 'suspicious'} />}
@@ -443,96 +533,6 @@ function CaseFileView({ c, message, busy, cooldown, canRefresh, onRefresh, asses
           Also known as: {c.entity.aliases.join(', ')}</Typography>}
         {c.entity.description && <Typography variant="body2" sx={{ whiteSpace: 'pre-line' }}>{plain(c.entity.description)}</Typography>}
       </Section>}
-
-      {shown && <Section title={`Assessment · ${shown.engine === 'llm' ? 'AI (citations checked)' : shown.engine}`}
-        action={canRefresh && shown.engine !== 'llm' && <Tooltip title={
-          'DeepSeek writes the summary from this case file; every finding must cite it. Verdict and actions stay '
-          + "the rules'. TLP:AMBER/RED data, internal values and team notes are never sent."}>
-          <span><Button size="small" startIcon={ai.busy && mine ? <CircularProgress size={14} /> : <AutoAwesomeIcon />}
-            disabled={ai.busy} onClick={askAi}>AI summary</Button></span></Tooltip>}>
-        {mine && ai.note && <Alert severity="info" sx={{ mb: 1 }}>{ai.note}</Alert>}
-        <Typography variant="body2" sx={{ mb: 1 }}>{plain(shown.summary)}</Typography>
-        <Typography variant="caption" color="text.secondary">Confidence: {shown.confidence_label}</Typography>
-        {shown.findings.length > 0 && <ul style={{ margin: '8px 0', paddingLeft: 20 }}>
-          {shown.findings.map((f, i) => <li key={i}><Typography variant="body2">{plain(f.text)}</Typography></li>)}
-        </ul>}
-        {shown.recommendations.length > 0 && <>
-          <Typography variant="subtitle2" sx={{ mt: 1 }}>Recommended</Typography>
-          <ul style={{ margin: '4px 0', paddingLeft: 20 }}>
-            {shown.recommendations.map((r, i) => <li key={i}><Typography variant="body2">
-              <b>{r.action}</b> — {r.why}</Typography></li>)}
-          </ul>
-        </>}
-        {mine && ai.passages.length > 0 && <>
-          <Tooltip title={'Found in the database by searching for the names in this case file, also spelled another '
-            + 'way (ADR 0044, 0046). A report that only mentions a name may be about a namesake or another campaign.'}>
-            <Typography variant="subtitle2" sx={{ mt: 1 }}>
-              {shown.engine === 'llm' ? 'Passages given to the model' : 'Related passages'}</Typography>
-          </Tooltip>
-          {ai.passages.map((p) => <Box key={p.id} sx={{ mt: 0.75 }}>
-            <Typography variant="body2">
-              [{p.id}] {safeUrl(p.url)
-                ? <MuiLink href={safeUrl(p.url)} target="_blank" rel="noopener noreferrer">{p.title}</MuiLink> : p.title}
-              <Typography component="span" variant="caption" color="text.secondary">
-                {' '}· {p.publisher}{p.published_at ? ` · ${p.published_at.slice(0, 10)}` : ''} · {p.kind === 'entity'
-                  ? (p.same_name_as ? `matched by name to ${p.same_name_as}, not linked` : 'reference text')
-                  : p.linked ? 'names this indicator' : `mentions ${p.matched.join(', ') || 'a name'}`}
-              </Typography>
-            </Typography>
-            <Typography variant="caption" color="text.secondary" component="div"
-              sx={{ display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
-              {p.text}</Typography>
-          </Box>)}
-        </>}
-      </Section>}
-
-      {c.sources.length > 0 && <Section title="Sources">
-        <Box sx={scroll}><Table size="small">
-          <TableHead><TableRow>
-            <TableCell>Source</TableCell><TableCell>Answer</TableCell><TableCell sx={wide}>Summary</TableCell><TableCell sx={wide}>Pulled</TableCell>
-          </TableRow></TableHead>
-          <TableBody>
-            {c.sources.map((s) => {
-              const share = agg.opinions.find((o) => o.source === s.source)?.decay_factor
-              const pulled = <>
-                <Tooltip title={s.checked_at ? new Date(s.checked_at).toLocaleString() : ''}><span>{ago(s.checked_at)}</span></Tooltip>
-                {share != null && share < 1 && <Tooltip title={`This answer keeps ${Math.round(share * 100)}% of its
-                  weight in the confidence because it is old. The score still counts it in full.`}>
-                  <Typography variant="caption" color="warning.main" component="div">counts {Math.round(share * 100)}%</Typography>
-                </Tooltip>}
-              </>
-              return <Fragment key={s.source}>
-              <TableRow sx={{ '& td': { borderBottomWidth: { xs: 0, sm: 1 } } }}>
-                <TableCell>
-                  {safeUrl(s.evidence_url)
-                    ? <MuiLink href={safeUrl(s.evidence_url)} target="_blank" rel="noopener noreferrer">{s.name}</MuiLink> : s.name}
-                  <Typography variant="caption" color="text.secondary"> grade {s.grade}</Typography>
-                  {!s.enabled && <Chip size="small" label="switched off" sx={{ ml: 1 }} />}
-                </TableCell>
-                <TableCell>{s.context_only && s.status === 'ok'
-                  ? <Tooltip title="Describes the indicator (open ports and CVEs, or who registered it and when) but never judges it: exposure or a registration is not malice. Not counted in the verdict.">
-                    <Chip size="small" variant="outlined" color="info" label="context" /></Tooltip>
-                  : s.status === 'ok' && s.verdict !== 'unknown'
-                  ? <VerdictChip verdict={s.verdict} score={s.score} />
-                  : <Chip size="small" variant="outlined" label={s.status === 'ok' ? 'no opinion' : s.status.replace('_', ' ')} />}
-                </TableCell>
-                <TableCell sx={{ ...wide, maxWidth: 520, overflowWrap: 'anywhere' }}>{s.summary}</TableCell>
-                <TableCell sx={{ ...wide, whiteSpace: 'nowrap' }}>{pulled}</TableCell>
-              </TableRow>
-              <TableRow sx={{ display: { xs: 'table-row', sm: 'none' } }}>
-                <TableCell colSpan={2} sx={{ pt: 0, overflowWrap: 'anywhere', color: 'text.secondary' }}>
-                  {s.summary}<Typography variant="caption" component="div">pulled {pulled}</Typography></TableCell>
-              </TableRow>
-            </Fragment>
-            })}
-          </TableBody>
-        </Table></Box>
-        {agg.rationale.length > 0 && <Box sx={{ mt: 1.5 }}>
-          {agg.rationale.map((r) => <Typography key={r} variant="caption" color="text.secondary" component="div">{r}</Typography>)}
-        </Box>}
-      </Section>}
-
-      {c.sources.filter((s) => s.sample).map((s) => <SampleDetails key={s.source} s={s} />)}
 
       {facts.length > 0 && <Section title="Facts">
         <Box sx={scroll}><Table size="small"><TableBody>
@@ -575,13 +575,91 @@ function CaseFileView({ c, message, busy, cooldown, canRefresh, onRefresh, asses
           {allEdges ? 'Show fewer' : `Show all ${c.edges.length}`}</Button>}
       </Section>}
 
-      {c.reports.length > 0 && <Section title={`Mentioned in ${c.report_count} report${c.report_count === 1 ? '' : 's'}`}>
+      {c.sources.filter((s) => s.sample).map((s) => <SampleDetails key={s.source} s={s} />)}
+
+
+      {(c.sources.length > 0 || c.reports.length > 0 || passages.length > 0) && <Section title="Sources">
+        {c.sources.length > 0 && <>
+          <Typography variant="subtitle2" sx={{ mb: 0.5 }}>Intelligence sources</Typography>
+        <Box sx={scroll}><Table size="small">
+          <TableHead><TableRow>
+            <TableCell>Source</TableCell><TableCell>Answer</TableCell><TableCell sx={wide}>Summary</TableCell><TableCell sx={wide}>Pulled</TableCell>
+          </TableRow></TableHead>
+          <TableBody>
+            {c.sources.map((s) => {
+              const share = agg.opinions.find((o) => o.source === s.source)?.decay_factor
+              const pulled = <>
+                <Tooltip title={s.checked_at ? new Date(s.checked_at).toLocaleString() : ''}><span>{ago(s.checked_at)}</span></Tooltip>
+                {share != null && share < 1 && <Tooltip title={`This answer keeps ${Math.round(share * 100)}% of its
+                  weight in the confidence because it is old. The score still counts it in full.`}>
+                  <Typography variant="caption" color="warning.main" component="div">counts {Math.round(share * 100)}%</Typography>
+                </Tooltip>}
+              </>
+              return <Fragment key={s.source}>
+              <TableRow id={refId(`source:${s.source}`)} sx={{ '& td': { borderBottomWidth: { xs: 0, sm: 1 } } }}>
+                <TableCell>
+                  <RefNo n={nums.get(`source:${s.source}`)} />
+                  {safeUrl(s.evidence_url)
+                    ? <MuiLink href={safeUrl(s.evidence_url)} target="_blank" rel="noopener noreferrer">{s.name}</MuiLink> : s.name}
+                  <Typography variant="caption" color="text.secondary"> grade {s.grade}</Typography>
+                  {!s.enabled && <Chip size="small" label="switched off" sx={{ ml: 1 }} />}
+                </TableCell>
+                <TableCell>{s.context_only && s.status === 'ok'
+                  ? <Tooltip title="Describes the indicator (open ports and CVEs, or who registered it and when) but never judges it: exposure or a registration is not malice. Not counted in the verdict.">
+                    <Chip size="small" variant="outlined" color="info" label="context" /></Tooltip>
+                  : s.status === 'ok' && s.verdict !== 'unknown'
+                  ? <VerdictChip verdict={s.verdict} score={s.score} />
+                  : <Chip size="small" variant="outlined" label={s.status === 'ok' ? 'no opinion' : s.status.replace('_', ' ')} />}
+                </TableCell>
+                <TableCell sx={{ ...wide, maxWidth: 520, overflowWrap: 'anywhere' }}>{s.summary}</TableCell>
+                <TableCell sx={{ ...wide, whiteSpace: 'nowrap' }}>{pulled}</TableCell>
+              </TableRow>
+              <TableRow sx={{ display: { xs: 'table-row', sm: 'none' } }}>
+                <TableCell colSpan={2} sx={{ pt: 0, overflowWrap: 'anywhere', color: 'text.secondary' }}>
+                  {s.summary}<Typography variant="caption" component="div">pulled {pulled}</Typography></TableCell>
+              </TableRow>
+            </Fragment>
+            })}
+          </TableBody>
+        </Table></Box>
+        {agg.rationale.length > 0 && <Box sx={{ mt: 1.5 }}>
+          {agg.rationale.map((r) => <Typography key={r} variant="caption" color="text.secondary" component="div">{r}</Typography>)}
+        </Box>}
+        </>}
+        {c.reports.length > 0 && <>
+        <Typography variant="subtitle2" sx={{ mt: 2.5, mb: 0.5 }}>
+          {`Mentioned in ${c.report_count} report${c.report_count === 1 ? '' : 's'}`}</Typography>
         <List dense disablePadding>
-          {c.reports.map((r) => <ListItemText key={r.id} sx={{ mb: 1 }}
-            primary={safeUrl(r.url) ? <MuiLink href={safeUrl(r.url)} target="_blank" rel="noopener noreferrer">{r.title}</MuiLink> : r.title}
+          {c.reports.map((r) => <ListItemText id={refId(`report:${r.id}`)} key={r.id} sx={{ mb: 1 }}
+            primary={<><RefNo n={nums.get(`report:${r.id}`)} />{safeUrl(r.url)
+              ? <MuiLink href={safeUrl(r.url)} target="_blank" rel="noopener noreferrer">{r.title}</MuiLink> : r.title}</>}
             secondary={`${r.source_name}${r.published_at ? ' · ' + new Date(r.published_at).toLocaleDateString() : ''}${r.role === 'victim' ? ' · named as a victim' : r.role === 'group' ? ' · leak-site posting by this group' : ''}`} />)}
         </List>
+        </>}
+        {passages.length > 0 && <>
+          <Tooltip title={'Found in the database by searching for the names in this case file, also spelled another '
+            + 'way (ADR 0044, 0046). A report that only mentions a name may be about a namesake or another campaign.'}>
+            <Typography variant="subtitle2" sx={{ mt: 2.5 }}>
+              {shown?.engine === 'llm' ? 'Passages given to the model' : 'Related passages'}</Typography>
+          </Tooltip>
+          {passages.map((p) => <Box key={p.id} id={refId(`passage:${p.id}`)} sx={{ mt: 0.75 }}>
+            <Typography variant="body2">
+              <RefNo n={nums.get(`passage:${p.id}`)} />{safeUrl(p.url)
+                ? <MuiLink href={safeUrl(p.url)} target="_blank" rel="noopener noreferrer">{p.title}</MuiLink> : p.title}
+              <Typography component="span" variant="caption" color="text.secondary">
+                {' '}· {p.publisher}{p.published_at ? ` · ${p.published_at.slice(0, 10)}` : ''} · {p.kind === 'entity'
+                  ? (p.same_name_as ? `matched by name to ${p.same_name_as}, not linked` : 'reference text')
+                  : p.linked ? 'names this indicator' : `mentions ${p.matched.join(', ') || 'a name'}`}
+              </Typography>
+            </Typography>
+            <Typography variant="caption" color="text.secondary" component="div"
+              sx={{ display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+              {p.text}</Typography>
+          </Box>)}
+        </>}
       </Section>}
+
+      {afterSources}
     </>
   )
 }

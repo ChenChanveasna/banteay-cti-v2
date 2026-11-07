@@ -7,10 +7,11 @@ returned."""
 from __future__ import annotations
 
 import datetime as dt
+import re
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import and_, delete, func, or_, select, update
 from sqlalchemy.orm import Session
 
 from ..db.models import DarkwebHit, DarkwebSearch
@@ -51,6 +52,27 @@ def latest_search(session: Session, query_key: str) -> DarkwebSearch | None:
     """The newest stored search for this query, whoever made it."""
     return session.scalar(select(DarkwebSearch).where(DarkwebSearch.query_key == query_key)
                           .order_by(DarkwebSearch.started_at.desc(), DarkwebSearch.id.desc()).limit(1))
+
+
+def hits_mentioning(session: Session, needle: str, *, org_word: str | None = None, incident: str | None = None,
+                    limit: int = 300) -> list[DarkwebHit]:
+    """Stored links, from ANY search, whose title, description or address contains `needle` (case-insensitively),
+    or - with `org_word` and `incident` (a regex) - that name the organisation as a whole word AND use incident
+    wording (stories say "DOTr", not `dotr.gov.ph`). Newest search first; a link several searches returned appears
+    once. Read-only: what the page shows about a parent domain is what was already stored, nothing is sent (ADR 0052)."""
+    pattern = "%" + needle.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+    conditions = [DarkwebHit.title.ilike(pattern, escape="\\"), DarkwebHit.snippet.ilike(pattern, escape="\\"),
+                  DarkwebHit.url.ilike(pattern, escape="\\")]
+    if org_word and incident:
+        text_of = DarkwebHit.title + " " + DarkwebHit.snippet
+        conditions.append(and_(text_of.op("~*")(r"\m" + re.escape(org_word) + r"\M"), text_of.op("~*")(incident)))
+    rows = session.scalars(
+        select(DarkwebHit).join(DarkwebSearch, DarkwebSearch.id == DarkwebHit.search_id).where(or_(*conditions))
+        .order_by(DarkwebSearch.started_at.desc(), DarkwebHit.position).limit(limit * 3)).all()
+    seen: dict[str, DarkwebHit] = {}
+    for h in rows:
+        seen.setdefault(h.url_key, h)
+    return list(seen.values())[:limit]
 
 
 def hits_of(session: Session, search_id: int) -> list[DarkwebHit]:

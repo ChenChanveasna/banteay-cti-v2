@@ -1,6 +1,8 @@
 #!/bin/sh
-# Apply any pending migrations, then serve. The database is up already (compose waits for its healthcheck);
-# a migration that fails stops the container, so a broken schema is never served.
+# Make the schema right, then serve (ADR 0053). The database is up already (compose waits for its healthcheck).
+# --ensure: an empty database is built from the migrations; a matching one only gets what is pending (existing
+# tables are never touched); one that differs stops the container with the reasons (BANTEAY_DB_ON_MISMATCH=fail,
+# the default) or is dropped and rebuilt (=reset, destroys all data). A broken schema is never served.
 #
 # BANTEAY_SCHEDULER (from .env): `on` (default) collects feeds and runs scheduled searches in this container,
 # which spends source quota and can send Telegram alerts; `off` serves without it, as `banteay serve
@@ -12,6 +14,6 @@ case "${BANTEAY_SCHEDULER:-on}" in
     off) schedule="--no-scheduler" ;;
     *)   echo "BANTEAY_SCHEDULER must be 'on' or 'off', not '${BANTEAY_SCHEDULER}'" >&2; exit 2 ;;
 esac
-python -m banteay.db.migrate
+python -m banteay.db.migrate --ensure
 # $schedule unquoted on purpose: empty means no argument at all.
 exec banteay serve --host 0.0.0.0 --port 8000 $schedule

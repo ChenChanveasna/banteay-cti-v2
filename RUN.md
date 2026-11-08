@@ -26,26 +26,41 @@ Python, no Node.
 | `db` | PostgreSQL 18 + pgvector | `127.0.0.1:5433` |
 | `tor` | Tor SOCKS proxy (built from Alpine `tor`, ADR 0050) | `127.0.0.1:9055` |
 | `api` | the backend (applies migrations, then serves) | not published; reached by `ui` as `http://api:8000` |
-| `ui` | the frontend, built and served by nginx, which forwards `/api` to `api` | **http://localhost:8080** |
+| `ui` | the frontend, built and served by nginx, which forwards `/api` to `api` | `http://ui:80` inside the compose network only (no host port) |
 
 ```bash
-cp .env.example .env      # optional: API keys, BANTEAY_SECRET_KEY (never copied into an image)
-make up                   # builds the api and ui images, starts all four
-make admin ADMIN_NAME=alice   # first admin account, asks for a password
+cp .env.example .env      # optional: API keys, BANTEAY_SECRET_KEY (never copied into an image); see docs/04-environment.md
+docker compose up -d --build                          # builds the api and ui images, starts all four
+docker compose exec api banteay user create alice --role admin   # first admin account, asks for a password
 ```
 
-Then open http://localhost:8080 (API docs at http://localhost:8080/api/docs).
+`make up` / `make admin ADMIN_NAME=alice` do the same; the Makefile is only a shortcut, and a server needs just
+`docker compose`.
+
+Nothing is published on the host except the database. Point a Cloudflare tunnel (a `cloudflared` service in this same
+compose file or network) at `http://ui:80`; the API docs are then at `/api/docs` on your tunnel hostname. To look at it
+from the machine itself, add `ports: ["127.0.0.1:8080:80"]` to the `ui` service.
 
 ```bash
-make logs                 # follow api and ui
-make down                 # stop all four, keeping the database
-docker compose --profile app up -d --build api    # rebuild one service after changing its code
+docker compose logs -f api ui            # follow api and ui   (make logs)
+docker compose stop                      # stop all four, keeping the database   (make down)
+docker compose up -d --build api         # rebuild one service after changing its code
 ```
 
+* **The database is checked on every start of `api`** (ADR 0053): an empty one is built from `db/migrations`, a
+  matching one only gets pending migrations (existing tables and rows are never touched), and one that differs
+  (a table dropped, tables with no migration record, an edited or unknown migration) stops the container and
+  lists why. `BANTEAY_DB_ON_MISMATCH=reset` in `.env` drops everything and rebuilds instead (destroys all data;
+  for demos). Default is `fail`.
+* **On a server (EC2)**: in `.env` set `POSTGRES_PASSWORD` (before the first start; letters, digits, `- _ .`),
+  `BANTEAY_SECRET_KEY`, your API keys, and `BANTEAY_PUBLIC_URL` (your tunnel hostname, for Telegram links). No
+  security-group port is needed: `ui` and `api` publish nothing, a Cloudflare tunnel in the compose network reaches
+  `http://ui:80` by its Docker DNS name and Cloudflare terminates TLS. Point the tunnel at `ui`, not `api:8000`:
+  `ui` is what serves the frontend and forwards `/api` to `api:8000`; `api` alone has no UI.
 * The database is the same volume as in the development loop, so accounts and data carry over between the two.
 * The `api` container takes its database and Tor addresses from `docker-compose.yml` (`db:5432`, `tor:9050`),
   whatever `.env` says; API keys and secrets still come from `.env`.
-* The two ways can run at the same time: the containers use port 8080, the local processes 8000 and 5173.
+* The two ways can run at the same time: the containers publish only the database, the local processes use 8000 and 5173.
 * Set `BANTEAY_SECRET_KEY` in `.env`, or every restart of `api` logs everyone out.
 * The `api` container runs the feed scheduler (feeds and scheduled searches), so starting it can spend source
   quota and send Telegram alerts at once if a scheduled search is due. For a demo or a UI check set

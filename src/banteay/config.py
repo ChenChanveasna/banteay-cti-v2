@@ -178,6 +178,10 @@ class Settings:
     #: Least time between two Tor searches for the same query, "Search again" included.
     darkweb_cooldown_seconds: int = field(default_factory=lambda: _int("BANTEAY_DARKWEB_COOLDOWN_SECONDS", 120))
 
+    #: What the container start does when the existing schema does not match this code (ADR 0053):
+    #: `fail` stops with the reasons and touches nothing; `reset` drops everything and rebuilds from the migrations.
+    db_on_mismatch: str = field(default_factory=lambda: os.environ.get("BANTEAY_DB_ON_MISMATCH", "fail").strip().lower())
+
 
 settings = Settings()
 

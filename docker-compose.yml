@@ -1,16 +1,20 @@
-# Four separate services, each in its own container (ADR 0048):
+# One file runs the whole stack (ADR 0048, ADR 0053): `docker compose up -d --build`, nothing else needed.
 #
-#   db   PostgreSQL + pgvector         always part of the dev loop (`make db-up`)
-#   tor  Tor SOCKS proxy               optional, for the dark-web search (`make tor-up`)
-#   api  the backend (FastAPI)         profile "app"
-#   ui   the frontend (nginx)          profile "app"
+#   db   PostgreSQL + pgvector         127.0.0.1:5433
+#   tor  Tor SOCKS proxy               optional, for the dark-web search
+#   api  the backend (FastAPI)         builds / checks the schema on start, then serves
+#   ui   the frontend (nginx)          http://ui:80 inside the compose network; NO host port (see below)
 #
-# Two ways to work, which share one database:
-#   * the edit-save-test loop: only `db` (and `tor`) in Docker, the backend and frontend as local
-#     processes with autoreload (`make db-up`, `make serve`, `make ui`);
-#   * everything in containers: `make up` (= `docker compose --profile app up -d --build`), then open
-#     http://localhost:8080.
-# Nothing here is a production deployment: the database password is a development default.
+# First admin:  docker compose exec api banteay user create alice --role admin
+# Settings come from .env (copy .env.example): compose reads it for the ${...} values below, and the api
+# container also receives it, so API keys and BANTEAY_DB_ON_MISMATCH are set there.
+#
+# Developing instead? Start only what you need and run the backend and frontend as local processes with
+# autoreload: `make db-up`, `make serve`, `make ui` (the Makefile is optional, a convenience for that loop).
+# On a server (EC2): set a real POSTGRES_PASSWORD and BANTEAY_SECRET_KEY in .env. Only the database is published
+# (127.0.0.1:5433, this machine only); api and ui publish nothing. Put a Cloudflare tunnel in this same compose
+# network and point it at http://ui:80 (the Docker DNS name): ui serves the frontend and forwards /api to
+# api:8000, so the browser sees one origin. Cloudflare terminates TLS. Nothing else needs an open port.
 services:
   db:
     image: pgvector/pgvector:pg18-trixie
@@ -19,7 +23,9 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_USER: banteay
-      POSTGRES_PASSWORD: banteay-dev
+      # Only used when the volume is first created: changing it later does not change the stored password.
+      # Keep it URL-safe (letters, digits, - _ .): it is also written into the api's connection string.
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-banteay-dev}
       POSTGRES_DB: banteay
     ports:
       # 5433, not 5432: a developer machine very often already has a system
@@ -59,9 +65,8 @@ services:
       retries: 10
 
   # The backend. Applies pending migrations, then serves (docker/api/entrypoint.sh). Not published: the ui
-  # container reaches it as http://api:8000, and its docs are at http://localhost:8080/api/docs.
+  # container reaches it as http://api:8000, and its docs are at /api/docs through ui.
   api:
-    profiles: ["app"]
     build:
       context: .
       dockerfile: docker/api/Dockerfile
@@ -76,9 +81,10 @@ services:
         required: false
     # ... but the addresses are the containers', whatever .env says for the local-process workflow.
     environment:
-      BANTEAY_DSN: postgresql+psycopg2://banteay:banteay-dev@db:5432/banteay
+      BANTEAY_DSN: postgresql+psycopg2://banteay:${POSTGRES_PASSWORD:-banteay-dev}@db:5432/banteay
       TOR_SOCKS_URL: socks5h://tor:9050
-      BANTEAY_CORS_ORIGINS: http://localhost:${BANTEAY_UI_PORT:-8080},http://127.0.0.1:${BANTEAY_UI_PORT:-8080}
+      # fail (default) | reset: what to do with a database that does not match this code (ADR 0053).
+      BANTEAY_DB_ON_MISMATCH: ${BANTEAY_DB_ON_MISMATCH:-fail}
     healthcheck:
       # Defined in the image; stated here so `docker compose ps` shows it without reading the Dockerfile.
       interval: 15s
@@ -86,7 +92,6 @@ services:
 
   # The frontend: built with Node, served by nginx, which also forwards /api to `api`.
   ui:
-    profiles: ["app"]
     build:
       context: .
       dockerfile: docker/ui/Dockerfile
@@ -95,9 +100,10 @@ services:
     depends_on:
       api:
         condition: service_healthy
-    ports:
-      # 8080, not 5173/8000: those are the local-process workflow's, which may be running at the same time.
-      - "127.0.0.1:${BANTEAY_UI_PORT:-8080}:80"
+    # No `ports:` on purpose: reached only inside the compose network (a Cloudflare tunnel at http://ui:80).
+    # To look at it from this machine, add:  ports: ["127.0.0.1:8080:80"]
+    expose:
+      - "80"
 
 volumes:
   banteay-v2-pgdata:

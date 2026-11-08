@@ -59,22 +59,22 @@ tor-down:  ## stop the Tor proxy container
 tor-check: setup  ## does TOR_SOCKS_URL reach the Tor network? (exit 1 when it does not)
 	$(PY) scripts/check_tor.py
 
-# ---- the whole stack in containers (ADR 0048): db, tor, api, ui. UI on http://localhost:8080
+# ---- the whole stack in containers (ADR 0048): db, tor, api, ui. UI has no host port (ADR 0053)
 .PHONY: up
-up:  ## build and start everything in containers: db, tor, api, ui (UI on http://localhost:8080)
-	docker compose --profile app up -d --build
+up:  ## build and start everything in containers: db, tor, api, ui (no host port: tunnel to http://ui:80)
+	docker compose up -d --build
 
 .PHONY: down
 down:  ## stop the containerised stack (keeps the database volume)
-	docker compose --profile app stop
+	docker compose stop
 
 .PHONY: logs
 logs:  ## follow the api and ui logs of the containerised stack
-	docker compose --profile app logs -f --tail=100 api ui
+	docker compose logs -f --tail=100 api ui
 
 .PHONY: admin
 admin:  ## create an admin account inside the api container: make admin ADMIN_NAME=alice (asks for a password)
-	docker compose --profile app exec api banteay user create $(or $(ADMIN_NAME),admin) --role admin
+	docker compose exec api banteay user create $(or $(ADMIN_NAME),admin) --role admin
 
 .PHONY: db-reset
 db-reset:  ## DESTROY the database volume and recreate it from migrations

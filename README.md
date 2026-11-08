@@ -43,7 +43,7 @@ make check      # run the data-integrity checks against the live database
 make serve      # the HTTP API on 127.0.0.1:8000
 make ui         # the web UI on http://localhost:5173 (Node.js + npm needed)
 make tor-up     # optional: Tor proxy for the dark-web search (ADR 0045); see RUN.md
-make up         # or: everything in containers (db, tor, api, ui) on http://localhost:8080 (ADR 0048)
+docker compose up -d --build   # or: everything in containers (db, tor, api, ui) (ADR 0048, 0053; no host port, see RUN.md)
 ```
 
 `make help` lists every target. `scripts/banteay.sh` starts or stops the whole stack in one command
@@ -100,7 +100,7 @@ tests/
 ├── fuzz/           property-based tests                  (-m fuzz)
 ├── integrity/      invariants against a real database    (-m db)
 └── fixtures/       recorded payloads (golden/) and sample case files
-docs/               00-BUILD-ORDER, 02-schema, 03-roadmap, and 52 ADRs in adr/
+docs/               00-BUILD-ORDER, 02-schema, 03-roadmap, and 53 ADRs in adr/
 RUN.md              running the stack day to day
 ```
 

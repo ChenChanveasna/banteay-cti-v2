@@ -37,8 +37,9 @@ docker compose exec api banteay user create alice --role admin   # first admin a
 `make up` / `make admin ADMIN_NAME=alice` do the same; the Makefile is only a shortcut, and a server needs just
 `docker compose`.
 
-Nothing is published on the host except the database. Point a Cloudflare tunnel (a `cloudflared` service in this same
-compose file or network) at `http://ui:80`; the API docs are then at `/api/docs` on your tunnel hostname. To look at it
+Nothing is published on the host except the database. Every service is on one explicit bridge network, `banteay-net` (declared in `docker-compose.yml`). Point a Cloudflare
+tunnel (a `cloudflared` service in this same file, or in another compose project with
+`networks: {banteay: {external: true, name: banteay-net}}`) at `http://ui:80`; the API docs are then at `/api/docs` on your tunnel hostname. To look at it
 from the machine itself, add `ports: ["127.0.0.1:8080:80"]` to the `ui` service.
 
 ```bash

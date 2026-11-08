@@ -36,6 +36,9 @@ old `api` image restarted in a loop because its bundled `018` differed from the 
    (127.0.0.1). To view the UI from the host, add a `ports:` line to `ui`. `POSTGRES_PASSWORD` (default the
    development one) is read when the volume is first created and also written into the api's connection string, so
    it must be URL-safe.
+   All four services share one explicitly declared bridge network, `banteay-net` (not compose's unnamed default),
+   so the tunnel container can join it, from this file or another project as an external network, and use the
+   service names as DNS: `http://ui:80`, `http://api:8000`.
    Known gap: the API's audit log records the `ui` container's address, not the visitor's (`CF-Connecting-IP`
    is not trusted; ADR 0048, ADR 0017).
 

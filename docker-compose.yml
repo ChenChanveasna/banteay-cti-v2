@@ -13,10 +13,11 @@
 # autoreload: `make db-up`, `make serve`, `make ui` (the Makefile is optional, a convenience for that loop).
 # On a server (EC2): set a real POSTGRES_PASSWORD and BANTEAY_SECRET_KEY in .env. Only the database is published
 # (127.0.0.1:5433, this machine only); api and ui publish nothing. Put a Cloudflare tunnel in this same compose
-# network and point it at http://ui:80 (the Docker DNS name): ui serves the frontend and forwards /api to
+# network `banteay-net` and point it at http://ui:80 (the Docker DNS name): ui serves the frontend and forwards /api to
 # api:8000, so the browser sees one origin. Cloudflare terminates TLS. Nothing else needs an open port.
 services:
   db:
+    networks: [banteay]
     image: pgvector/pgvector:pg18-trixie
     # Without this the database stays down after a reboot while api/ui/tor come back
     # (depends_on only applies at `compose up`), and the api restarts in a loop.
@@ -47,6 +48,7 @@ services:
   # Published on 127.0.0.1 only - Tor's SOCKS port has no authentication, so it must never be
   # reachable from another machine except through a private network (Tailscale, WireGuard, SSH).
   tor:
+    networks: [banteay]
     build: ./docker/tor
     image: banteay-tor:local
     restart: unless-stopped
@@ -67,6 +69,7 @@ services:
   # The backend. Applies pending migrations, then serves (docker/api/entrypoint.sh). Not published: the ui
   # container reaches it as http://api:8000, and its docs are at /api/docs through ui.
   api:
+    networks: [banteay]
     build:
       context: .
       dockerfile: docker/api/Dockerfile
@@ -92,6 +95,7 @@ services:
 
   # The frontend: built with Node, served by nginx, which also forwards /api to `api`.
   ui:
+    networks: [banteay]
     build:
       context: .
       dockerfile: docker/ui/Dockerfile
@@ -104,6 +108,14 @@ services:
     # To look at it from this machine, add:  ports: ["127.0.0.1:8080:80"]
     expose:
       - "80"
+
+# The one network every service shares: a bridge, named so that another container (the Cloudflare tunnel) can join it
+# from this file or from another one (`networks: {banteay: {external: true, name: banteay-net}}`) and reach
+# the services by their names: http://ui:80, http://api:8000, db:5432, tor:9050.
+networks:
+  banteay:
+    name: banteay-net
+    driver: bridge
 
 volumes:
   banteay-v2-pgdata:

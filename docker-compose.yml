@@ -13,8 +13,9 @@
 # autoreload: `make db-up`, `make serve`, `make ui` (the Makefile is optional, a convenience for that loop).
 # On a server (EC2): set a real POSTGRES_PASSWORD and BANTEAY_SECRET_KEY in .env. Only the database is published
 # (127.0.0.1:5433, this machine only); api and ui publish nothing. Put a Cloudflare tunnel in this same compose
-# network `banteay-net` and point it at http://ui:80 (the Docker DNS name): ui serves the frontend and forwards /api to
-# api:8000, so the browser sees one origin. Cloudflare terminates TLS. Nothing else needs an open port.
+# network `banteay-net` (the `tunnel` service below) and point it at http://ui:80 (the Docker DNS name): ui serves the
+# frontend and forwards /api to api:8000, so the browser sees one origin. Cloudflare terminates TLS. Nothing else needs
+# an open port. Set CLOUDFLARE_TUNNEL_TOKEN and COMPOSE_PROFILES=tunnel in .env.
 services:
   db:
     networks: [banteay]
@@ -108,6 +109,29 @@ services:
     # To look at it from this machine, add:  ports: ["127.0.0.1:8080:80"]
     expose:
       - "80"
+
+  # The Cloudflare tunnel (profile "tunnel": it needs CLOUDFLARE_TUNNEL_TOKEN, so a plain local `up` leaves it out;
+  # on the server put COMPOSE_PROFILES=tunnel in .env and `docker compose up -d --build` starts it with the rest).
+  # In the Cloudflare dashboard (Zero Trust -> Networks -> Tunnels -> this tunnel -> Public hostname) set the service
+  # to http://ui:80. The token comes from .env and is never written in this file.
+  tunnel:
+    profiles: ["tunnel"]
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    networks: [banteay]
+    depends_on:
+      ui:
+        condition: service_healthy
+    environment:
+      TZ: Asia/Phnom_Penh
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-}
+    command: tunnel --no-autoupdate --protocol http2 --metrics 0.0.0.0:2000 run
+    healthcheck:
+      test: ["CMD", "cloudflared", "tunnel", "--metrics", "localhost:2000", "ready"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
 
 # The one network every service shares: a bridge, named so that another container (the Cloudflare tunnel) can join it
 # from this file or from another one (`networks: {banteay: {external: true, name: banteay-net}}`) and reach

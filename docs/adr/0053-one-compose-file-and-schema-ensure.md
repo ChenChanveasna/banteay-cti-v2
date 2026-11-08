@@ -36,6 +36,8 @@ old `api` image restarted in a loop because its bundled `018` differed from the 
    (127.0.0.1). To view the UI from the host, add a `ports:` line to `ui`. `POSTGRES_PASSWORD` (default the
    development one) is read when the volume is first created and also written into the api's connection string, so
    it must be URL-safe.
+   The tunnel is the `tunnel` service in the same file (profile `tunnel`, token from `.env` as `CLOUDFLARE_TUNNEL_TOKEN`,
+   switched on with `COMPOSE_PROFILES=tunnel`); it is not on the external `proxy` network a separate tunnel file would use.
    All four services share one explicitly declared bridge network, `banteay-net` (not compose's unnamed default),
    so the tunnel container can join it, from this file or another project as an external network, and use the
    service names as DNS: `http://ui:80`, `http://api:8000`.

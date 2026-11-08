@@ -11,6 +11,8 @@ image and never committed. Every setting is optional: with none of them the plat
 POSTGRES_PASSWORD=choose-a-long-url-safe-password   # BEFORE the first start (see below)
 BANTEAY_SECRET_KEY=                                  # python3 -c "import secrets; print(secrets.token_urlsafe(48))"
 BANTEAY_PUBLIC_URL=https://cti.example.com           # your Cloudflare tunnel hostname
+CLOUDFLARE_TUNNEL_TOKEN=                             # Cloudflare Zero Trust -> Networks -> Tunnels -> your tunnel
+COMPOSE_PROFILES=tunnel                              # switches the `tunnel` service on
 ```
 
 Then add whichever source keys you have (next section), and start it:
@@ -20,8 +22,9 @@ docker compose up -d --build
 docker compose exec api banteay user create alice --role admin     # first admin, asks for a password
 ```
 
-The `ui` and `api` containers publish no host port. A `cloudflared` container in the same compose network sends the
-tunnel's traffic to `http://ui:80`; `ui` serves the frontend and forwards `/api` to `api:8000`. Only the database
+The `ui` and `api` containers publish no host port. The `tunnel` service (`cloudflared`, in the same compose network
+`banteay-net`) sends the tunnel's traffic to `http://ui:80`; in the Cloudflare dashboard set the tunnel's public hostname
+service to `http://ui:80`; `ui` serves the frontend and forwards `/api` to `api:8000`. Only the database
 (`127.0.0.1:5433`) and Tor (`127.0.0.1:9055`) are published, both on loopback.
 
 ## Source keys (all optional)
@@ -50,6 +53,8 @@ search (which needs Tor, not a key).
 | `BANTEAY_PUBLIC_URL` | blank | the address people open Banteay at; used for the "Open this run" link in Telegram alerts |
 | `BANTEAY_DB_ON_MISMATCH` | `fail` | what the api does when the database does not match this code (ADR 0053). `fail`: stop, list the reasons, change nothing. `reset`: **drop everything and rebuild** (destroys all data; for demos and throw-away servers only). A missing database is always built and a matching one is never touched |
 | `BANTEAY_SCHEDULER` | `on` | `off` serves without the feed and scheduled-search scheduler (which spends source quota and can send alerts). Anything else stops the container |
+| `CLOUDFLARE_TUNNEL_TOKEN` | blank | the tunnel's token; passed to `cloudflared` as `TUNNEL_TOKEN`. Keep it only in `.env` |
+| `COMPOSE_PROFILES` | blank | `tunnel` starts the `tunnel` service with the rest. Leave blank for local runs |
 | `BANTEAY_TOR_PORT` | `9055` | host port of the Tor proxy, if 9055 is taken |
 
 ## Alerts and dark-web search

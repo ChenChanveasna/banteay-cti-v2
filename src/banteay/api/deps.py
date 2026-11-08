@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import contextlib
 import datetime as dt
+import ipaddress
 import logging
 import threading
 from collections.abc import Callable
@@ -102,10 +103,33 @@ def get_ctx(request: Request) -> ApiContext:
     return ctx
 
 
+#: Where a reverse proxy in front of the api can be: this machine or a private (RFC 1918) network such as Docker's.
+#: Spelled out because `ipaddress.is_private` also covers documentation ranges, which are not ours.
+_PROXY_NETWORKS = tuple(ipaddress.ip_network(n) for n in
+                        ("127.0.0.0/8", "::1/128", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"))
+
+
 def client_ip(request: Request) -> str | None:
-    """The address that connected. X-Forwarded-For is NOT trusted: nothing sits in front of this
-    server, and a caller could otherwise write any address it liked into the audit log."""
-    return request.client.host if request.client else None
+    """The address of the person behind the request.
+
+    X-Forwarded-For is believed only when the connection itself comes from a loopback or private address, i.e. the
+    reverse proxy in front of the api (the ui container's nginx, which overwrites the header with the address it saw).
+    From any other peer the header is ignored, so a caller cannot write an address of its choosing into the audit log.
+    The last entry is used: it is the one the nearest trusted proxy added."""
+    peer = request.client.host if request.client else None
+    forwarded = request.headers.get("x-forwarded-for")
+    if not peer or not forwarded:
+        return peer
+    try:
+        proxy = ipaddress.ip_address(peer)
+    except ValueError:
+        return peer
+    if not any(proxy in net for net in _PROXY_NETWORKS if net.version == proxy.version):
+        return peer
+    try:
+        return str(ipaddress.ip_address(forwarded.split(",")[-1].strip()))
+    except ValueError:
+        return peer
 
 
 #: Declares "Bearer <token>" in the OpenAPI schema, which is what gives /api/docs its Authorize

@@ -67,7 +67,7 @@ UTC = dt.UTC
 #:   error                   the lookup failed; see the note
 #:   cancelled               the batch was cancelled before this target ran
 #:   done                    what a single lookup's own target uses
-#:   match                   a retro-hunt: this indicator from the log is in the database (ADR 0033)
+#:   match                   (was written by the retro-hunt, removed in ADR 0056; the status stays valid in the database)
 TARGET_STATUSES = JOB_TARGET_STATUSES
 #: A job in one of these states is over; running it again does nothing.
 FINISHED = frozenset({"completed", "completed_with_errors", "failed", "cancelled"})

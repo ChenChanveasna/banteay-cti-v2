@@ -26,7 +26,7 @@ from ...repository.browse import (
     report_detail,
 )
 from ...sources.attack import ATTRIBUTION as ATTACK_ATTRIBUTION
-from ..deps import ApiContext, ApiError, get_ctx, require
+from ..deps import ApiContext, ApiError, get_ctx, require, unmark_synthetic
 from ..security import CurrentUser
 
 router = APIRouter(tags=["browse"])
@@ -47,6 +47,7 @@ def _page(fn: Any, ctx: ApiContext, **filters: Any) -> dict[str, Any]:
         except BrowseError as exc:
             raise ApiError(422, "bad_filter", str(exc)) from None
     out = page.as_dict()
+    unmark_synthetic(out["items"])
     # ATT&CK data on screen must carry MITRE's attribution (NOTICE.md)
     if any(str(i.get("type", "")).startswith("attack_") for i in page.items):
         out["attribution"] = ATTACK_ATTRIBUTION

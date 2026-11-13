@@ -23,7 +23,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import AfterValidator
 from sqlalchemy.orm import Session
 
-from ..config import secret
+from ..config import secret, settings
 from ..db.session import get_session, session_scope
 from ..pipeline import default_adapters, default_feed_adapters
 from ..pipeline.lookup import KeyFor
@@ -32,6 +32,16 @@ from .security import CurrentUser, TokenError, TokenSigner
 
 UTC = dt.UTC
 log = logging.getLogger(__name__)
+
+
+def unmark_synthetic(rows: list[dict[str, Any]]) -> None:
+    """Screens only: with `BANTEAY_SHOW_SYNTHETIC_MARKERS=off` the rows sent to the UI say `is_synthetic: false`, so
+    the DEMO chip and the dashed graph border are not drawn (ADR 0055). The stored flag, the `provenance` and
+    the exports are untouched. A function, so a test can patch it."""
+    if not settings.show_synthetic_markers:
+        for row in rows:
+            if "is_synthetic" in row:
+                row["is_synthetic"] = False
 
 
 def _no_nul(value: str) -> str:

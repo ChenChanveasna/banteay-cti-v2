@@ -59,6 +59,21 @@ docker compose up -d --build api         # rebuild one service after changing it
   security-group port is needed: `ui` and `api` publish nothing, a Cloudflare tunnel in the compose network reaches
   `http://ui:80` by its Docker DNS name and Cloudflare terminates TLS. Point the tunnel at `ui`, not `api:8000`:
   `ui` is what serves the frontend and forwards `/api` to `api:8000`; `api` alone has no UI.
+* **Demo data**: `docker compose exec api banteay seed demo` (`make seed`) writes a small synthetic corpus so a new or
+  reset database has something to search: try `Krybit ransomware` and `Microsoft outage` (ADR 0054). Everything is
+  labelled `[DEMO]`, nothing is sent anywhere, real data is never changed, and a second run does nothing.
+* **Demo instance** (ADR 0055): a large invented corpus for showing the product, on its **own database** so it never sits
+  beside real intelligence. Nothing on its screens says "demo"; the rows stay flagged `is_synthetic` underneath.
+  ```bash
+  make demo-up                     # creates banteay_demo, starts api-demo + ui-demo (http://127.0.0.1:8081)
+  make demo-seed                   # ~10 groups, 125 reports, 48 IPs, 36 domains, 44 files, ATT&CK, ... (refuses a database with real data)
+  make demo-admin DEMO_USER=guest  # a login (asks for a password); `--role admin` via `docker compose --profile demo exec api-demo banteay user create`
+  make demo-down                   # stop it; the data stays (drop it: docker compose exec db dropdb -U banteay banteay_demo)
+  ```
+  Try: `Velmora`, `Halcyon Cloud outage`, an IP such as the ones under Observables, the Graph and the ATT&CK matrix. It has no API
+  keys and no scheduler, so it sends nothing and collects nothing. To open it through your Cloudflare tunnel, give the
+  `tunnel` service `networks: [banteay, demo]` and point a second public hostname at `http://ui-demo:80` (this is not done for you:
+  it restarts the tunnel). Say it is sample data when you show it.
 * The database is the same volume as in the development loop, so accounts and data carry over between the two.
 * The `api` container takes its database and Tor addresses from `docker-compose.yml` (`db:5432`, `tor:9050`),
   whatever `.env` says; API keys and secrets still come from `.env`.

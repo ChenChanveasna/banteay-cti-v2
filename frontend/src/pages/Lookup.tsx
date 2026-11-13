@@ -444,12 +444,6 @@ function CaseFileView({ c, message, busy, cooldown, canRefresh, onRefresh, asses
                 <Chip size="small" variant="outlined" label={w.title}
                       color={w.kind === 'context' || w.via_host ? 'default' : 'success'} /></Tooltip>)}
             </Stack>}
-            {(c.hunts ?? []).length > 0 && <Stack direction="row" alignItems="center" sx={{ mt: 1, flexWrap: 'wrap', gap: 1 }}>
-              <Typography variant="body2">Seen in our logs</Typography>
-              {(c.hunts ?? []).map((h) => <Tooltip key={h.id} title={`${h.note}, ${ago(h.started_at)}`}>
-                <Chip size="small" color="warning" variant="outlined" component={Link} to={`/hunt/${h.id}`} clickable
-                      label={`hunt ${h.id}${h.label ? `: ${h.label}` : ''}`} /></Tooltip>)}
-            </Stack>}
             {!ind.sendable && ind.block_reason && <Alert severity="info" sx={{ mt: 1 }}>
               Never sent to a third party: {ind.block_reason}</Alert>}
             {ind.notes.map((n) => <Typography key={n} variant="caption" color="text.secondary" component="div">{n}</Typography>)}

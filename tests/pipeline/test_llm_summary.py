@@ -202,13 +202,12 @@ def test_restricted_reports_internal_neighbours_and_team_text_are_left_out():
     analyst = {"verdict": {"id": 5, "verdict": "malicious", "reason": "seen on our VPN gateway", "username": "sophea",
                            "created_at": "2026-10-10T00:00:00+00:00"},
                "notes": [{"id": 1, "body": "ticket INC-4411, host fin-laptop-07"}], "tags": ["internal-tag"]}
-    hunts = [{"id": 9, "name": "fw-2026-10-01.log", "matches": 3}]
     model = FakeModel()
-    llm.summarise(case(edges=CASE["edges"] + [edge], reports=reports, analyst=analyst, hunts=hunts), client=model.client)
+    llm.summarise(case(edges=CASE["edges"] + [edge], reports=reports, analyst=analyst), client=model.client)
     text = sent(model)
     assert "Public write-up" in text and "report:1" in text and "analyst:5" in text
     for secret_bit in ("AMBER note", "amber text", "report:2", "10.1.2.3", "edge:77", "VPN gateway", "INC-4411",
-                       "sophea", "internal-tag", "fw-2026-10-01", "field_sources"):
+                       "sophea", "internal-tag", "field_sources"):
         assert secret_bit not in text, secret_bit
 
 

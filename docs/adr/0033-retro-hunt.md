@@ -1,6 +1,6 @@
 # ADR 0033 — Retro-hunt: match a pasted log against the database
 
-Status: accepted (2026-10-12) · migration 014 · roadmap Tier 2
+Status: **removed 2026-11-13 (ADR 0056)** — kept as the record of what was built and why · was: accepted (2026-10-12) · migration 014 · roadmap Tier 2
 
 ## Context
 

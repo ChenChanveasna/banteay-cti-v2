@@ -13,7 +13,6 @@ import Reports from './pages/Reports'
 import Cves from './pages/Cves'
 import AttackMatrix from './pages/AttackMatrix'
 import Batches from './pages/Batches'
-import Hunts from './pages/Hunts'
 import History from './pages/History'
 import Admin from './pages/Admin'
 import Schedules from './pages/Schedules'
@@ -46,8 +45,6 @@ export default function App() {
         <Route path="/attack" element={<AttackMatrix />} />
         <Route path="/batch" element={<Batches />} />
         <Route path="/batch/:id" element={<Batches />} />
-        <Route path="/hunt" element={<Hunts />} />
-        <Route path="/hunt/:id" element={<Hunts />} />
         <Route path="/schedules" element={<Schedules />} />
         <Route path="/schedules/runs/:jobId" element={<Schedules />} />
         <Route path="/schedules/:id" element={<Schedules />} />

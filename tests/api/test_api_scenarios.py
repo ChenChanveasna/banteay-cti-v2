@@ -16,7 +16,7 @@ pytestmark = [pytest.mark.db]
 
 CASEFILE_KEYS = {"aggregate", "data_age_seconds", "edges", "entities", "entity", "facts", "generated_at", "host",
                  "indicator", "last_analysed_at", "last_job", "node_id", "refresh", "report_count", "reports",
-                 "served_from", "sources", "stale", "warninglists", "analyst", "hunts"}
+                 "served_from", "sources", "stale", "warninglists", "analyst"}
 
 
 def lookup(api: Api, q: str, **params) -> dict:
@@ -203,7 +203,9 @@ def test_the_dashboard_numbers_agree_with_the_lists_behind_them(ana: Api):
     assert c["kev"] == total("/api/v1/cves", kev=True) and c["kev_ransomware"] == total("/api/v1/cves", ransomware=True)
     assert c["reports"] == total("/api/v1/reports") >= 1
     assert c["lookups_24h"] == 2
-    assert d["latest_malicious"][0]["value"] == "facaai3.com"
+    # the domain's resolved address was geolocated by the search (ADR 0057) and OTX flags it: it is a stored malicious
+    # indicator too, so the list holds both
+    assert {m["value"] for m in d["latest_malicious"]} >= {"facaai3.com"}
     assert [s["query"] for s in d["my_recent_searches"]] == ["8.8.8.8", "facaai3.com"]
     assert len(d["latest_reports"]) <= 5 and len(d["kev_recently_added"]) <= 5
 

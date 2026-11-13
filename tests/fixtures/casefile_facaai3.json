@@ -280,7 +280,6 @@
  },
  "generated_at": "2026-10-13T02:09:01.021447+00:00",
  "host": null,
- "hunts": [],
  "indicator": {
   "block_reason": null,
   "display": "facaai3.com",

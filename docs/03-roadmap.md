@@ -199,7 +199,7 @@ TLP:AMBER/RED left out; any logged-in user, audited. 0 errors from the OASIS val
   abuse.ch ThreatFox / URLhaus / MalwareBazaar — **done 2026-10-18 (ADR 0042): one Auth-Key (`ABUSECH_API_KEY`), in every
   lookup; ThreatFox names a C2's malware family, URLhaus says whether a URL is still online and joins URLs to
   payloads, MalwareBazaar gives a file's family, YARA hits and sandbox verdicts**.
-* **Log retro-hunt — done 2026-10-12 (ADR 0033, migration 014).** Paste or open a firewall, proxy or
+* **Log retro-hunt — done 2026-10-12 (ADR 0033, migration 014); removed 2026-11-13 (ADR 0056).** Paste or open a firewall, proxy or
   DNS log; its indicators are matched against the database only (nothing sent, no quota). Each hunt
   is a `hunt` job; matches are flagged by the analyst verdict first, then the aggregate; the case
   file shows "seen in our logs"; unknown values can be sent to a batch.

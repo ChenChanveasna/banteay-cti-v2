@@ -330,7 +330,7 @@ def dashboard_counts(session: Session, *, now: dt.datetime) -> dict[str, Any]:
           (SELECT count(*) FROM intel_reports)                                      AS reports,
           (SELECT count(*) FROM intel_reports WHERE published_at >= CAST(:now AS timestamptz) - interval '7 days') AS reports_7d,
           (SELECT count(*) FROM relationships)                                      AS relationships,
-          (SELECT count(*) FROM jobs WHERE kind = 'lookup' AND started_at >= CAST(:now AS timestamptz) - interval '1 day') AS lookups_24h
+          (SELECT count(*) FROM jobs WHERE kind = 'lookup' AND parameters->>'purpose' IS NULL AND started_at >= CAST(:now AS timestamptz) - interval '1 day') AS lookups_24h
         """), {"now": now}).mappings().one()
     return {k: int(v) for k, v in row.items()}
 

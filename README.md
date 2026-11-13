@@ -43,6 +43,8 @@ make check      # run the data-integrity checks against the live database
 make serve      # the HTTP API on 127.0.0.1:8000
 make ui         # the web UI on http://localhost:5173 (Node.js + npm needed)
 make tor-up     # optional: Tor proxy for the dark-web search (ADR 0045); see RUN.md
+make seed       # optional: synthetic [DEMO] data for "Krybit ransomware" and "Microsoft outage" (ADR 0054)
+make demo-up    # optional: a separate demo instance on its own database (http://127.0.0.1:8081); make demo-seed fills it (ADR 0055)
 docker compose up -d --build   # or: everything in containers (db, tor, api, ui) (ADR 0048, 0053; no host port, see RUN.md)
 ```
 
@@ -82,7 +84,7 @@ src/banteay/
 │   ├── attack.py, rss.py, catalogue.py                   ATT&CK, feeds, source catalogue
 │   └── darkweb.py, news.py  NOT evidence adapters (ADR 0045, 0052)
 ├── pipeline/       LAYER 4  lookup fan-out, expansion, quota, aggregate/scoring, casefile,
-│                            batch, feeds, scheduling, hunt, stix/markdown export, llm, passages
+│                            batch, feeds, scheduling, stix/markdown export, llm, passages
 ├── api/            LAYER 5  FastAPI app (app.py, deps.py, security.py) + routes/ per area
 ├── alerts/                  Telegram alerts from scheduled searches (rules, messages, telegram)
 ├── cli.py                   the `banteay` command; mirrors most features
@@ -100,7 +102,7 @@ tests/
 ├── fuzz/           property-based tests                  (-m fuzz)
 ├── integrity/      invariants against a real database    (-m db)
 └── fixtures/       recorded payloads (golden/) and sample case files
-docs/               00-BUILD-ORDER, 02-schema, 03-roadmap, and 53 ADRs in adr/
+docs/               00-BUILD-ORDER, 02-schema, 03-roadmap, and 57 ADRs in adr/
 RUN.md              running the stack day to day
 ```
 

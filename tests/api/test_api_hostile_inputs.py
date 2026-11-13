@@ -62,9 +62,8 @@ GET_ROUTES = {
     "/api/v1/schedules": ["q"],
     "/api/v1/feeds": ["q"],
     "/api/v1/admin/alerts": ["q"],
-    "/api/v1/hunts": ["limit"],
 }
-ID_ROUTES = [("get", "/api/v1/reports/{}"), ("get", "/api/v1/batches/{}"), ("get", "/api/v1/hunts/{}"), ("post", "/api/v1/batches/{}/resume"),
+ID_ROUTES = [("get", "/api/v1/reports/{}"), ("get", "/api/v1/batches/{}"), ("post", "/api/v1/batches/{}/resume"),
              ("post", "/api/v1/batches/{}/cancel"), ("patch", "/api/v1/admin/users/{}"),
              ("post", "/api/v1/admin/users/{}/reset-password"), ("delete", "/api/v1/admin/users/{}"),
              ("post", "/api/v1/nodes/{}/verdict"), ("post", "/api/v1/nodes/{}/notes"), ("delete", "/api/v1/notes/{}"),
@@ -128,7 +127,7 @@ def test_every_id_in_a_path_survives_every_bad_id(api: Api):
 
 
 BODY_ROUTES = [("post", "/api/v1/auth/login"), ("post", "/api/v1/auth/password"), ("post", "/api/v1/expand"),
-               ("post", "/api/v1/batches"), ("post", "/api/v1/hunts"), ("post", "/api/v1/admin/users"), ("patch", "/api/v1/admin/users/1"),
+               ("post", "/api/v1/batches"), ("post", "/api/v1/admin/users"), ("patch", "/api/v1/admin/users/1"),
                ("post", "/api/v1/feeds/nvd/run"), ("post", "/api/v1/nodes/1/verdict"), ("post", "/api/v1/nodes/1/notes"),
                ("post", "/api/v1/schedules"), ("patch", "/api/v1/schedules/1"), ("patch", "/api/v1/sources/virustotal"),
                ("patch", "/api/v1/feeds/cisa-kev")]
@@ -164,7 +163,6 @@ def test_every_json_field_survives_every_wrong_type(admin: Api):
         "/api/v1/auth/password": {"current_password": "x", "new_password": "y"},
         "/api/v1/expand": {"q": "facaai3.com", "source": "virustotal", "group": "resolutions", "more": False, "limit": 10},
         "/api/v1/batches": {"text": "8.8.8.8", "refresh": False, "label": "x"},
-        "/api/v1/hunts": {"text": "DST=8.8.8.8", "label": "x"},
         "/api/v1/admin/users": {"username": "dara", "role": "viewer", "display_name": "", "email": None, "password": None},
     }
     for path, shape in shapes.items():
@@ -242,18 +240,6 @@ def test_random_batch_text_never_crashes(admin: Api, text: str, label: str | Non
     if r.status_code == 202:
         body = r.json()
         assert body["total"] == body["pending"] + body["duplicates"] + body["invalid"]
-
-
-@FUZZ
-@given(text=TEXTY, label=st.one_of(st.none(), ANY_TEXT))
-def test_random_hunt_text_never_crashes_and_never_calls_a_source(admin: Api, text: str, label: str | None):
-    r = admin.as_("root").post("/api/v1/hunts", json={"text": text, "label": label})
-    assert_answered(r, f"POST /hunts text={text[:40]!r}")
-    assert not admin.net.requests     # a hunt is database only
-    if r.status_code == 200:
-        body = r.json()
-        assert body["indicators"] == body["known"] + body["unknown_count"] + body["internal_unknown"]
-
 
 
 # ------------------------------------------- Tier 1/2 writes: hostile values stored, then read back

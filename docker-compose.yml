@@ -110,6 +110,67 @@ services:
     expose:
       - "80"
 
+  # ---- The demo instance (profile "demo", ADR 0055): the same code on its OWN database, `banteay_demo`, so invented data
+  # is never beside real intelligence. `make demo-up` starts it, `make demo-seed` fills it. Differences from `api`:
+  # no .env (so no API keys: nothing is ever sent to a source) and no Tor, the scheduler off (no feed writes real
+  # data into it), BANTEAY_SHOW_SYNTHETIC_MARKERS=off (the screens do not draw the synthetic markers).
+  # It sits on its own network `demo`; `api-demo` answers there as `api`, which is the name the ui's nginx forwards to,
+  # and `ui-demo` is NOT on banteay-net, so it can never reach the real api.
+  demo-db-init:
+    profiles: ["demo"]
+    networks: [banteay]
+    image: pgvector/pgvector:pg18-trixie
+    restart: "no"
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD:-banteay-dev}
+    entrypoint: ["sh", "-c"]
+    command:
+      - >
+        psql -h db -U banteay -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname = 'banteay_demo'" | grep -q 1
+        || psql -h db -U banteay -d postgres -c "CREATE DATABASE banteay_demo"
+
+  api-demo:
+    profiles: ["demo"]
+    networks:
+      banteay: {}
+      demo:
+        aliases: [api]
+    build:
+      context: .
+      dockerfile: docker/api/Dockerfile
+    image: banteay-api:local
+    restart: unless-stopped
+    depends_on:
+      demo-db-init:
+        condition: service_completed_successfully
+    environment:
+      BANTEAY_DSN: postgresql+psycopg2://banteay:${POSTGRES_PASSWORD:-banteay-dev}@db:5432/banteay_demo
+      BANTEAY_SECRET_KEY: ${BANTEAY_DEMO_SECRET_KEY:-}
+      BANTEAY_SCHEDULER: "off"
+      BANTEAY_SHOW_SYNTHETIC_MARKERS: "off"
+      BANTEAY_DB_ON_MISMATCH: fail
+    healthcheck:
+      interval: 15s
+      retries: 5
+
+  ui-demo:
+    profiles: ["demo"]
+    networks: [demo]
+    build:
+      context: .
+      dockerfile: docker/ui/Dockerfile
+    image: banteay-ui:local
+    restart: unless-stopped
+    depends_on:
+      api-demo:
+        condition: service_healthy
+    ports:
+      # This machine only. To show it elsewhere, put a tunnel on the `demo` network (RUN.md, "Demo instance").
+      - "127.0.0.1:${BANTEAY_DEMO_PORT:-8081}:80"
+
   # The Cloudflare tunnel (profile "tunnel": it needs CLOUDFLARE_TUNNEL_TOKEN, so a plain local `up` leaves it out;
   # on the server put COMPOSE_PROFILES=tunnel in .env and `docker compose up -d --build` starts it with the rest).
   # In the Cloudflare dashboard (Zero Trust -> Networks -> Tunnels -> this tunnel -> Public hostname) set the service
@@ -139,6 +200,10 @@ services:
 networks:
   banteay:
     name: banteay-net
+    driver: bridge
+  # Only the demo instance (profile "demo"): api-demo and ui-demo, so ui-demo's `api` is api-demo, never the real one.
+  demo:
+    name: banteay-demo-net
     driver: bridge
 
 volumes:

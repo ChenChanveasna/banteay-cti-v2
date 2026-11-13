@@ -8,8 +8,7 @@ something deterministic:
 * **Recommendations and ATT&CK ids come from the rule engine**: what to block is decided by rules
   (containment only on two agreeing sources, ADR 0019), not by a model's tone.
 * **The model sees a redacted case file** (extends ADR 0004 to an external model): nothing marked
-  TLP:AMBER/RED, no internal value (private address, internal hostname), no analyst notes or reasons,
-  no retro-hunt results (they describe our own logs). A subject that is AMBER/RED or internal is
+  TLP:AMBER/RED, no internal value (private address, internal hostname), no analyst notes or reasons. A subject that is AMBER/RED or internal is
   refused before any request is made.
 * **Its output is validated, not trusted** (invariant 12): a finding must cite at least one evidence id
   that exists in the redacted case file; a finding or recommendation naming an indicator, hash or CVE

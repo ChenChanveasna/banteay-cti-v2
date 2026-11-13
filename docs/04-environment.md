@@ -52,6 +52,8 @@ search (which needs Tor, not a key).
 | `BANTEAY_SECRET_KEY` | random per start | signs login tokens, at least 32 characters. **Blank logs everyone out on every restart.** Keep it stable |
 | `BANTEAY_PUBLIC_URL` | blank | the address people open Banteay at; used for the "Open this run" link in Telegram alerts |
 | `BANTEAY_DB_ON_MISMATCH` | `fail` | what the api does when the database does not match this code (ADR 0053). `fail`: stop, list the reasons, change nothing. `reset`: **drop everything and rebuild** (destroys all data; for demos and throw-away servers only). A missing database is always built and a matching one is never touched |
+| `BANTEAY_GEOLOCATE_RESOLVED` | `5` | after an interactive domain lookup, how many of the addresses it resolves to (with no country yet) are looked up for their country, so the graph shows flags without a search per IP (ADR 0057). One OTX request each, AbuseIPDB if OTX has none; within those sources' quotas. `0` turns it off |
+| `BANTEAY_SHOW_SYNTHETIC_MARKERS` | `on` | `off`: the screens do not draw the synthetic markers (DEMO chip, dashed graph border); the stored `is_synthetic` flag, the API's case files and the exports are unchanged (ADR 0055). Set by the compose `demo` profile only; leave it on for any database that holds real intelligence |
 | `BANTEAY_SCHEDULER` | `on` | `off` serves without the feed and scheduled-search scheduler (which spends source quota and can send alerts). Anything else stops the container |
 | `CLOUDFLARE_TUNNEL_TOKEN` | blank | the tunnel's token; passed to `cloudflared` as `TUNNEL_TOKEN`. Keep it only in `.env` |
 | `COMPOSE_PROFILES` | blank | `tunnel` starts the `tunnel` service with the rest. Leave blank for local runs |

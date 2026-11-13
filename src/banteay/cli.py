@@ -21,6 +21,8 @@
     banteay batch show <id>    every line of a batch with its verdict (--json, --csv)
     banteay batch list         recent batches and their progress
     banteay batch cancel <id>  stop a batch; its pending lines are not looked up
+    banteay seed demo          load synthetic demo data for "Krybit ransomware" and "Microsoft outage" (ADR 0054)
+    banteay seed showcase      a large invented corpus for a SEPARATE demo database; refuses a database with real data (ADR 0055)
     banteay attack seed        load the MITRE ATT&CK reference data (groups, software, techniques)
     banteay attack status      which ATT&CK version is loaded
     banteay lookup "APT29"     free text searches names and aliases ("Cozy Bear", "LockBit", "T1059")
@@ -287,6 +289,31 @@ def cmd_attack(args: argparse.Namespace) -> int:
     if result.skipped:
         print(f"  ! skipped malformed entries: {result.skipped}")
     print(f"\n  {ATTACK_ATTRIBUTION}")
+    return 0
+
+
+def cmd_seed(args: argparse.Namespace) -> int:
+    if args.action == "showcase":
+        from .pipeline.showcase import ShowcaseRefused, seed_showcase
+
+        try:
+            with session_scope() as session:
+                shown = seed_showcase(session)
+        except ShowcaseRefused as exc:
+            print(f"refused: {exc}", file=sys.stderr)
+            return 2
+        print("  written: " + ", ".join(f"{n} {k}" for k, n in shown.counts.items()) + "; ATT&CK reference data loaded")
+        print('  invented data, flagged is_synthetic. Try: banteay lookup "Velmora ransomware" and "Halcyon Cloud outage"')
+        return 0
+    from .pipeline.demo import seed_demo
+
+    with session_scope() as session:
+        result = seed_demo(session)
+    print(f"  demo reports: {result.reports_created} new, {result.reports_unchanged} already there"
+          + ("; group Krybit written (synthetic)" if result.group_created else ""))
+    for note in result.notes:
+        print(f"  ! {note}")
+    print('  everything is labelled [DEMO] / synthetic. Try: banteay lookup "Krybit ransomware" and "Microsoft outage"')
     return 0
 
 
@@ -746,61 +773,6 @@ def _run_and_print(session: Session, job_id: int, args: argparse.Namespace) -> i
     return 0 if result.status == "completed" else 1
 
 
-def cmd_hunt(args: argparse.Namespace) -> int:
-    """Retro-hunt (ADR 0033): which indicators in a log does the database already know? Sends nothing."""
-    import json
-
-    from .pipeline import HuntInputError, hunt, hunt_report, list_hunts
-
-    if args.action == "list":
-        with session_scope() as session:
-            for h in list_hunts(session):
-                print(f"  {h['id']:>6}  {str(h['started_at'])[:19]}  {h['lines']:>6} lines  {h['indicators']:>5} indicators  "
-                      f"{h['known']:>4} known  {h['flagged']:>4} flagged  {h['label'] or ''}")
-        return 0
-    if not args.target:
-        print("give a log file (or - for standard input) to run, or a hunt id to show", file=sys.stderr)
-        return 2
-    result: dict[str, Any] | None
-    if args.action == "run":
-        try:
-            if args.target == "-":
-                log_text = sys.stdin.read()
-            else:
-                with open(args.target, encoding="utf-8", errors="replace") as handle:
-                    log_text = handle.read()
-            with session_scope() as session:
-                result = hunt(session, log_text, label=args.label or args.target)
-        except (HuntInputError, OSError) as exc:
-            print(f"cannot run the hunt: {exc}", file=sys.stderr)
-            return 2
-    else:
-        try:
-            job_id = int(args.target)
-        except ValueError:
-            print(f"give a hunt id (see: banteay hunt list), not {args.target!r}", file=sys.stderr)
-            return 2
-        with session_scope() as session:
-            result = hunt_report(session, job_id)
-        if result is None:
-            print(f"there is no hunt {job_id}", file=sys.stderr)
-            return 2
-    if args.json:
-        print(json.dumps(result, indent=2, default=str))
-        return 0
-    print(f"  hunt {result['id']}: {result['lines']} lines, {result['indicators']} indicators, "
-          f"{result['known']} known, {result['flagged']} flagged, {result['unknown_count']} unknown (nothing was sent)")
-    for h in result["hits"]:
-        verdict = f"{h['analyst_verdict']} (analyst)" if h["analyst_verdict"] else (h["verdict"] or "-")
-        score = "" if h["score"] is None else f" {h['score']}"
-        lines = ", ".join(map(str, h["lines"])) + (" ..." if h["line_count"] > len(h["lines"]) else "")
-        print(f"  {'!' if h['flagged'] else ' '} {h['lookup_key']:<45} {verdict + score:<24} lines {lines}")
-    if result["unknown"]:
-        print(f"  not in the database ({result['unknown_count']}): {', '.join(result['unknown'][:10])}"
-              + (" ..." if result["unknown_count"] > 10 else ""))
-    return 0
-
-
 def cmd_batch(args: argparse.Namespace) -> int:
     import csv
     import json
@@ -1040,13 +1012,6 @@ def main(argv: list[str] | None = None) -> int:
     batch.add_argument("--csv", action="store_true", help="show: one CSV row per line")
     batch.set_defaults(func=cmd_batch)
 
-    hunt = sub.add_parser("hunt", help="retro-hunt: match the indicators in a log against the database (sends nothing)")
-    hunt.add_argument("action", choices=["run", "show", "list"])
-    hunt.add_argument("target", nargs="?", help="run: a log file, or -; show: a hunt id")
-    hunt.add_argument("--label", help="run: a name for the hunt (default: the file name)")
-    hunt.add_argument("--json", action="store_true", help="the whole result as JSON")
-    hunt.set_defaults(func=cmd_hunt)
-
     graph = sub.add_parser("graph", help="the relationship graph around an indicator or name (no API call)")
     graph.add_argument("value")
     graph.add_argument("--depth", type=int, help="hops from the root, 0-3 (default 1)")
@@ -1071,6 +1036,10 @@ def main(argv: list[str] | None = None) -> int:
     attack.add_argument("action", choices=["seed", "status"])
     attack.add_argument("--file", help="seed: an extract built by scripts/build_attack.py (default: the shipped one)")
     attack.set_defaults(func=cmd_attack)
+
+    seed = sub.add_parser("seed", help="load synthetic demo data so a new database has something to search (labelled [DEMO])")
+    seed.add_argument("action", choices=["demo", "showcase"])
+    seed.set_defaults(func=cmd_seed)
 
     user = sub.add_parser("user", help="create an account (the first admin), reset a password, list accounts")
     user.add_argument("action", choices=["create", "password", "list"])

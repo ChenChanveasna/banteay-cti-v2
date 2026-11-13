@@ -9,7 +9,7 @@ Same rules as STIX, because a file can leave the building:
 * the subject is refused if it is not in the database, internal (`outbound_block_reason`) or
   TLP:AMBER/AMBER+STRICT/RED; a neighbour or report that is internal or restricted is left out and
   counted at the bottom;
-* analyst notes and retro-hunt results (our own logs) are never in it;
+* analyst notes (our own work) are never in it;
 * the rule-based assessment is written from the same redacted case file, so its findings cannot name
   what the report leaves out (found by the test: "Resolves to …, 10.20.30.40");
 * synthetic demo data says [DEMO] at the top.
@@ -114,7 +114,7 @@ def export_markdown(session: Session, indicator: Indicator, *, now: dt.datetime 
             facts[k] = kept
     data = cf.as_dict()
     shown = {e["id"] for e, _ in edges}
-    data.update(edges=[e for e in data["edges"] if e["id"] in shown], hunts=[],
+    data.update(edges=[e for e in data["edges"] if e["id"] in shown],
                 entities=[x for x in data["entities"] if x["node_id"] in {e["other_id"] for e, _ in edges}],
                 reports=[r for r in data["reports"] if r.get("tlp") not in RESTRICTED_TLP],
                 facts={**facts, "field_sources": (data["facts"] or {}).get("field_sources", {})} if data["facts"] else None,

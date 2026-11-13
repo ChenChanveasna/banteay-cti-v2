@@ -273,6 +273,13 @@ def cmd_attack(args: argparse.Namespace) -> int:
             print(f"  {st['not_in_reference_data']} ATT&CK ids were seen by a source but are not in the reference data")
         print(f"\n  {ATTACK_ATTRIBUTION}")
         return 0
+    if getattr(args, "if_empty", False):
+        with session_scope() as session:
+            loaded = attack_status(session)["versions"]
+        if loaded:
+            print("  ATT&CK reference data already loaded (" + ", ".join(f"{v}: {n} objects" for v, n in loaded.items())
+                  + "); nothing to do.")
+            return 0
     try:
         catalogue = load_attack_file(args.file)
     except AttackFileError as exc:
@@ -1035,6 +1042,8 @@ def main(argv: list[str] | None = None) -> int:
     attack = sub.add_parser("attack", help="load or inspect the MITRE ATT&CK reference data")
     attack.add_argument("action", choices=["seed", "status"])
     attack.add_argument("--file", help="seed: an extract built by scripts/build_attack.py (default: the shipped one)")
+    attack.add_argument("--if-empty", action="store_true",
+                        help="seed: do nothing when ATT&CK reference data is already loaded (used by the api container on start)")
     attack.set_defaults(func=cmd_attack)
 
     seed = sub.add_parser("seed", help="load synthetic demo data so a new database has something to search (labelled [DEMO])")

@@ -54,3 +54,12 @@ old `api` image restarted in a loop because its bundled `018` differed from the 
   cause, or set `reset`. Nothing is served meanwhile.
 * The structure check compares table and column *names*, not types or constraints; the checksums cover the SQL.
 * Not built: a backup before `reset` (take a `pg_dump` first if the data matters), TLS (the Cloudflare tunnel terminates it), a managed database password, or a migration lock for `make migrate` run by hand.
+
+## Addendum (2026-11-13) — ATT&CK is loaded on the first start
+
+The api entrypoint runs `banteay attack seed --if-empty` after the schema check, so a fresh install has the shipped
+MITRE ATT&CK extract (`data/attack`, ADR 0015) without a manual `banteay attack seed`. A database that already has
+ATT&CK is left alone (no reload, no write). `BANTEAY_ATTACK_SEED=off` skips it; a seed failure is logged and does not
+stop the api, because it is reference data and the command can be rerun. Measured in a scratch database: first run
+1,713 objects and 17,139 uses written, second run "already loaded; nothing to do". The demo instance is unaffected
+(`seed showcase` treats ATT&CK as reference data, not real data).

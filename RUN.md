@@ -59,6 +59,9 @@ docker compose up -d --build api         # rebuild one service after changing it
   security-group port is needed: `ui` and `api` publish nothing, a Cloudflare tunnel in the compose network reaches
   `http://ui:80` by its Docker DNS name and Cloudflare terminates TLS. Point the tunnel at `ui`, not `api:8000`:
   `ui` is what serves the frontend and forwards `/api` to `api:8000`; `api` alone has no UI.
+* **MITRE ATT&CK data loads itself**: the first start of `api` loads the shipped extract (`data/attack`, ~20 s) so name search,
+  the ATT&CK matrix and the graph work on a fresh install; later starts see it and skip. `BANTEAY_ATTACK_SEED=off` in `.env`
+  turns it off; `banteay attack seed` / `banteay attack status` do it or check it by hand.
 * **Demo data**: `docker compose exec api banteay seed demo` (`make seed`) writes a small synthetic corpus so a new or
   reset database has something to search: try `Krybit ransomware` and `Microsoft outage` (ADR 0054). Everything is
   labelled `[DEMO]`, nothing is sent anywhere, real data is never changed, and a second run does nothing.

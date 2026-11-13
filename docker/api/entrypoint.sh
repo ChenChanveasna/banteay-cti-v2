@@ -15,5 +15,13 @@ case "${BANTEAY_SCHEDULER:-on}" in
     *)   echo "BANTEAY_SCHEDULER must be 'on' or 'off', not '${BANTEAY_SCHEDULER}'" >&2; exit 2 ;;
 esac
 python -m banteay.db.migrate --ensure
+# MITRE ATT&CK reference data (ADR 0015) ships in data/attack: load it on the first start so search, the ATT&CK matrix
+# and the graph work at once. A database that already has it is left alone. BANTEAY_ATTACK_SEED=off skips this.
+# A failure here is reported but does not stop the api: it is reference data, and `banteay attack seed` retries it.
+case "${BANTEAY_ATTACK_SEED:-on}" in
+    on)  banteay attack seed --if-empty || echo "warning: ATT&CK seed failed; run 'banteay attack seed' later" >&2 ;;
+    off) ;;
+    *)   echo "BANTEAY_ATTACK_SEED must be 'on' or 'off', not '${BANTEAY_ATTACK_SEED}'" >&2; exit 2 ;;
+esac
 # $schedule unquoted on purpose: empty means no argument at all.
 exec banteay serve --host 0.0.0.0 --port 8000 $schedule

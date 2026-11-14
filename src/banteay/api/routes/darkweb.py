@@ -95,6 +95,7 @@ def summary_route(body: SearchIn, request: Request, user: CurrentUser = Depends(
     the parent organisation of a sub-domain, the news headlines already held for the query (nothing is fetched for
     this), and the feed reports that mention it. Always a 200 with a `status` (ok | no_key | refused | invalid |
     error); anything but `ok` means the page keeps its own summary. The model is called with the session closed."""
+    from ...pipeline import mentions as pmen
     from ...pipeline import news as pn
     from ...pipeline.related import related_for
     from ...repository.browse import list_reports
@@ -108,13 +109,17 @@ def summary_route(body: SearchIn, request: Request, user: CurrentUser = Depends(
         reports = related["reports"] + [r for r in list_reports(session, q=q, limit=5).items
                                         if r["id"] not in {x["id"] for x in related["reports"]}]
         news_gate, refusal = pn.gate(session, q)
+        men_gate, men_refusal = pmen.gate(session, q)
     held = pn.cached(news_gate, now=ctx.clock()) if refusal is None and news_gate is not None else None
-    extra = darkweb_llm.prepare_extra(related=related["links"], news=held.items if held else [], reports=reports)
+    men = pmen.cached(men_gate, now=ctx.clock()) if men_refusal is None and men_gate is not None else None
+    extra = darkweb_llm.prepare_extra(related=related["links"], news=held.items if held else [], reports=reports,
+                                      mentions=men.items if men else [])
     if not hits and not extra:
         return {"status": "refused", "message": "Nothing is stored or held for this search to read.", "summary": "",
                 "findings": [], "relevant": [], "sent": 0, "dropped": [], "model": darkweb_llm.MODEL}
     out = darkweb_llm.summarise_links(q, hits, extra=extra)
     audit(ctx, request, user, "darkweb.llm", target=q[:200], outcome="ok" if out.status == "ok" else "failed",
           detail={"status": out.status, "model": out.model, "links_sent": out.sent, "dropped": len(out.dropped),
+                  "why": (out.dropped[0] if out.dropped else out.message)[:200],   # which check refused it (model text, clipped)
                   "kind": indicator.type.value})
     return json_safe(out.as_dict())

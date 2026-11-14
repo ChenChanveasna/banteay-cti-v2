@@ -188,6 +188,15 @@ class Settings:
     #: request to OTX (then AbuseIPDB), within those sources' own quotas.
     geolocate_resolved_limit: int = field(default_factory=lambda: max(0, _int("BANTEAY_GEOLOCATE_RESOLVED", 5)))
 
+    # ------------------------------------------------------------ open-web mentions (ADR 0058)
+    #: Public Telegram channels the open-web search reads (names, comma separated; `@` or `t.me/` allowed). Empty: Telegram is
+    #: skipped. Telegram has no global search, so these are the places an analyst has decided are worth watching.
+    mentions_telegram_channels: str = field(default_factory=lambda: os.environ.get("BANTEAY_TELEGRAM_CHANNELS", "").strip())
+
+    #: The stack's own SearXNG (ADR 0058), asked for telegra.ph / Telegram / X / Facebook when there is no Brave key. The compose file
+    #: sets it for the api container; empty means "not set up" (a local `make serve` has none).
+    mentions_searxng_url: str = field(default_factory=lambda: os.environ.get("BANTEAY_SEARXNG_URL", "").strip())
+
     # ------------------------------------------------------------ demo instance (ADR 0055)
     #: `off` stops the screens drawing the synthetic markers (the DEMO chip, the dashed graph border). The rows keep
     #: `is_synthetic` and `provenance`, the API and the STIX/Markdown exports still carry the label: only what is

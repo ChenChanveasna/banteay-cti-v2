@@ -22,8 +22,9 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
-from ..indicators import Indicator, detect
+from ..indicators import Indicator, IocType, detect
 from ..sources import news as source
+from ..sources.darkweb import match_kind
 from .lookup import ensure_sources
 
 UTC = dt.UTC
@@ -66,8 +67,18 @@ def gate(session: Session, q: str) -> tuple[Indicator | None, NewsOutcome | None
     return indicator, None
 
 
-def _view(result: source.NewsResult, status: str, at: dt.datetime) -> NewsOutcome:
-    items = [{"key": i.key, "title": i.title, "publisher": i.publisher, "url": i.url,
+def _match(indicator: Indicator, title: str) -> str:
+    """Does the headline mention what was searched? `exact` / `partial` / `none` for a keyword (the same whole-word, specific-words
+    rule as the dark web, ADR 0049): Google News matches on any word, so "SEC Transfers Green Equity Label Accreditation to PSE" is
+    returned for "Philippine SEC Databreach". A domain is searched as its organisation plus incident words, which a headline need not
+    quote, so it is `listed`: not judged here."""
+    if indicator.type is IocType.KEYWORD:
+        return match_kind(indicator.value, "keyword", title, "")
+    return "listed"
+
+
+def _view(result: source.NewsResult, status: str, at: dt.datetime, indicator: Indicator) -> NewsOutcome:
+    items = [{"key": i.key, "title": i.title, "publisher": i.publisher, "url": i.url, "match": _match(indicator, i.title),
               "published_at": i.published_at.isoformat() if i.published_at else None} for i in result.items]
     return NewsOutcome(status, result.message, result.searched, items, at)
 
@@ -79,7 +90,7 @@ def cached(indicator: Indicator, *, now: dt.datetime | None = None) -> NewsOutco
         hit = _cache.get(indicator.lookup_key)
     if hit is None or (now - hit[0]).total_seconds() >= CACHE_SECONDS:
         return None
-    return _view(hit[1], "served", hit[0])
+    return _view(hit[1], "served", hit[0], indicator)
 
 
 def ask(indicator: Indicator, *, refresh: bool = False, now: dt.datetime | None = None,
@@ -90,14 +101,14 @@ def ask(indicator: Indicator, *, refresh: bool = False, now: dt.datetime | None 
         held = _cache.get(indicator.lookup_key)
     age = (now - held[0]).total_seconds() if held else None
     if held is not None and age is not None and age < (REFRESH_COOLDOWN if refresh else CACHE_SECONDS):
-        return _view(held[1], "served", held[0])
+        return _view(held[1], "served", held[0], indicator)
     result = (searcher or source.search)(indicator)
     if result.status == "ok":   # a failure describes our connection, not the query: never remembered (ADR 0003)
         with _lock:
             if len(_cache) >= _CACHE_MAX:
                 _cache.pop(next(iter(_cache)))
             _cache[indicator.lookup_key] = (now, result)
-        return _view(result, "fetched", now)
+        return _view(result, "fetched", now, indicator)
     return NewsOutcome("error" if result.status == "error" else result.status, result.message, result.searched)
 
 

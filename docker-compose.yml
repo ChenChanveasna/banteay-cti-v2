@@ -67,6 +67,21 @@ services:
       interval: 15s
       retries: 10
 
+  # SearXNG (ADR 0058): the open-web search asks it for telegra.ph / Telegram / X / Facebook (`site:` searches) when no
+  # BRAVE_API_KEY is set. A metasearch engine: it asks Google, Bing, Brave and others from THIS machine's address and returns one
+  # JSON list, so there is no key and no fee, but those engines may refuse a server. It reports which did not answer and the
+  # panel shows that. Engines: docker/searxng/settings.yml; places and the on/off switch: Administration -> Sources.
+  # Not published: only the api reaches it (http://searxng:8080). Pinned by digest (2026.11.13-219b63b20).
+  searxng:
+    networks: [banteay]
+    image: searxng/searxng@sha256:048e613ce4a7ddc35dfb05a0b8ede795a054187b3c3b89518adc37d5e03a8297
+    restart: unless-stopped
+    environment:
+      SEARXNG_SECRET: ${SEARXNG_SECRET:-banteay-internal-searxng-secret-not-exposed}
+      SEARXNG_BASE_URL: http://searxng:8080/
+    volumes:
+      - ./docker/searxng/settings.yml:/etc/searxng/settings.yml:ro
+
   # The backend. Applies pending migrations, then serves (docker/api/entrypoint.sh). Not published: the ui
   # container reaches it as http://api:8000, and its docs are at /api/docs through ui.
   api:
@@ -87,6 +102,7 @@ services:
     environment:
       BANTEAY_DSN: postgresql+psycopg2://banteay:${POSTGRES_PASSWORD:-banteay-dev}@db:5432/banteay
       TOR_SOCKS_URL: socks5h://tor:9050
+      BANTEAY_SEARXNG_URL: http://searxng:8080
       # fail (default) | reset: what to do with a database that does not match this code (ADR 0053).
       BANTEAY_DB_ON_MISMATCH: ${BANTEAY_DB_ON_MISMATCH:-fail}
     healthcheck:

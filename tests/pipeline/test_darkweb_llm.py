@@ -170,3 +170,51 @@ def test_a_date_or_count_the_model_repeats_must_be_one_it_was_given():
 def test_with_only_news_the_reading_still_works_and_with_nothing_it_is_refused():
     assert run_extra()[0].status == "ok"
     assert dl.summarise_links("q", [], extra=[], client=FakeModel().client).status == "refused"
+
+
+
+# ------------------------------------------------------------------ story and timeline (prompt 4)
+def _items():
+    return [{"id": "news:aa11", "kind": "news headline", "title": "Hacker claims DOTr payroll data", "text": "", "site": "Astig.ph",
+             "date": "4 November 2025"},
+            {"id": "mention:bb22", "kind": "X mention", "title": "Alert on 4,534 employees", "text": "records for sale", "site": "x.com",
+             "date": "5 November 2025"}]
+
+
+def test_a_story_and_a_timeline_that_cite_what_was_sent_are_kept():
+    out = {"summary": "A hacker claims a breach.", "relevant": ["news:aa11"],
+           "findings": [{"kind": "fact", "text": "A headline reports the claim.", "evidence": ["news:aa11"]}],
+           "story": [{"text": "On 4 November 2025 a headline reported a hacker's claim.", "evidence": ["news:aa11"]},
+                     {"text": "A post on 5 November 2025 alleged 4,534 employee records were for sale.", "evidence": ["mention:bb22"]}],
+           "timeline": [{"date": "4 November 2025", "text": "A hacker claimed a breach.", "evidence": ["news:aa11"]}]}
+    res = dl.check(out, _items(), 0)
+    assert res.status == "ok" and len(res.story) == 2 and res.timeline == [
+        {"text": "A hacker claimed a breach.", "evidence": ["news:aa11"], "date": "4 November 2025"}]
+    assert res.as_dict()["story"][1]["evidence"] == ["mention:bb22"]
+
+
+def test_a_story_paragraph_with_an_invented_number_or_unknown_citation_is_dropped_and_the_rest_kept():
+    out = {"summary": "s", "findings": [{"kind": "fact", "text": "ok", "evidence": ["news:aa11"]}],
+           "story": [{"text": "Fine, from the headline.", "evidence": ["news:aa11"]},
+                     {"text": "It affected 9,999 people.", "evidence": ["news:aa11"]},
+                     {"text": "Cites something never sent.", "evidence": ["news:zzzz"]},
+                     {"text": "No evidence at all.", "evidence": []}],
+           "timeline": [{"date": "1 January 2020", "text": "Invented date.", "evidence": ["news:aa11"]}]}
+    res = dl.check(out, _items(), 0)
+    assert [p["text"] for p in res.story] == ["Fine, from the headline."] and res.timeline == []
+    assert len(res.dropped) == 4 and any("9,999" in d for d in res.dropped)
+
+
+def test_a_story_alone_is_enough_but_nothing_at_all_is_not():
+    only_story = {"summary": "s", "findings": [], "story": [{"text": "Fine.", "evidence": ["news:aa11"]}]}
+    assert dl.check(only_story, _items(), 0).status == "ok"
+    assert dl.check({"summary": "s", "findings": [], "story": []}, _items(), 0).status == "invalid"
+
+
+def test_headlines_that_google_matched_on_one_word_are_not_sent_to_the_model():
+    items = dl.prepare_extra(news=[
+        {"key": "a", "title": "Philippines faces data breaches", "publisher": "CoinGeek", "published_at": None, "match": "exact"},
+        {"key": "b", "title": "SEC Transfers Green Equity Label Accreditation to PSE", "publisher": "Daily Tribune", "published_at": None,
+         "match": "none"},
+        {"key": "c", "title": "A domain headline", "publisher": "X", "published_at": None, "match": "listed"}])
+    assert [i["id"] for i in items] == ["news:a", "news:c"]

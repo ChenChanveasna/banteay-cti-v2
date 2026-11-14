@@ -130,3 +130,14 @@ def test_a_person_with_the_tor_switch_off_reads_no_stored_link(team: Api):
     on = team.as_("vic").get("/api/v1/related", params={"q": "caraga.dotr.gov.ph"}).json()
     off = team.as_("vic").get("/api/v1/related", params={"q": "caraga.dotr.gov.ph", "links": "false"}).json()
     assert len(on["links"]) == 1 and off["links"] == [] and off["darkweb"] is False and off["parent"] == "dotr.gov.ph"
+
+
+
+def test_every_headline_says_whether_it_mentions_the_search(team: Api):
+    team.ctx.news_searcher = lambda indicator: NewsResult("ok", searched="the text", items=[
+        NewsItem("k1", "Philippine SEC data breach exposes filings", "Rappler", dt.datetime(2026, 11, 12, tzinfo=UTC), "https://n/1"),
+        NewsItem("k2", "SEC Transfers Green Equity Label Accreditation to PSE", "Daily Tribune", dt.datetime(2026, 11, 12, tzinfo=UTC), "https://n/2")])
+    items = post(team, "ana", "Philippine SEC Databreach").json()["items"]
+    assert {i["key"]: i["match"] for i in items} == {"k1": "exact", "k2": "none"}
+    domain = post(team, "ana", "caraga.dotr.gov.ph").json()["items"]            # a domain is searched as its organisation: not judged
+    assert {i["match"] for i in domain} == {"listed"}

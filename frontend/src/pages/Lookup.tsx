@@ -28,8 +28,9 @@ import { ApiError, request, safeUrl, token } from '../api'
 import type { Analyst, Assessment, CaseFile, Decay, DarkwebAi, DarkwebView, LlmSummary, LookupResult, Passage, SourceRow } from '../api'
 import AnalystPanel from './AnalystPanel'
 import { DarkwebPanel, useDarkweb } from '../darkweb'
-import { NewsSection, RelatedSection, buildNumbers, useNews, useRelated } from '../openweb'
+import { MentionsSection, NewsSection, RelatedSection, buildNumbers, useMentions, useNews, useRelated } from '../openweb'
 import { SearchStory } from '../searchStory'
+import { SearchDownload } from '../searchDownload'
 import { useAuth } from '../auth'
 import { CITABLE, Cites, RefNo, refId } from '../citations'
 import { typeColor } from '../theme'
@@ -62,6 +63,8 @@ export default function Lookup() {
   const { active: torOn } = useDarkweb()
   // News headlines and what is stored about the parent organisation of a sub-domain (ADR 0052); neither is a verdict input.
   const { news } = useNews(q, can('lookup:fetch'))
+  // GitHub, Telegram, X, Facebook, Hudson Rock (ADR 0058): leads too, never a verdict input.
+  const { mentions } = useMentions(q, can('lookup:fetch'))
   const { related, reload: reloadRelated } = useRelated(q, torOn)
   const latest = useRef(0)   // answers to an older query that arrive late are dropped
 
@@ -133,23 +136,24 @@ export default function Lookup() {
   // with its own numbers ([W1]) so two lists on one page never both say [1].
   const freeText = !!result && !c
   const reports = result?.reports ?? []
-  const { nums: storyNums, base } = buildNumbers({ reports: freeText ? reports : [], news, related, hits: dw?.hits ?? [] })
+  const { nums: storyNums, base } = buildNumbers({ reports: freeText ? reports : [], news, mentions, related, hits: dw?.hits ?? [] })
   const tag = c ? 'W' : ''
-  const sid = `${dw?.search?.id ?? 0}|${news?.fetched_at ?? ''}|${related?.links.length ?? 0}`
+  const sid = `${dw?.search?.id ?? 0}|${news?.fetched_at ?? ''}|${mentions?.fetched_at ?? ''}|${related?.links.length ?? 0}`
   const aiNow = dwAi && dwAi.sid === sid ? dwAi : null
   const relevant = aiNow?.res?.status === 'ok' ? aiNow.res.relevant : undefined
   const askDwAi = () => {
     setDwAi({ sid, busy: true, note: '', res: null })
     request<DarkwebAi>('/darkweb/summary', { method: 'POST', body: JSON.stringify({ q }) })
-      .then((r) => setDwAi({ sid, busy: false, res: r, note: r.status === 'ok' ? '' : r.message }))
+      .then((r) => setDwAi({ sid, busy: false, res: r, note: r.status === 'ok' ? '' : [r.message, ...(r.dropped ?? []).slice(0, 2).map((d) => `Reason: ${d}`)].join(' ') }))
       .catch((e) => setDwAi({ sid, busy: false, res: null, note: e instanceof ApiError ? e.message : String(e) }))
   }
   const story = result && (freeText || c) ? <SearchStory q={q} mode={c ? 'case' : 'free'} reports={reports}
-    total={result.report_total ?? reports.length} hasMatches={!!result.matches?.length} dw={dw} news={news} related={related}
+    total={result.report_total ?? reports.length} hasMatches={!!result.matches?.length} dw={dw} news={news} mentions={mentions} related={related}
     nums={storyNums} tag={tag}
     ai={{ canAsk: can('lookup:fetch'), busy: !!aiNow?.busy, note: aiNow?.note ?? '', result: aiNow?.res ?? null, ask: askDwAi }} /> : null
   const outside = <>
     <NewsSection news={news} nums={storyNums} tag={tag} relevant={relevant} />
+    <MentionsSection mentions={mentions} nums={storyNums} tag={tag} relevant={relevant} />
     <RelatedSection related={related} nums={storyNums} tag={tag} relevant={relevant} onSearched={reloadRelated}
       canSearch={can('lookup:fetch') && torOn} />
   </>
@@ -163,6 +167,8 @@ export default function Lookup() {
       {result && !c && <Alert severity={result.status === 'not_found' ? 'warning' : 'info'}>{result.message}</Alert>}
 
       {freeText && story}
+      {freeText && story && <SearchDownload snapshot={{ q, mode: 'free', reports, total: result?.report_total ?? reports.length, hasMatches: !!result?.matches?.length,
+        dw, news, mentions, related, nums: storyNums, ai: aiNow?.res ?? null }} />}
 
       {result?.matches && result.matches.length > 0 && !c && (
         <Section title={`Matches for "${q}"`}>

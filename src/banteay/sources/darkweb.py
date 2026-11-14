@@ -580,8 +580,73 @@ def match_kind(query: str, query_type: str, title: str, url: str, snippet: str =
         return "exact" if re.search(rf"(?<![a-z0-9\-]){value}(?![a-z0-9\-])", doc.lower()) else "none"
     if query_type == "btc_address":
         return "exact" if re.search(rf"(?<![A-Za-z0-9]){re.escape(query.strip())}(?![A-Za-z0-9])", doc) else "none"
-    share = relevance(query, title, url, snippet)
-    return "exact" if share == 1 else "partial" if share > 0 else "none"
+    return _keyword_match(query, title, url, snippet)
+
+
+#: Words that describe a kind of page, not what it is about. Every leak forum and Telegram promo says
+#: "databreach", so a page that matches only these is not a result for "CADT databreach" (measured 2026-11-14:
+#: the top hits of `cadt databreach` were Telegram and doxx pages, none mentioning CADT). When a query has other
+#: words these never make a match alone; a query made only of them is read as before.
+GENERIC_TERMS: frozenset[str] = frozenset({
+    "breach", "breaches", "breached", "databreach", "databreaches", "leak", "leaks", "leaked", "leaking", "hack",
+    "hacked", "hacking", "hacker", "hackers", "dump", "dumps", "dumped", "database", "databases", "data", "stolen",
+    "exposed", "exposure", "compromised", "compromise", "ransomware", "malware", "attack", "attacks", "cyberattack",
+    "cyber", "incident", "combolist", "download", "free", "news", "info", "gang", "group",
+})
+
+
+#: A generic word in a query stands for a kind of event, not that exact word: a page that says "breached", "leaked" or "dump" is
+#: about a "databreach" (measured 2026-11-14: two posts reporting that CADT was "Allegedly Breached via RCE" and a 5.8 GB "data dump"
+#: ranked below four unrelated pages, because neither says the literal word). Families are small on purpose: words that name the
+#: same event, not words that merely often appear with it.
+_FAMILIES: tuple[frozenset[str], ...] = (
+    frozenset({"breach", "breaches", "breached", "databreach", "databreaches", "leak", "leaks", "leaked", "leaking", "hack", "hacked",
+               "hacking", "hacker", "hackers", "dump", "dumps", "dumped", "stolen", "exposed", "exposure", "compromised", "compromise",
+               "exfiltrated", "exfiltration", "intrusion", "incident", "incidents", "cyberattack", "cyberattacks"}),
+    frozenset({"ransomware", "ransom", "extortion", "extorted"}),
+)
+
+
+def _family_of(term: str) -> frozenset[str]:
+    for family in _FAMILIES:
+        if term in family:
+            return family
+    return frozenset({term})
+
+
+def _term_pattern(term: str) -> re.Pattern[str]:
+    """A whole word, with its plural either way: `shinyhunter` is in `ShinyHunters`, `philippines` in `Philippine`;
+    `sec` is not in `security` or `second`."""
+    forms = {term}
+    if len(term) > 4 and term.endswith("s") and not term.endswith("ss"):
+        forms.add(term[:-1])                      # philippines -> philippine
+        if term.endswith("es") and len(term) > 5:
+            forms.add(term[:-2])                  # databreaches -> databreach
+    alternatives = "|".join(re.escape(f) for f in sorted(forms, key=len, reverse=True))
+    return re.compile(rf"(?<![a-z0-9])(?:{alternatives})(?:s|es)?(?![a-z0-9])")
+
+
+def _keyword_match(query: str, title: str, url: str, snippet: str) -> str:
+    """`exact`: every word of the query appears as a whole word. `partial`: the page is about the query's specific
+    words (not only its generic ones, `GENERIC_TERMS`) and, when there are several specific words, at least two of
+    THEM appear - "Philippines" alone is a travel page, and "SEC" + "leaking" is a Kerala hacker group, not the
+    Philippine SEC (measured 2026-11-14). Otherwise `none`."""
+    terms = _query_terms(query)
+    if not terms:
+        return "none"
+    doc = _doc_text(title, url, snippet)
+    # a generic word is found by any word of its family ("databreach" by "breached"); a specific word only by itself
+    found = {t for t in terms if any(_term_pattern(w).search(doc) for w in (_family_of(t) if t in GENERIC_TERMS else {t}))}
+    if found == terms:
+        return "exact"
+    subject = terms - GENERIC_TERMS
+    if not subject:                       # only generic words: any of them is all there is to go on
+        return "partial" if found else "none"
+    if not found & subject:
+        return "none"
+    if len(subject) > 1 and len(found & subject) < 2:    # a generic word does not make up the second one (it matches everything)
+        return "none"
+    return "partial"
 
 
 _MATCH_ORDER = {"exact": 0, "partial": 1, "none": 2}

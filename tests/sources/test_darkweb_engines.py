@@ -505,6 +505,45 @@ def test_match_kind(query, qtype, title, url, snippet, expected):
     assert dw.match_kind(query, qtype, title, url, snippet) == expected
 
 
+# Titles and queries measured 2026-11-14 (stored searches 13-18): a generic word ("databreach") matched every
+# leak-forum and Telegram promo, and "sec" matched "op-sec" and "security".
+@pytest.mark.parametrize("query,title,snippet,expected", [
+    # only the generic word: not a result for CADT / the Philippine SEC
+    ("cadt databreach", "⭐⭐⭐TELEGRAM FREE DATABREACH SEARCHES - DOXX ANYONE!⭐⭐⭐", "search databreaches, info leaks", "none"),
+    ("cadt databreach", "361M telegram combolis or gen/2026 ig databreach? • Dark Hacker Zone", "", "none"),
+    ("philippines sec databreach", "How can I reach and download databreach from wattpad at 2020?", "", "none"),
+    # one of two specific words alone is not enough either
+    ("philippines sec databreach", "Philippines - BBC Sport", "Death toll from Philippines ferry fire", "none"),
+    ("philippines sec databreach", "Netflix/Op-sec-ads: Op sec ads to promote good opsec", "", "none"),
+    ("philippines sec databreach", "Grayscale wins its lawsuit against the SEC", "", "none"),
+    # the specific word is there: a result, exact when everything is
+    ("cadt databreach", "CADT databreach claimed by a ransomware group", "", "exact"),
+    ("cadt databreach", "CADT staff portal", "", "partial"),
+    ("philippines sec databreach", "Philippines SEC databreach: 2M records", "", "exact"),
+    ("philippines sec databreach", "Philippine SEC leak", "", "exact"),      # singular; "leak" is the same event as "databreach"
+    ("philippines sec databreach", "Philippines databreach sale", "", "none"),                     # one specific word + the generic one
+    ("philippines sec databreach", "SEC Philippines advisory on the new filing rules", "", "partial"),   # both specific words
+    # 2026-11-14: one specific word plus a word of the breach family is still a namesake, not the Philippine SEC
+    ("philippines sec databreach", "GHOST SEC - Kerala Data Leaking Network", "40TB+ exclusive Kerala leaked content", "none"),
+    ("philippines sec databreach", "US SEC Approves Wall Street Data Breach Reporting Regs", "", "none"),
+    ("philippines sec databreach", "SEC Transfers Green Equity Label Accreditation to PSE", "", "none"),
+    # the SEC's own advisory calls it a "data security incident": the same event as a "databreach"
+    ("philippines sec databreach", "SEC Philippines on X: Advisory on Data Security Incident", "the Securities and Exchange Commission (SEC) became aware of reports", "exact"),
+    # whole words: "sec" is not in "security" or "second"
+    ("sec", "Security tips", "second thoughts", "none"),
+    ("sec", "SEC filing pre-release", "", "exact"),
+    # a query made only of generic words is read as before
+    ("data breach", "Breach Bound", "", "partial"),
+    ("ransomware", "Ransomware gang list", "", "exact"),
+    # plurals either way
+    ("shinyhunter", "ShinyHunters leak", "", "exact"),
+    ("qilin ransomware", "Qilin blog", "", "partial"),
+    ("qilin ransomware", "Ransomware as a service", "", "none"),
+])
+def test_a_generic_word_or_half_an_entity_is_not_a_result(query, title, snippet, expected):
+    assert dw.match_kind(query, "keyword", title, "http://a.onion/", snippet) == expected
+
+
 def test_results_that_mention_the_query_come_first_then_independent_agreement():
     hits, _ = dw.merge_hits([
         ("Ahmia", [dw.Found("Hosting", "http://h.onion", "cheap hosting"), dw.Found("Leak about LockBit", "http://l.onion", "")]),
@@ -539,3 +578,22 @@ def test_inactive_engines_are_not_asked_unless_named():
 def test_duckduckgo_is_asked_through_its_plain_html_page():
     """Its .onion front page is JavaScript only (measured: the word searched appears only inside <script>)."""
     assert "/html/?q=" in dict(dw.ENGINES)["DuckDuckGo-Tor"]
+
+
+# 2026-11-14, `cadt databreach` on the open web: the two real reports never say "databreach", the namesakes never say anything about one.
+@pytest.mark.parametrize("title,snippet,expected", [
+    ("The Threat Wire on X: \"Cambodia's CADT and IDT Systems ...", "CADT and IDT Systems Allegedly Breached via RCE Threat actor", "exact"),
+    ("VECERT Analyzer on X: ALLEGED ...", "alleged exfiltration of a 5.8-gigabyte data dump belonging to the Cambodia Academy (CADT)", "exact"),
+    ("Telegram: View @cadt_official", "CADT is striving to be a national flagship research and education institution", "partial"),
+    ("CADT confessions - Facebook", "There is no refuge from confession but suicide", "partial"),
+    ("CAD+T Solutions | Ansfelden", "cadt-solutions events training", "partial"),
+    ("Telegram: View @databreach", "free databreach searches", "none"),
+])
+def test_a_report_of_the_event_matches_even_without_the_literal_word(title, snippet, expected):
+    assert dw.match_kind("cadt databreach", "keyword", title, "http://a.example/", snippet) == expected
+
+
+def test_a_generic_word_family_does_not_make_unrelated_words_match():
+    assert dw.match_kind("qilin ransomware", "keyword", "Qilin breach claimed", "http://a.onion/", "") == "partial"   # breach is not ransomware
+    assert dw.match_kind("qilin ransomware", "keyword", "Qilin extortion site", "http://a.onion/", "") == "exact"
+    assert dw.match_kind("cadt databreach", "keyword", "CADT breakfast menu", "http://a.onion/", "") == "partial"     # whole words only

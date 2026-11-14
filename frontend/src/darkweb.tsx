@@ -196,7 +196,7 @@ export function DarkwebPanel({ q, numberFrom, numberTag = '', onView, relevant }
 
 const MATCH_HELP: Record<string, string> = {
   exact: 'The title, address or description contains what you searched.',
-  partial: 'Some of the words you searched appear; not all.',
+  partial: 'Some of the words you searched appear, including a specific one (not only "databreach", "leak" and the like); not all.',
 }
 
 export function HitRow({ h, n, i, mark, refKey, tag }: {

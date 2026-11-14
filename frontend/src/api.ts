@@ -179,10 +179,35 @@ export interface DarkwebView {
 }
 
 /** News headlines for a query (ADR 0052): a publisher's claim, not evidence. `searched` is the exact text sent. */
-export interface NewsItem { key: string; title: string; publisher: string; url: string; published_at: string | null }
+/** `match`: does the headline mention the search (a keyword search only; Google News matches on any one word). `listed`: not judged. */
+export interface NewsItem { key: string; title: string; publisher: string; url: string; published_at: string | null
+  match: 'exact' | 'partial' | 'none' | 'listed' }
 export interface NewsView {
   status: 'served' | 'fetched' | 'off' | 'unsupported' | 'error' | 'none'; message: string; searched: string
   items: NewsItem[]; fetched_at: string | null
+}
+/** Open-web mentions (ADR 0058): GitHub, Telegram, telegra.ph, X, Facebook, Hudson Rock. Someone's claim, not evidence.
+ *  `providers` says, for each place, whether it answered and why not (no key, no channels listed, rate limited). */
+export interface MentionItem {
+  key: string; source: string; place: string; title: string; url: string; snippet: string
+  /** exact: mentions all of it; partial: a specific word; listed: the platform's own search matched it, its text does not show where */
+  match: 'exact' | 'partial' | 'listed'; published_at: string | null
+}
+export interface MentionProvider {
+  name: string; status: 'ok' | 'no_key' | 'not_configured' | 'rate_limited' | 'skipped' | 'error'; count: number; message: string
+}
+export interface MentionsView {
+  status: 'served' | 'fetched' | 'off' | 'unsupported' | 'error' | 'none'; message: string; searched: string
+  providers: MentionProvider[]; items: MentionItem[]; fetched_at: string | null
+}
+/** What sits under SearXNG (GET /mentions/searxng, ADR 0058): the places it is asked about (each can be switched off by an admin)
+ *  and the engines it asks, read from the running SearXNG. Nothing is searched to produce it. */
+export interface SearxngPlace { name: string; operator: string; hosts: string[]; enabled: boolean }
+export interface SearxngEngine { name: string; enabled: boolean; categories: string[] }
+export interface SearxngTree {
+  enabled: boolean; configured: boolean; error: string
+  /** A BRAVE_API_KEY is set, so Brave answers for the places and SearXNG is not asked */
+  brave_instead: boolean; places: SearxngPlace[]; engines: SearxngEngine[]
 }
 /** What the database holds about the parent organisation of a sub-domain (GET /related): stored, nothing is sent. */
 export interface RelatedLink { key: string; url: string; title: string; host: string; is_onion: boolean; snippet: string
@@ -196,9 +221,12 @@ export interface Related {
  *  (`hit:<n>`) are indexes into the links as the page orders them (mentions first). Anything but `ok`: keep the rules' summary. */
 export interface DarkwebAi {
   status: 'ok' | 'no_key' | 'refused' | 'invalid' | 'error' | 'off' | 'none' | 'unsupported'
-  /** ids of the items judged to be about the search: `hit:<n>`, `news:<key>`, `link:<key>`, `report:<id>` */
+  /** ids of the items judged to be about the search: `hit:<n>`, `news:<key>`, `mention:<key>`, `link:<key>`, `report:<id>` */
   message: string; model: string; summary: string; relevant: string[]; sent: number; dropped: string[]
   findings: { kind: string; text: string; evidence: string[] }[]
+  /** A short narrative in the order things happened, and the claims items date (oldest first); every entry cites what was sent. */
+  story: { text: string; evidence: string[] }[]
+  timeline: { date: string; text: string; evidence: string[] }[]
 }
 
 export interface Assessment {

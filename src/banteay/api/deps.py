@@ -104,6 +104,8 @@ class ApiContext:
     darkweb_searcher: Any = None
     #: Tests put a fake news search here (ADR 0052); None means the real one.
     news_searcher: Any = None
+    #: Tests put a fake open-web mentions search here (ADR 0058); None means the real one.
+    mentions_searcher: Any = None
     #: Starts looking up a stored batch without blocking the request. Tests swap in a synchronous one.
     start_batch: Callable[[ApiContext, int], None] = _run_batch_in_thread
 

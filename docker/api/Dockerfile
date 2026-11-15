@@ -1,7 +1,8 @@
 # The backend: FastAPI, the feed scheduler, and the migration runner (ADR 0048).
 # Build context is the repo root (see docker-compose.yml). Not a production hardening exercise:
 # it runs as a non-root user and holds no secrets (configuration comes from the environment).
-FROM python:3.12-slim
+# Alpine (musl) base: every dependency installs from a ready-made wheel, so no compiler is needed (checked 2026-11-15).
+FROM python:3.13-alpine
 
 ENV PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
 
@@ -17,7 +18,7 @@ COPY db ./db
 COPY data ./data
 COPY docker/api/entrypoint.sh /usr/local/bin/banteay-entrypoint
 RUN chmod +x /usr/local/bin/banteay-entrypoint \
- && useradd --system --no-create-home banteay \
+ && adduser -S -H -D banteay \
  && chown -R banteay /app
 USER banteay
 

@@ -7,7 +7,8 @@ RUN npm ci
 COPY frontend ./
 RUN npm run build
 
-FROM nginx:1.29-alpine
+# nginx's stable series (1.30); the floating `nginx:alpine` is the mainline (1.31). 1.29 is no longer updated.
+FROM nginx:1.30-alpine
 COPY docker/ui/nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /app/dist /usr/share/nginx/html
 EXPOSE 80

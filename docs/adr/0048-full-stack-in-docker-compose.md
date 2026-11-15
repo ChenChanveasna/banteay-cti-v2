@@ -14,7 +14,7 @@ anywhere else, or giving it to someone without Python and Node, meant installing
    (`dperson/torproxy`), `api` (the backend) and `ui` (the frontend). `api` and `ui` are under the compose
    profile `app`, so `make db-up` and `make tor-up` start exactly what they started before and the local-process
    workflow is unchanged. `make up` (= `docker compose --profile app up -d --build`) starts all four.
-2. **`api`** (`docker/api/Dockerfile`, `python:3.12-slim`): editable install under `/app`, because the code finds
+2. **`api`** (`docker/api/Dockerfile`, `python:3.13-alpine`, see the addendum of 2026-11-15): editable install under `/app`, because the code finds
    `db/migrations`, `data/` and `.env` relative to its source tree (`config.REPO_ROOT`); a copy into
    site-packages would break all three. It runs as a non-root user. The entrypoint applies pending migrations
    and then runs `banteay serve --host 0.0.0.0`; a migration that fails stops the container, so a broken schema is
@@ -49,3 +49,17 @@ anywhere else, or giving it to someone without Python and Node, meant installing
 * Not built: hot reload in containers (the local-process workflow is that), TLS (nginx listens on plain HTTP on
   localhost), a production database password, pinned image digests, or a separate scheduler container (the feed
   scheduler runs inside `api`, as it does locally; several servers are safe because a tick holds a lock).
+
+## Addendum (2026-11-15): Alpine base images
+
+* **`api` moves from `python:3.12-slim` (Debian) to `python:3.13-alpine`**; `ui` already built with `node:24-alpine` and served with nginx on Alpine, so
+  the `ui` change is only the nginx tag, `1.29-alpine` (a branch that is no longer updated) to **`1.30-alpine`** (nginx's stable series; the floating
+  `nginx:alpine` is the 1.31 mainline). Node stays on 24, the long-term-support line; 25 is a short-lived "current" release. The database image is unchanged.
+* **Why it is safe:** every backend dependency (psycopg2-binary, bcrypt, pydantic-core, simplejson, stix2...) installs from a ready-made musl wheel, so there is
+  no compiler or build stage. The entrypoint is POSIX `sh` (busybox). The non-root user is made with `adduser -S -H -D` instead of `useradd`.
+* **Measured 2026-11-15:** `api` 303 MB -> 190 MB; `ui` unchanged at about 97 MB. The full test suite was run **on Alpine** (Python 3.13, musl) against the test database.
+  A copy of the new `api` booted next to the live one (scheduler off): migrations a no-op, `/api/v1/health` reports the database ok, `/api/docs` 200, a lookup without a
+  token 401; inside it bcrypt, the database driver, outbound DNS and TLS (GitHub, Google News), the internal `searxng` name, the open-web search and both
+  exports all worked.
+* **Cost:** musl is not glibc. A future dependency that ships only glibc (manylinux) wheels would need a build stage with a compiler, or a return to a Debian base.
+  Rolling back is one tag: the previous images were kept as `banteay-api:pre-alpine` and `banteay-ui:pre-alpine`.

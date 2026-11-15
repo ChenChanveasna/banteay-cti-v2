@@ -195,3 +195,57 @@ def test_engine_health_is_readable_by_a_viewer_and_sends_nothing(team: Api):
     assert rows["Torgol"]["active"] is False
     assert team.ctx.darkweb_searcher.asked == ["keyword:shinyhunters"]     # only the search itself asked Tor
     assert team.as_("vic").get("/api/v1/darkweb/engines", params={"days": 0}).status_code == 422
+
+
+# ------------------------------------------------------------------ the AI reading of the links (ADR 0051)
+@pytest.fixture
+def model(monkeypatch: pytest.MonkeyPatch) -> list[dict]:
+    """DeepSeek on a mock transport; answers about the one stored link."""
+    import json
+
+    import httpx
+
+    from banteay.api.routes import darkweb as route
+    from banteay.pipeline import darkweb_llm as dl
+
+    calls: list[dict] = []
+    answer = {"summary": "A page lists ShinyHunters leak material.", "relevant": ["hit:0"],
+              "findings": [{"kind": "fact", "text": "A page titled ShinyHunters leak is listed.", "evidence": ["hit:0"]}]}
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        calls.append(json.loads(request.content))
+        return httpx.Response(200, json={"model": "deepseek-flash", "choices": [
+            {"finish_reason": "stop", "message": {"role": "assistant", "content": json.dumps(answer)}}]})
+
+    client = httpx.Client(transport=httpx.MockTransport(handle))
+    real = dl.summarise_links
+    monkeypatch.setattr(route.darkweb_llm, "summarise_links", lambda q, hits, **kw: real(q, hits, client=client, **kw))
+    dl._CACHE.clear()
+    return calls
+
+
+def test_an_analyst_gets_the_reading_of_the_stored_links_and_it_is_audited(team: Api, model: list[dict]):
+    switch(team, True)
+    search(team, "ana")
+    r = team.as_("ana").post("/api/v1/darkweb/summary", json={"q": "ShinyHunters"})
+    body = r.json()
+    assert r.status_code == 200 and body["status"] == "ok" and body["relevant"] == ["hit:0"] and body["sent"] == 1
+    sent = model[0]["messages"][1]["content"]
+    assert "ShinyHunters leak" in sent and "onion" not in sent.replace("an .onion site", "")    # the title, never the address
+    row = team.db.scalars(select(AuditLog).where(AuditLog.action == "darkweb.llm")).one()
+    assert row.username == "ana" and row.outcome == "ok" and row.detail["links_sent"] == 1
+
+
+def test_a_viewer_cannot_send_links_to_the_model_and_nothing_is_sent(team: Api, model: list[dict]):
+    switch(team, True)
+    search(team, "ana")
+    assert team.as_("vic").post("/api/v1/darkweb/summary", json={"q": "ShinyHunters"}).status_code == 403
+    assert model == []
+
+
+def test_with_the_admin_switch_off_or_nothing_stored_the_model_is_not_asked(team: Api, model: list[dict]):
+    r = team.as_("ana").post("/api/v1/darkweb/summary", json={"q": "ShinyHunters"})
+    assert r.json()["status"] == "refused" and model == []             # master switch off: no stored link is read
+    switch(team, True)
+    r = team.as_("ana").post("/api/v1/darkweb/summary", json={"q": "lockbit"})
+    assert r.json()["status"] == "refused" and model == []             # nothing stored or held for it

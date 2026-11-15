@@ -1,0 +1,45 @@
+# SearXNG for the open-web search (ADR 0058): a private metasearch engine, reachable only from the api container at
+# http://searxng:8080. Everything not stated here is SearXNG's default.
+use_default_settings:
+  engines:
+    # Only general web search engines: this is for `site:` searches of public pages. (Wikipedia, Wikidata and OpenStreetMap refuse to
+    # load without a contact address, and the rest add requests to services that have nothing to do with this.)
+    keep_only: [google, bing, duckduckgo, brave, qwant, yahoo, yandex, yep, mwmbl]
+
+server:
+  # Not published and nobody but the api calls it: no bot limiter, no public-instance behaviour.
+  limiter: false
+  public_instance: false
+  image_proxy: false
+  # The real value comes from SEARXNG_SECRET (docker-compose.yml); this only has to not be the shipped default.
+  secret_key: "replaced-by-SEARXNG_SECRET"
+
+search:
+  safe_search: 2
+  default_lang: en
+  # json is what the api asks for; html lets `docker compose exec` / a browser on the compose network check a query by hand.
+  formats: [html, json]
+
+outgoing:
+  # An engine that is slow is reported as unresponsive rather than holding the search up (the api waits 20 s per place).
+  request_timeout: 6.0
+  max_request_timeout: 10.0
+
+# SearXNG ships google, bing, qwant and yahoo switched off; they are switched on here so the engines this stack asks are a recorded
+# choice, not a default that can change under it. Any of them may refuse this machine (CAPTCHA, rate limit): the admin tree and each
+# search report which did not answer. To stop asking one, delete its block (or set disabled: true) and recreate the container.
+engines:
+  - name: google
+    disabled: false
+  - name: bing
+    disabled: false
+  - name: qwant
+    disabled: false
+  - name: yahoo
+    disabled: false
+  - name: yandex
+    disabled: false
+  - name: yep
+    disabled: false
+  - name: mwmbl
+    disabled: false

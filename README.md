@@ -43,7 +43,9 @@ make check      # run the data-integrity checks against the live database
 make serve      # the HTTP API on 127.0.0.1:8000
 make ui         # the web UI on http://localhost:5173 (Node.js + npm needed)
 make tor-up     # optional: Tor proxy for the dark-web search (ADR 0045); see RUN.md
-make up         # or: everything in containers (db, tor, api, ui) on http://localhost:8080 (ADR 0048)
+make seed       # optional: synthetic [DEMO] data for "Krybit ransomware" and "Microsoft outage" (ADR 0054)
+make demo-up    # optional: a separate demo instance on its own database (http://127.0.0.1:8081); make demo-seed fills it (ADR 0055)
+docker compose up -d --build   # or: everything in containers (db, tor, api, ui) (ADR 0048, 0053; no host port, see RUN.md)
 ```
 
 `make help` lists every target. `scripts/banteay.sh` starts or stops the whole stack in one command
@@ -60,29 +62,52 @@ src/banteay/
 │   ├── patterns.py          every regex and vocabulary list, in one place
 │   ├── normalise.py         canonicalisation - the deduplication guarantee
 │   ├── detect.py            classification; the RULES order IS the algorithm
-│   └── extract.py           pulling indicators out of report prose
-├── db/             LAYER 1  schema mirror, migration runner, sessions
+│   ├── extract.py           pulling indicators out of report prose
+│   ├── entities.py          entity identity: how an entity's lookup_key is built
+│   ├── domains.py           registrable / parent domain of a sub-domain
+│   ├── scope.py             outbound scope: may an indicator be sent to a third party?
+│   └── tlds.py              the IANA TLD list extraction accepts (ADR 0008)
+├── db/             LAYER 1  schema mirror (models.py), migration runner, sessions
 ├── repository/     LAYER 2  the ONLY code that writes to the database
 │   ├── graph.py             nodes, observables, entities, relationships
 │   ├── observations.py      append-only source answers  (FIX 1)
 │   ├── facts.py             typed, merged fact tables   (FIX 2)
-│   ├── jobs.py              one job model for every kind of work
-│   └── sources.py           source catalogue
+│   ├── jobs.py, schedules.py, expansions.py   work, scheduled searches, relation expansion
+│   ├── annotations.py, users.py, alert_chats.py   analyst notes/verdicts, accounts, Telegram chats
+│   ├── darkweb.py           dark-web searches and hits (never evidence, ADR 0045)
+│   └── sources.py, health.py, reports.py, search.py, browse.py, reads.py, neighbourhood.py
 ├── validation/              contracts (at the boundary) + checks (at rest)
-├── sources/        LAYER 3  adapters                      [next]
-├── pipeline/       LAYER 4  orchestration                 [next]
+├── sources/        LAYER 3  one adapter per external source; fetch + parse, never raises
+│   ├── base.py              SourceSpec, precheck, fetch helpers
+│   ├── virustotal, abuseipdb, otx, nvd, epss, kev, rdap, crtsh, internetdb, urlscan
+│   ├── abusech.py + threatfox, urlhaus, malwarebazaar    (one abuse.ch Auth-Key)
+│   ├── attack.py, rss.py, catalogue.py                   ATT&CK, feeds, source catalogue
+│   └── darkweb.py, news.py  NOT evidence adapters (ADR 0045, 0052)
+├── pipeline/       LAYER 4  lookup fan-out, expansion, quota, aggregate/scoring, casefile,
+│                            batch, feeds, scheduling, stix/markdown export, llm, passages
+├── api/            LAYER 5  FastAPI app (app.py, deps.py, security.py) + routes/ per area
+├── alerts/                  Telegram alerts from scheduled searches (rules, messages, telegram)
+├── cli.py                   the `banteay` command; mirrors most features
 └── config.py                settings; `secret()` is the only key accessor
 
-db/migrations/      canonical schema. The SQL is the specification.
+frontend/src/       React/Vite/TypeScript UI; pages/ has one screen per API area
+db/migrations/      canonical schema (001-018). The SQL is the specification.
+docker/             api, ui and tor images; docker-compose.yml starts db, tor, api, ui
+scripts/            banteay.sh (whole stack), record_golden.py, build_*.py (bundled data), check_tor.py
+data/               bundled reference data: attack, rdap, warninglists
 tests/
 ├── unit/           pure, milliseconds, no I/O            (-m unit)
 ├── contracts/      source payload shapes, golden files   (-m contract)
-└── integrity/      invariants against a real database    (-m db)
-docs/               build order, schema rationale, ADRs
+├── sources/, pipeline/, api/   adapters, orchestration and routes
+├── fuzz/           property-based tests                  (-m fuzz)
+├── integrity/      invariants against a real database    (-m db)
+└── fixtures/       recorded payloads (golden/) and sample case files
+docs/               00-BUILD-ORDER, 02-schema, 03-roadmap, and 57 ADRs in adr/
+RUN.md              running the stack day to day
 ```
 
-**The layering rule:** a layer may import the ones above it in that list,
-never the ones below. Layer 0 imports nothing from the project at all, which
+**The layering rule:** a layer imports only layers *below* it (lower numbers),
+never one above. Layer 0 imports nothing from the project at all, which
 is why it can be tested exhaustively without a fixture in sight.
 
 ---

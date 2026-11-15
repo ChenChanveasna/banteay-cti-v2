@@ -98,8 +98,12 @@ _REPORT_SORT = {"newest": "r.published_at DESC NULLS LAST, r.id DESC",
 def list_reports(session: Session, *, q: str | None = None, source: str | None = None,
                  since: dt.datetime | None = None, until: dt.datetime | None = None,
                  has_indicators: bool | None = None, sort: str = "newest", node_id: int | None = None,
+                 contains: str | None = None, org_word: str | None = None, incident: str | None = None,
                  limit: int = 50, offset: int = 0) -> Page:
     """Feed reports (RSS posts, advisories), newest first. `q` searches title and summary by words.
+    `contains` matches the exact text anywhere in the title or summary (a domain: `dotr.gov.ph`, which full-text
+    search splits and which must also find `hris.dotr.gov.ph`). With `org_word` and `incident` (a regex), a text that
+    names the organisation as a whole word AND uses incident wording matches too: stories say "DOTr", not the domain.
 
     A single plain word also matches as a word PREFIX: ransomware trackers name groups `Lockbit5`,
     which full-text search treats as a different word from `lockbit`, so "LockBit" found nothing."""
@@ -112,6 +116,13 @@ def list_reports(session: Session, *, q: str | None = None, source: str | None =
                  else "websearch_to_tsquery('english', :q)")
         where.append(f"to_tsvector('english', r.title || ' ' || r.summary) @@ {query}")
         params["q"] = term
+    if (needle := _term(contains)) is not None:
+        clause = "r.title ILIKE :contains OR r.summary ILIKE :contains"
+        if org_word and incident:
+            clause += " OR ((r.title || ' ' || r.summary) ~* :org_re AND (r.title || ' ' || r.summary) ~* :incident_re)"
+            params["org_re"], params["incident_re"] = r"\m" + re.escape(org_word) + r"\M", incident
+        where.append(f"({clause})")
+        params["contains"] = "%" + needle.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
     if source:
         where.append("s.slug = :source")
         params["source"] = source
@@ -319,7 +330,7 @@ def dashboard_counts(session: Session, *, now: dt.datetime) -> dict[str, Any]:
           (SELECT count(*) FROM intel_reports)                                      AS reports,
           (SELECT count(*) FROM intel_reports WHERE published_at >= CAST(:now AS timestamptz) - interval '7 days') AS reports_7d,
           (SELECT count(*) FROM relationships)                                      AS relationships,
-          (SELECT count(*) FROM jobs WHERE kind = 'lookup' AND started_at >= CAST(:now AS timestamptz) - interval '1 day') AS lookups_24h
+          (SELECT count(*) FROM jobs WHERE kind = 'lookup' AND parameters->>'purpose' IS NULL AND started_at >= CAST(:now AS timestamptz) - interval '1 day') AS lookups_24h
         """), {"now": now}).mappings().one()
     return {k: int(v) for k, v in row.items()}
 

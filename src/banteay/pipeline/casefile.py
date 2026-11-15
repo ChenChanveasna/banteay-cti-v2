@@ -45,7 +45,6 @@ from ..repository.reads import (
     reports_for_node,
 )
 from .aggregate import CONTEXT_ONLY, Aggregate, Opinion, aggregate, benign_context_from
-from .hunt import hunts_for_node
 from .registry import default_adapters
 from .warninglists import is_counterweight, listings
 
@@ -157,8 +156,6 @@ class CaseFile:
     warninglists: list[dict[str, Any]] = field(default_factory=list)
     #: The team's own word: current analyst `verdict` (or None), its `history`, `notes`, `tags`.
     analyst: dict[str, Any] = field(default_factory=dict)
-    #: Retro-hunts that found this indicator in one of our own logs (ADR 0033), newest first.
-    hunts: list[dict[str, Any]] = field(default_factory=list)
 
     def as_dict(self) -> dict[str, Any]:
         """A JSON-safe dict (datetimes -> ISO strings): what an API would return."""
@@ -170,7 +167,7 @@ class CaseFile:
             "last_analysed_at": self.last_analysed_at, "data_age_seconds": self.data_age_seconds,
             "stale": self.stale, "refresh": self.refresh.as_dict(), "last_job": self.last_job,
             "generated_at": self.generated_at, "entity": self.entity, "host": self.host,
-            "warninglists": self.warninglists, "analyst": self.analyst, "hunts": self.hunts,
+            "warninglists": self.warninglists, "analyst": self.analyst,
         })
 
 
@@ -261,7 +258,6 @@ def build_casefile(
         aggregate=aggregate(opinions, report_publishers(session, node_id), [x for x in listed if is_counterweight(x)],
                             now=now, ioc_type=indicator.type.value),
         sources=lines, warninglists=listed, analyst=annotations_for(session, node_id),
-        hunts=hunts_for_node(session, node_id),
         facts=get_facts(session, node_id=node_id, ioc_type=indicator.type.value), edges=edges, entities=entities,
         reports=reports_for_node(session, node_id, limit=10), report_count=report_count(session, node_id),
         last_analysed_at=latest,

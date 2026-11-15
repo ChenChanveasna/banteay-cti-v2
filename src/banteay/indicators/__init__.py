@@ -16,6 +16,7 @@ refactor.
 """
 
 from .detect import DETECTION_ORDER, RULES, Rule, detect, domain_reading
+from .domains import organisation_label, parent_domain, registrable_domain
 from .entities import (
     entity_lookup_key,
     name_match_key,
@@ -93,8 +94,11 @@ __all__ = [
     "normalise_ip",
     "normalise_rel_type",
     "normalise_url",
+    "organisation_label",
     "outbound_block_reason",
+    "parent_domain",
     "ransomware_group_key",
     "refang",
+    "registrable_domain",
     "url_host",
 ]

@@ -69,3 +69,22 @@ each, and OnionLand and TheDeepSearches put ads among their results (`/ads/click
   while others answered.
 * Not built: showing results as they arrive (still one answer after the slowest engine), cross-linking with the
   ransomware.live / RansomLook victim data, per-engine on/off switches for admins.
+
+## Addendum (2026-11-14): generic words and half an entity are not a match
+
+Stored searches showed `cadt databreach` and `philippines sec databreach` ranking Telegram promos, doxx pages and
+leak-forum posts as matches: the engines list a page for any one word, and a keyword was `partial` when any query
+word appeared as a substring, so "databreach" (on nearly every such page) matched, and `sec` matched "op-sec" and
+"security". Of 11 and 74 stored hits, 8 and 29 counted as matches; none was about CADT or the Philippine SEC.
+`match_kind` for a keyword now reads:
+
+* **Whole words** (a plural either way is the same word: `shinyhunter` / `ShinyHunters`), not substrings.
+* **Generic words** (`GENERIC_TERMS`: breach, databreach, leak, hack, dump, database, ransomware, malware, ...)
+  never make a match alone: a page with only those is `none`, folded away, and not sent to the AI reading (ADR 0051).
+  A query made only of generic words is read as before.
+* **Several specific words** (`philippines`, `sec`): `partial` needs at least two of the query's words, so a travel
+  page that says "Philippines" is not a result for the Philippine SEC. `exact` is still every word.
+
+Hits are scored when read, so stored searches improve without being searched again. Nothing is dropped: the
+engines' other links stay under "N other links the engines listed". Limit: the engines still return those links;
+this decides what is shown first and what the AI reads, not what is fetched.

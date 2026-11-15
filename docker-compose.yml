@@ -1,25 +1,33 @@
-# Four separate services, each in its own container (ADR 0048):
+# One file runs the whole stack (ADR 0048, ADR 0053): `docker compose up -d --build`, nothing else needed.
 #
-#   db   PostgreSQL + pgvector         always part of the dev loop (`make db-up`)
-#   tor  Tor SOCKS proxy               optional, for the dark-web search (`make tor-up`)
-#   api  the backend (FastAPI)         profile "app"
-#   ui   the frontend (nginx)          profile "app"
+#   db   PostgreSQL + pgvector         127.0.0.1:5433
+#   tor  Tor SOCKS proxy               optional, for the dark-web search
+#   api  the backend (FastAPI)         builds / checks the schema on start, then serves
+#   ui   the frontend (nginx)          http://ui:80 inside the compose network; NO host port (see below)
 #
-# Two ways to work, which share one database:
-#   * the edit-save-test loop: only `db` (and `tor`) in Docker, the backend and frontend as local
-#     processes with autoreload (`make db-up`, `make serve`, `make ui`);
-#   * everything in containers: `make up` (= `docker compose --profile app up -d --build`), then open
-#     http://localhost:8080.
-# Nothing here is a production deployment: the database password is a development default.
+# First admin:  docker compose exec api banteay user create alice --role admin
+# Settings come from .env (copy .env.example): compose reads it for the ${...} values below, and the api
+# container also receives it, so API keys and BANTEAY_DB_ON_MISMATCH are set there.
+#
+# Developing instead? Start only what you need and run the backend and frontend as local processes with
+# autoreload: `make db-up`, `make serve`, `make ui` (the Makefile is optional, a convenience for that loop).
+# On a server (EC2): set a real POSTGRES_PASSWORD and BANTEAY_SECRET_KEY in .env. Only the database is published
+# (127.0.0.1:5433, this machine only); api and ui publish nothing. Put a Cloudflare tunnel in this same compose
+# network `banteay-net` (the `tunnel` service below) and point it at http://ui:80 (the Docker DNS name): ui serves the
+# frontend and forwards /api to api:8000, so the browser sees one origin. Cloudflare terminates TLS. Nothing else needs
+# an open port. Set CLOUDFLARE_TUNNEL_TOKEN and COMPOSE_PROFILES=tunnel in .env.
 services:
   db:
+    networks: [banteay]
     image: pgvector/pgvector:pg18-trixie
     # Without this the database stays down after a reboot while api/ui/tor come back
     # (depends_on only applies at `compose up`), and the api restarts in a loop.
     restart: unless-stopped
     environment:
       POSTGRES_USER: banteay
-      POSTGRES_PASSWORD: banteay-dev
+      # Only used when the volume is first created: changing it later does not change the stored password.
+      # Keep it URL-safe (letters, digits, - _ .): it is also written into the api's connection string.
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-banteay-dev}
       POSTGRES_DB: banteay
     ports:
       # 5433, not 5432: a developer machine very often already has a system
@@ -41,6 +49,7 @@ services:
   # Published on 127.0.0.1 only - Tor's SOCKS port has no authentication, so it must never be
   # reachable from another machine except through a private network (Tailscale, WireGuard, SSH).
   tor:
+    networks: [banteay]
     build: ./docker/tor
     image: banteay-tor:local
     restart: unless-stopped
@@ -58,10 +67,25 @@ services:
       interval: 15s
       retries: 10
 
+  # SearXNG (ADR 0058): the open-web search asks it for telegra.ph / Telegram / X / Facebook (`site:` searches) when no
+  # BRAVE_API_KEY is set. A metasearch engine: it asks Google, Bing, Brave and others from THIS machine's address and returns one
+  # JSON list, so there is no key and no fee, but those engines may refuse a server. It reports which did not answer and the
+  # panel shows that. Engines: docker/searxng/settings.yml; places and the on/off switch: Administration -> Sources.
+  # Not published: only the api reaches it (http://searxng:8080). Pinned by digest (2026.11.13-219b63b20).
+  searxng:
+    networks: [banteay]
+    image: searxng/searxng@sha256:048e613ce4a7ddc35dfb05a0b8ede795a054187b3c3b89518adc37d5e03a8297
+    restart: unless-stopped
+    environment:
+      SEARXNG_SECRET: ${SEARXNG_SECRET:-banteay-internal-searxng-secret-not-exposed}
+      SEARXNG_BASE_URL: http://searxng:8080/
+    volumes:
+      - ./docker/searxng/settings.yml:/etc/searxng/settings.yml:ro
+
   # The backend. Applies pending migrations, then serves (docker/api/entrypoint.sh). Not published: the ui
-  # container reaches it as http://api:8000, and its docs are at http://localhost:8080/api/docs.
+  # container reaches it as http://api:8000, and its docs are at /api/docs through ui.
   api:
-    profiles: ["app"]
+    networks: [banteay]
     build:
       context: .
       dockerfile: docker/api/Dockerfile
@@ -76,9 +100,11 @@ services:
         required: false
     # ... but the addresses are the containers', whatever .env says for the local-process workflow.
     environment:
-      BANTEAY_DSN: postgresql+psycopg2://banteay:banteay-dev@db:5432/banteay
+      BANTEAY_DSN: postgresql+psycopg2://banteay:${POSTGRES_PASSWORD:-banteay-dev}@db:5432/banteay
       TOR_SOCKS_URL: socks5h://tor:9050
-      BANTEAY_CORS_ORIGINS: http://localhost:${BANTEAY_UI_PORT:-8080},http://127.0.0.1:${BANTEAY_UI_PORT:-8080}
+      BANTEAY_SEARXNG_URL: http://searxng:8080
+      # fail (default) | reset: what to do with a database that does not match this code (ADR 0053).
+      BANTEAY_DB_ON_MISMATCH: ${BANTEAY_DB_ON_MISMATCH:-fail}
     healthcheck:
       # Defined in the image; stated here so `docker compose ps` shows it without reading the Dockerfile.
       interval: 15s
@@ -86,7 +112,7 @@ services:
 
   # The frontend: built with Node, served by nginx, which also forwards /api to `api`.
   ui:
-    profiles: ["app"]
+    networks: [banteay]
     build:
       context: .
       dockerfile: docker/ui/Dockerfile
@@ -95,9 +121,106 @@ services:
     depends_on:
       api:
         condition: service_healthy
+    # No `ports:` on purpose: reached only inside the compose network (a Cloudflare tunnel at http://ui:80).
+    # To look at it from this machine, add:  ports: ["127.0.0.1:8080:80"]
+    expose:
+      - "80"
+
+  # ---- The demo instance (profile "demo", ADR 0055): the same code on its OWN database, `banteay_demo`, so invented data
+  # is never beside real intelligence. `make demo-up` starts it, `make demo-seed` fills it. Differences from `api`:
+  # no .env (so no API keys: nothing is ever sent to a source) and no Tor, the scheduler off (no feed writes real
+  # data into it), BANTEAY_SHOW_SYNTHETIC_MARKERS=off (the screens do not draw the synthetic markers).
+  # It sits on its own network `demo`; `api-demo` answers there as `api`, which is the name the ui's nginx forwards to,
+  # and `ui-demo` is NOT on banteay-net, so it can never reach the real api.
+  demo-db-init:
+    profiles: ["demo"]
+    networks: [banteay]
+    image: pgvector/pgvector:pg18-trixie
+    restart: "no"
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD:-banteay-dev}
+    entrypoint: ["sh", "-c"]
+    command:
+      - >
+        psql -h db -U banteay -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname = 'banteay_demo'" | grep -q 1
+        || psql -h db -U banteay -d postgres -c "CREATE DATABASE banteay_demo"
+
+  api-demo:
+    profiles: ["demo"]
+    networks:
+      banteay: {}
+      demo:
+        aliases: [api]
+    build:
+      context: .
+      dockerfile: docker/api/Dockerfile
+    image: banteay-api:local
+    restart: unless-stopped
+    depends_on:
+      demo-db-init:
+        condition: service_completed_successfully
+    environment:
+      BANTEAY_DSN: postgresql+psycopg2://banteay:${POSTGRES_PASSWORD:-banteay-dev}@db:5432/banteay_demo
+      BANTEAY_SECRET_KEY: ${BANTEAY_DEMO_SECRET_KEY:-}
+      BANTEAY_SCHEDULER: "off"
+      BANTEAY_SHOW_SYNTHETIC_MARKERS: "off"
+      BANTEAY_DB_ON_MISMATCH: fail
+    healthcheck:
+      interval: 15s
+      retries: 5
+
+  ui-demo:
+    profiles: ["demo"]
+    networks: [demo]
+    build:
+      context: .
+      dockerfile: docker/ui/Dockerfile
+    image: banteay-ui:local
+    restart: unless-stopped
+    depends_on:
+      api-demo:
+        condition: service_healthy
     ports:
-      # 8080, not 5173/8000: those are the local-process workflow's, which may be running at the same time.
-      - "127.0.0.1:${BANTEAY_UI_PORT:-8080}:80"
+      # This machine only. To show it elsewhere, put a tunnel on the `demo` network (RUN.md, "Demo instance").
+      - "127.0.0.1:${BANTEAY_DEMO_PORT:-8081}:80"
+
+  # The Cloudflare tunnel (profile "tunnel": it needs CLOUDFLARE_TUNNEL_TOKEN, so a plain local `up` leaves it out;
+  # on the server put COMPOSE_PROFILES=tunnel in .env and `docker compose up -d --build` starts it with the rest).
+  # In the Cloudflare dashboard (Zero Trust -> Networks -> Tunnels -> this tunnel -> Public hostname) set the service
+  # to http://ui:80. The token comes from .env and is never written in this file.
+  tunnel:
+    profiles: ["tunnel"]
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    networks: [banteay]
+    depends_on:
+      ui:
+        condition: service_healthy
+    environment:
+      TZ: Asia/Phnom_Penh
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-}
+    command: tunnel --no-autoupdate --protocol http2 --metrics 0.0.0.0:2000 run
+    healthcheck:
+      test: ["CMD", "cloudflared", "tunnel", "--metrics", "localhost:2000", "ready"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+# The one network every service shares: a bridge, named so that another container (the Cloudflare tunnel) can join it
+# from this file or from another one (`networks: {banteay: {external: true, name: banteay-net}}`) and reach
+# the services by their names: http://ui:80, http://api:8000, db:5432, tor:9050.
+networks:
+  banteay:
+    name: banteay-net
+    driver: bridge
+  # Only the demo instance (profile "demo"): api-demo and ui-demo, so ui-demo's `api` is api-demo, never the real one.
+  demo:
+    name: banteay-demo-net
+    driver: bridge
 
 volumes:
   banteay-v2-pgdata:

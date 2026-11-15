@@ -3,11 +3,13 @@
  * server (ADR 0017, 0018, 0020); the tabs are hidden from other roles only for tidiness.
  * A temporary password is shown ONCE, in the answer that created it; it is never stored in clear.
  */
-import { useState } from 'react'
-import { Alert, Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem, Paper, Stack, Switch,
+import { Fragment, useState } from 'react'
+import { Alert, Box, Button, Chip, Collapse, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, MenuItem, Paper, Stack, Switch,
   Tab, Table, TableBody, TableCell, TableHead, TableRow, Tabs, TextField, Tooltip, Typography } from '@mui/material'
+import KeyboardArrowDownIcon from '@mui/icons-material/KeyboardArrowDown'
+import KeyboardArrowRightIcon from '@mui/icons-material/KeyboardArrowRight'
 import { request } from '../api'
-import type { DarkwebEngineHealth, User } from '../api'
+import type { DarkwebEngineHealth, SearxngTree, User } from '../api'
 import { useAuth } from '../auth'
 import { useDarkweb } from '../darkweb'
 import { Loading, PageTitle, ago, qs, useApi, useFilters } from '../ui'
@@ -296,6 +298,7 @@ function Sources() {
   const darkweb = useDarkweb()   // the Tor switch beside the search bar reads the same `darkweb` source row
   const { data, error, loading, reload } = useApi<{ sources: Source[] }>('/sources')
   const [msg, setMsg] = useState<string | null>(null)
+  const [open, setOpen] = useState<string | null>(null)   // the source whose sub-tree is shown (SearXNG)
   const toggle = async (s: Source) => {
     setMsg(null)
     try {
@@ -319,8 +322,11 @@ function Sources() {
       <TableHead><TableRow><TableCell>Source</TableCell><TableCell>Kind</TableCell><TableCell>Grade</TableCell>
         <TableCell>API key</TableCell><TableCell>Used this minute</TableCell><TableCell>Used today</TableCell><TableCell>On</TableCell></TableRow></TableHead>
       <TableBody>
-        {rows.map((s) => <TableRow key={s.slug}>
-          <TableCell><b>{s.name}</b> <Typography variant="caption" color="text.secondary">{s.slug}</Typography></TableCell>
+        {rows.map((s) => <Fragment key={s.slug}><TableRow>
+          <TableCell>
+            {s.slug === 'searxng' && <Tooltip title="What is searched through it"><IconButton size="small" onClick={() => setOpen(open === s.slug ? null : s.slug)}
+              aria-label="show what SearXNG searches" sx={{ mr: 0.5 }}>{open === s.slug ? <KeyboardArrowDownIcon fontSize="small" /> : <KeyboardArrowRightIcon fontSize="small" />}</IconButton></Tooltip>}
+            <b>{s.name}</b> <Typography variant="caption" color="text.secondary">{s.slug}</Typography></TableCell>
           <TableCell>{s.category}</TableCell>
           <TableCell><Tooltip title={`Admiralty reliability ${s.grade}, weight ${s.weight}`}><span>{s.grade}</span></Tooltip></TableCell>
           <TableCell>{s.requires_api_key
@@ -329,10 +335,64 @@ function Sources() {
           <TableCell>{used(s.quota.minute)}</TableCell>
           <TableCell>{used(s.quota.day)}</TableCell>
           <TableCell><Switch checked={s.enabled} disabled={!can('source:admin')} onChange={() => toggle(s)} /></TableCell>
-        </TableRow>)}
+        </TableRow>
+        {s.slug === 'searxng' && <TableRow><TableCell colSpan={7} sx={{ py: 0, borderBottom: open === s.slug ? undefined : 'none' }}>
+          <Collapse in={open === s.slug} unmountOnExit><SearxngSubTree sourceOn={s.enabled} canEdit={can('source:admin')} /></Collapse>
+        </TableCell></TableRow>}</Fragment>)}
       </TableBody>
     </Table>}
   </Paper>
+}
+
+/** What sits under SearXNG: the places an open-web search asks it about (a switch each) and the engines it asks, read from the running
+ *  service (ADR 0058). Nothing is searched to draw this. */
+function SearxngSubTree({ sourceOn, canEdit }: { sourceOn: boolean; canEdit: boolean }) {
+  const { data, error, loading, reload } = useApi<SearxngTree>('/mentions/searxng')
+  const [msg, setMsg] = useState<string | null>(null)
+  const place = async (name: string, enabled: boolean) => {
+    setMsg(null)
+    try { await request(`/mentions/searxng/places/${encodeURIComponent(name)}`, { method: 'PATCH', body: JSON.stringify({ enabled }) }); reload() }
+    catch (e) { setMsg((e as Error).message) }
+  }
+  const branch = { listStyle: 'none', m: 0, pl: 2.5, borderLeft: '1px solid', borderColor: 'divider' } as const
+  const live = sourceOn && data?.enabled !== false
+  return <Box sx={{ py: 1.5, pl: 3 }}>
+    <Loading loading={loading && !data} error={error} />
+    {msg && <Alert severity="error" sx={{ mb: 1 }}>{msg}</Alert>}
+    {data && <Box>
+      {!data.configured && <Alert severity="warning" sx={{ mb: 1 }}>No SearXNG is configured here (<code>BANTEAY_SEARXNG_URL</code>), so nothing below is asked.</Alert>}
+      {data.brave_instead && <Alert severity="info" sx={{ mb: 1 }}>A <code>BRAVE_API_KEY</code> is set, so Brave answers for these places and SearXNG is not asked.
+        Switches on the places still apply.</Alert>}
+      <Typography variant="body2" sx={{ fontWeight: 600 }}>SearXNG <Chip size="small" sx={{ ml: 1, height: 18 }} color={live ? 'success' : 'default'} variant="outlined"
+        label={live ? 'on' : 'off'} /></Typography>
+      <Box component="ul" sx={branch}>
+        <Box component="li" sx={{ mt: 0.5 }}>
+          <Typography variant="caption" color="text.secondary">Places it is asked about (a <code>site:</code> search each, results kept only from these sites)</Typography>
+          <Box component="ul" sx={branch}>
+            {data.places.map((p) => <Box component="li" key={p.name} sx={{ display: 'flex', alignItems: 'center', gap: 1, opacity: p.enabled ? 1 : 0.55 }}>
+              <Switch size="small" checked={p.enabled} disabled={!canEdit} onChange={() => void place(p.name, !p.enabled)}
+                inputProps={{ 'aria-label': `search ${p.name}` }} />
+              <Typography variant="body2"><b>{p.name}</b></Typography>
+              <Typography variant="caption" color="text.secondary">{p.hosts.join(', ')}</Typography>
+            </Box>)}
+          </Box>
+        </Box>
+        <Box component="li" sx={{ mt: 1 }}>
+          <Typography variant="caption" color="text.secondary">Engines it asks (from the running SearXNG; set in <code>docker/searxng/settings.yml</code>)</Typography>
+          {data.error && <Typography variant="caption" color="warning.main" component="div">{data.error}</Typography>}
+          <Box component="ul" sx={branch}>
+            {data.engines.map((e) => <Box component="li" key={e.name} sx={{ display: 'flex', alignItems: 'center', gap: 1, py: 0.25, opacity: e.enabled ? 1 : 0.55 }}>
+              <Chip size="small" variant="outlined" color={e.enabled ? 'success' : 'default'} label={e.enabled ? 'asked' : 'off'} sx={{ height: 18, minWidth: 48 }} />
+              <Typography variant="body2">{e.name}</Typography>
+            </Box>)}
+          </Box>
+        </Box>
+      </Box>
+      <Typography variant="caption" color="text.secondary" component="div" sx={{ mt: 1 }}>
+        These engines see this server's address and may refuse it (CAPTCHA, rate limit); the Open web panel on a search says which did not answer.
+      </Typography>
+    </Box>}
+  </Box>
 }
 
 // ------------------------------------------------------------------ feeds

@@ -178,6 +178,33 @@ class Settings:
     #: Least time between two Tor searches for the same query, "Search again" included.
     darkweb_cooldown_seconds: int = field(default_factory=lambda: _int("BANTEAY_DARKWEB_COOLDOWN_SECONDS", 120))
 
+    #: What the container start does when the existing schema does not match this code (ADR 0053):
+    #: `fail` stops with the reasons and touches nothing; `reset` drops everything and rebuilds from the migrations.
+    db_on_mismatch: str = field(default_factory=lambda: os.environ.get("BANTEAY_DB_ON_MISMATCH", "fail").strip().lower())
+
+    # ------------------------------------------------------------ geolocation of resolved IPs (ADR 0057)
+    #: After an interactive lookup of a domain, how many of the addresses it resolves to (with no country yet) are looked
+    #: up for their country, so the graph shows flags without a search per IP. 0 turns it off. Each address can cost one
+    #: request to OTX (then AbuseIPDB), within those sources' own quotas.
+    geolocate_resolved_limit: int = field(default_factory=lambda: max(0, _int("BANTEAY_GEOLOCATE_RESOLVED", 5)))
+
+    # ------------------------------------------------------------ open-web mentions (ADR 0058)
+    #: Public Telegram channels the open-web search reads (names, comma separated; `@` or `t.me/` allowed). Empty: Telegram is
+    #: skipped. Telegram has no global search, so these are the places an analyst has decided are worth watching.
+    mentions_telegram_channels: str = field(default_factory=lambda: os.environ.get("BANTEAY_TELEGRAM_CHANNELS", "").strip())
+
+    #: The stack's own SearXNG (ADR 0058), asked for telegra.ph / Telegram / X / Facebook when there is no Brave key. The compose file
+    #: sets it for the api container; empty means "not set up" (a local `make serve` has none).
+    mentions_searxng_url: str = field(default_factory=lambda: os.environ.get("BANTEAY_SEARXNG_URL", "").strip())
+
+    # ------------------------------------------------------------ demo instance (ADR 0055)
+    #: `off` stops the screens drawing the synthetic markers (the DEMO chip, the dashed graph border). The rows keep
+    #: `is_synthetic` and `provenance`, the API and the STIX/Markdown exports still carry the label: only what is
+    #: drawn on screen changes. For a separate demo database (`banteay seed showcase`); never for one holding real intelligence.
+    show_synthetic_markers: bool = field(
+        default_factory=lambda: os.environ.get("BANTEAY_SHOW_SYNTHETIC_MARKERS", "on").strip().lower()
+        not in ("off", "false", "0", "no"))
+
 
 settings = Settings()
 

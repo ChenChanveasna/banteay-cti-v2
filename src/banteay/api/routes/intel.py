@@ -16,6 +16,7 @@ from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
+from ...config import settings
 from ...db.jsonsafe import json_safe
 from ...indicators.types import EntityType, IocType
 from ...pipeline import (
@@ -28,13 +29,14 @@ from ...pipeline import (
     usage,
 )
 from ...pipeline.analysis import assessment_for
+from ...pipeline.geolocate import geolocate_resolved
 from ...pipeline.graph import graph_for
 from ...pipeline.llm import summarise
 from ...pipeline.lookup import resolve_query
 from ...pipeline.passages import passages_for
 from ...repository.neighbourhood import GraphQueryError
 from ...repository.users import record_search, search_history
-from ..deps import ApiContext, ApiError, SafeStr, audit, get_ctx, require
+from ..deps import ApiContext, ApiError, SafeStr, audit, get_ctx, require, unmark_synthetic
 from ..security import CurrentUser
 
 log = logging.getLogger(__name__)
@@ -97,6 +99,15 @@ def lookup_route(request: Request, q: str = Query(..., max_length=MAX_QUERY + 64
             audit(ctx, request, user, "lookup.refresh" if refresh else "lookup.fetch", session=session,
                   target=q[:512], detail={"job_id": result.job_id, "plan": result.plan})
         case = result.casefile
+        geo: list[Any] = []
+        if (may_fetch and case is not None and case.node_id and case.indicator.get("type") == "domain"
+                and result.status in ("fetched", "served")):
+            # A domain's addresses get their country now (ADR 0057), so the graph shows flags without a search per IP.
+            geo = geolocate_resolved(session, case.node_id, adapters=adapters, key_for=ctx.key_for, now=ctx.clock(),
+                                     limit=settings.geolocate_resolved_limit)
+            if any(g.requested for g in geo):
+                audit(ctx, request, user, "lookup.geolocate", session=session, target=q[:512],
+                      detail={"ips": [g.value for g in geo if g.requested], "sources": sorted({s for g in geo for s in g.sources})})
         record_search(session, user_id=user.id, query=q, status=result.status,
                       lookup_key=case.indicator.get("lookup_key") if case else None,
                       verdict=case.aggregate.verdict if case else None)
@@ -104,6 +115,7 @@ def lookup_route(request: Request, q: str = Query(..., max_length=MAX_QUERY + 64
             "status": result.status, "message": result.message, "job_id": result.job_id,
             "retry_after_seconds": result.retry_after_seconds, "plan": result.plan, "matches": result.matches,
             "reports": result.reports, "report_total": result.report_total,
+            "geolocation": [{"value": g.value, "country": g.country, "requested": g.requested} for g in geo],
             "casefile": result.casefile.as_dict() if result.casefile else None})
     if result.status == "cooldown":
         return JSONResponse(body, status_code=429, headers={"Retry-After": str(max(1, result.retry_after_seconds))})
@@ -177,9 +189,12 @@ def graph_route(q: str = Query(..., max_length=MAX_QUERY + 64),
               if v is not None}
     with ctx.session_scope() as session:
         try:
-            return graph_for(session, q, adapters=ctx.adapters(), **limits).as_dict()
+            out = graph_for(session, q, adapters=ctx.adapters(), **limits).as_dict()
         except GraphQueryError as exc:
             raise ApiError(422, "bad_graph_query", str(exc)) from None
+    if out.get("graph"):
+        unmark_synthetic(out["graph"]["nodes"])
+    return out
 
 
 class ExpandIn(BaseModel):

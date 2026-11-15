@@ -21,6 +21,8 @@ import { request } from './api'
 import type { DarkwebHit, DarkwebStatus, DarkwebView } from './api'
 import { useAuth } from './auth'
 import { Section, ago } from './ui'
+import { RefNo, refId } from './citations'
+import { orderHits } from './searchStory'
 
 const POLL_MS = 60_000
 
@@ -101,12 +103,22 @@ export function DarkwebToggle() {
 }
 
 /** `http://abc.onion/x` -> `hxxp://abc[.]onion/x`: shown inert; "Copy" gives the real address. */
-const defang = (u: string) => u.replace(/^http/i, 'hxxp').replace(/\./g, '[.]')
+export const defang = (u: string) => u.replace(/^http/i, 'hxxp').replace(/\./g, '[.]')
 
 const failureText = (v: DarkwebView) => v.message || 'The dark-web search did not run.'
 
 /** The Dark web panel of a lookup (keyword, domain, e-mail or BTC address). */
-export function DarkwebPanel({ q }: { q: string }) {
+export function DarkwebPanel({ q, numberFrom, numberTag = '', onView, relevant }: {
+  q: string
+  /** Free-text search: the links are the closing Sources of the storyline, numbered from `numberFrom` + 1. */
+  numberFrom?: number
+  /** Prefix of the numbers when another list on the page already uses 1, 2, 3 (`W` -> [W4]). */
+  numberTag?: string
+  /** Hands the page this panel's answer, so its storyline can summarise it. */
+  onView?: (v: DarkwebView | null) => void
+  /** After an AI reading (ADR 0051): the ids (`hit:<n>`) of the links it judged to be about the search; the rest are dimmed. */
+  relevant?: string[]
+}) {
   const { active, reload } = useDarkweb()
   const { can } = useAuth()
   const [view, setView] = useState<DarkwebView | null>(null)
@@ -114,6 +126,7 @@ export function DarkwebPanel({ q }: { q: string }) {
   const [error, setError] = useState<string | null>(null)
   const [wait, setWait] = useState(0)
   const latest = useRef(0)
+  useEffect(() => { onView?.(active ? view : null) }, [view, active]) // eslint-disable-line
 
   const search = async (refresh: boolean, id: number) => {
     setBusy(true)
@@ -154,7 +167,7 @@ export function DarkwebPanel({ q }: { q: string }) {
   }
   const s = view?.search ?? null
   return (
-    <Section title={<>Dark web (Tor) <Chip size="small" variant="outlined" label="unverified" sx={{ ml: 1 }} /></>}
+    <Section title={<>{numberFrom != null && 'Sources · '}Dark web (Tor) <Chip size="small" variant="outlined" label="unverified" sx={{ ml: 1 }} /></>}
       action={can('lookup:fetch') && <Tooltip title={wait > 0 ? `Tor was asked a moment ago; again in ${wait}s` : 'Ask the engines again now'}>
         <span><Button size="small" startIcon={<RefreshIcon />} disabled={busy || wait > 0}
           onClick={() => void search(true, latest.current)}>{wait > 0 ? `Search again (${wait}s)` : 'Search again'}</Button></span>
@@ -174,7 +187,7 @@ export function DarkwebPanel({ q }: { q: string }) {
         </Typography>
         {view!.hits.length === 0
           ? <Typography variant="body2" color="text.secondary">No page was found. That says the engines list nothing for this text, not that nothing exists.</Typography>
-          : <HitLists q={q} type={s.type} hits={view!.hits} />}
+          : <HitLists q={q} type={s.type} hits={view!.hits} base={numberFrom} tag={numberTag} relevant={relevant} />}
         <EngineBreakdown engines={s.engines} />
       </>}
     </Section>
@@ -183,14 +196,20 @@ export function DarkwebPanel({ q }: { q: string }) {
 
 const MATCH_HELP: Record<string, string> = {
   exact: 'The title, address or description contains what you searched.',
-  partial: 'Some of the words you searched appear; not all.',
+  partial: 'Some of the words you searched appear, including a specific one (not only "databreach", "leak" and the like); not all.',
 }
 
-function HitRow({ h }: { h: DarkwebHit }) {
-  return <Stack direction="row" alignItems="flex-start" sx={{ py: 0.7, borderTop: 1, borderColor: 'divider' }}>
+export function HitRow({ h, n, i, mark, refKey, tag }: {
+  h: DarkwebHit; n?: number; i?: number; mark?: 'yes' | 'no'; tag?: string
+  /** The citation id of this row when it is not a numbered hit of this search (`link:<key>`). */
+  refKey?: string
+}) {
+  return <Stack id={refKey ? refId(refKey) : i != null ? refId(`hit:${i}`) : undefined} direction="row" alignItems="flex-start"
+    sx={{ py: 0.7, borderTop: 1, borderColor: 'divider', opacity: mark === 'no' ? 0.55 : 1 }}>
     <Box sx={{ flex: 1, minWidth: 0 }}>
       <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>
-        {h.title}
+        <RefNo n={n} tag={tag} />{h.title}
+        {mark === 'yes' && <Tooltip title="The AI judged this link to be about what you searched. Still unverified."><Chip size="small" color="info" variant="outlined" label="AI: about this" sx={{ ml: 1, height: 18 }} /></Tooltip>}
         {h.match === 'partial' && <Tooltip title={MATCH_HELP.partial}><Chip size="small" variant="outlined" label="partial" sx={{ ml: 1, height: 18 }} /></Tooltip>}
       </Typography>
       {h.snippet && h.snippet !== h.title && <Typography variant="caption" color="text.secondary" component="div"
@@ -213,22 +232,27 @@ function HitRow({ h }: { h: DarkwebHit }) {
 }
 
 /** Results that mention the query first; what the engines listed without mentioning it, folded away (ADR 0049). */
-function HitLists({ q, type, hits }: { q: string; type: string; hits: DarkwebHit[] }) {
+function HitLists({ q, type, hits, base, tag, relevant }: {
+  q: string; type: string; hits: DarkwebHit[]; base?: number; tag?: string; relevant?: string[]
+}) {
   const [open, setOpen] = useState(false)
-  const mentions = hits.filter((h) => h.match !== 'none')
-  const others = hits.filter((h) => h.match === 'none')
+  const ordered = orderHits(hits)   // the storyline numbers links in this order
+  const mentions = ordered.filter((h) => h.match !== 'none')
+  const others = ordered.filter((h) => h.match === 'none')
+  const no = (i: number) => (base != null ? base + i + 1 : undefined)
+  const mark = (i: number) => (relevant ? (relevant.includes(`hit:${i}`) ? 'yes' as const : 'no' as const) : undefined)
   const exactKind = ['domain', 'email', 'btc_address'].includes(type)
   return <>
     {mentions.length === 0
       ? <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
           No result mentions “{q}”{exactKind ? ' exactly' : ''}. {others.length > 0 && 'The engines listed other pages, below; they may not be about it.'}
         </Typography>
-      : mentions.map((h) => <HitRow key={h.url} h={h} />)}
+      : mentions.map((h, i) => <HitRow key={h.url} h={h} i={i} n={no(i)} tag={tag} mark={mark(i)} />)}
     {others.length > 0 && <Box sx={{ mt: 1 }}>
       <Button size="small" onClick={() => setOpen((o) => !o)}>
         {open ? 'Hide' : 'Show'} {others.length} other link{others.length > 1 ? 's' : ''} the engines listed (they do not mention “{q}”)
       </Button>
-      <Collapse in={open} unmountOnExit><Box sx={{ opacity: 0.75 }}>{others.map((h) => <HitRow key={h.url} h={h} />)}</Box></Collapse>
+      <Collapse in={open} unmountOnExit><Box sx={{ opacity: 0.75 }}>{others.map((h, i) => <HitRow key={h.url} h={h} i={mentions.length + i} n={no(mentions.length + i)} tag={tag} mark={mark(mentions.length + i)} />)}</Box></Collapse>
     </Box>}
   </>
 }

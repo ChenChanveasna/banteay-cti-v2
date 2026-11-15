@@ -32,8 +32,9 @@ from .routes import (
     browse,
     darkweb,
     export,
-    hunts,
     intel,
+    mentions,
+    news,
     schedules,
 )
 from .security import TokenSigner
@@ -99,6 +100,6 @@ def create_app(ctx: ApiContext | None = None) -> FastAPI:
         return JSONResponse({"status": "ok" if database == "ok" else "degraded", "database": database,
                              "version": __version__}, status_code=200 if database == "ok" else 503)
 
-    for module in (auth, intel, browse, batches, hunts, schedules, analyst, admin, alerts, export, darkweb):
+    for module in (auth, intel, browse, batches, schedules, analyst, admin, alerts, export, darkweb, news, mentions):
         app.include_router(module.router, prefix=PREFIX)
     return app

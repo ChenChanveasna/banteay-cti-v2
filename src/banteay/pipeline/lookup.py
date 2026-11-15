@@ -32,6 +32,7 @@ from concurrent.futures import ThreadPoolExecutor, wait
 from dataclasses import dataclass, field
 from typing import Any
 
+from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from ..config import secret, settings
@@ -125,6 +126,14 @@ class SourceSelectionError(ValueError):
     """`only=` named a source that does not exist, is switched off, or covers nothing asked."""
 
 
+def _background_jobs(session: Session, job_ids: list[int]) -> set[int]:
+    """Which of these jobs were run by the pipeline for a purpose of its own (`parameters.purpose`), not by a person."""
+    if not job_ids:
+        return set()
+    return set(session.execute(text("SELECT id FROM jobs WHERE id = ANY(:ids) AND parameters->>'purpose' IS NOT NULL"),
+                               {"ids": job_ids}).scalars())
+
+
 def _served(session: Session, node_id: int | None, usable: Sequence[SourceAdapter], sources: dict[str, Source]) -> bool:
     """DB first: does this node have an answer worth serving instead of asking again?
 
@@ -132,6 +141,11 @@ def _served(session: Session, node_id: int | None, usable: Sequence[SourceAdapte
     source that does judge could still be asked: otherwise a lookup where VirusTotal and OTX failed
     but RDAP answered would be served, verdict-less, until someone pressed Refresh."""
     answers = answered_observations(session, node_id=node_id) if node_id is not None else []
+    # An answer the pipeline fetched on its own for one narrow purpose (the country of an address a domain resolves to,
+    # ADR 0057) is not "this indicator was looked up": counting it would serve a one-source verdict to the person who
+    # then searches the address, and never ask VirusTotal or AbuseIPDB until they pressed Refresh.
+    background = _background_jobs(session, [o.job_id for o in answers if o.job_id is not None])
+    answers = [o for o in answers if o.job_id not in background]
     if not any(a.spec.slug not in CONTEXT_ONLY for a in usable):
         return bool(answers)
     context_ids = {sources[slug].id for slug in CONTEXT_ONLY if slug in sources}
@@ -309,6 +323,7 @@ def lookup(
     nvd_adapter: Any = None,
     only: Collection[str] | None = None,
     epss_adapter: Any = None,
+    purpose: str | None = None,
 ) -> LookupResult:
     """Look an indicator up. The caller owns the transaction (commit after).
 
@@ -318,7 +333,11 @@ def lookup(
 
     `only`: ask just these sources (slugs) if a request is made; raises `SourceSelectionError` for a
     name that does not exist, is switched off, or covers nothing of this type. Switched-off sources
-    are never asked, with or without `only`."""
+    are never asked, with or without `only`.
+
+    `purpose`: set by the pipeline for a lookup nobody typed (`geolocation`, ADR 0057). It is written on the job, and
+    the answers of such a job do not make the indicator count as "served", so the person's own search still asks
+    every source (see `_served`)."""
     now = now or dt.datetime.now(UTC)
     indicator = resolve_query(session, query)
     common: dict[str, Any] = {"now": now, "cooldown_seconds": cooldown_seconds, "max_edges": max_edges,
@@ -381,7 +400,8 @@ def lookup(
         usable = [a for a in usable if a.spec.slug not in cooling]
 
     job = start_job(session, kind="lookup", trigger="manual", query=indicator.lookup_key,
-                    parameters={"refresh": refresh, "live": False, **({"only": sorted(only)} if only is not None else {})},
+                    parameters={"refresh": refresh, "live": False, **({"only": sorted(only)} if only is not None else {}),
+                                **({"purpose": purpose} if purpose else {})},
                     started_at=now)
     target = add_job_target(session, job, raw_input=query, ioc_type=indicator.type.value)
     for slug, why in sorted(left_out.items()):

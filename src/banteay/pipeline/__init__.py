@@ -4,7 +4,6 @@
     seed_attack()     load the MITRE ATT&CK reference data; resolve_attack_id() maps revoked ids
     expand()          one on-demand page of a relationship group (tier 2)
     create_batch()    many indicators as one queued job; run_batch() looks them up, resumably
-    hunt()            match the indicators in a pasted log against the database; sends nothing
     build_casefile()  everything known about an indicator, from the database only
     aggregate()       several sources' opinions -> one verdict, with its reasons
     reserve()         spend from a source's request budget before making the request
@@ -39,7 +38,6 @@ from .batch import (
 )
 from .casefile import CaseFile, RefreshState, build_casefile, refresh_state
 from .feeds import FeedRunResult, FeedStats, cve_severity, ensure_source, run_feed, sync_cve
-from .hunt import HuntInputError, hunt, hunt_report, list_hunts
 from .lookup import (
     ExpandResult,
     LookupResult,
@@ -69,7 +67,6 @@ __all__ = [
     "FeedSchedule",
     "FeedScheduler",
     "FeedStats",
-    "HuntInputError",
     "LookupResult",
     "Opinion",
     "QuotaDecision",
@@ -89,10 +86,7 @@ __all__ = [
     "ensure_sources",
     "expand",
     "feed_schedule",
-    "hunt",
-    "hunt_report",
     "list_batches",
-    "list_hunts",
     "load_attack_file",
     "lookup",
     "parse_batch_input",

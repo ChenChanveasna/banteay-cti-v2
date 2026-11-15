@@ -59,22 +59,42 @@ tor-down:  ## stop the Tor proxy container
 tor-check: setup  ## does TOR_SOCKS_URL reach the Tor network? (exit 1 when it does not)
 	$(PY) scripts/check_tor.py
 
-# ---- the whole stack in containers (ADR 0048): db, tor, api, ui. UI on http://localhost:8080
+# ---- the whole stack in containers (ADR 0048): db, tor, api, ui. UI has no host port (ADR 0053)
 .PHONY: up
-up:  ## build and start everything in containers: db, tor, api, ui (UI on http://localhost:8080)
-	docker compose --profile app up -d --build
+up:  ## build and start everything in containers: db, tor, api, ui (no host port: tunnel to http://ui:80)
+	docker compose up -d --build
 
 .PHONY: down
 down:  ## stop the containerised stack (keeps the database volume)
-	docker compose --profile app stop
+	docker compose stop
 
 .PHONY: logs
 logs:  ## follow the api and ui logs of the containerised stack
-	docker compose --profile app logs -f --tail=100 api ui
+	docker compose logs -f --tail=100 api ui
 
 .PHONY: admin
 admin:  ## create an admin account inside the api container: make admin ADMIN_NAME=alice (asks for a password)
-	docker compose --profile app exec api banteay user create $(or $(ADMIN_NAME),admin) --role admin
+	docker compose exec api banteay user create $(or $(ADMIN_NAME),admin) --role admin
+
+.PHONY: seed
+seed:  ## load synthetic demo data (Krybit ransomware, Microsoft outage) into the containerised stack; labelled [DEMO]
+	docker compose exec api banteay seed demo
+
+.PHONY: demo-up
+demo-up:  ## start the demo instance on its own database banteay_demo: http://127.0.0.1:8081 (ADR 0055); no keys, no scheduler
+	docker compose --profile demo up -d --build demo-db-init api-demo ui-demo
+
+.PHONY: demo-seed
+demo-seed:  ## fill the demo database with the invented showcase corpus (refuses a database that holds real data)
+	docker compose --profile demo exec api-demo banteay seed showcase
+
+.PHONY: demo-admin
+demo-admin:  ## create a login for the demo instance: make demo-admin DEMO_USER=guest (asks for a password)
+	docker compose --profile demo exec api-demo banteay user create $(or $(DEMO_USER),guest) --role viewer
+
+.PHONY: demo-down
+demo-down:  ## stop the demo instance (keeps banteay_demo)
+	docker compose --profile demo stop api-demo ui-demo
 
 .PHONY: db-reset
 db-reset:  ## DESTROY the database volume and recreate it from migrations

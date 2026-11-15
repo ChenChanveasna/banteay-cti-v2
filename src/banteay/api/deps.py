@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import contextlib
 import datetime as dt
+import ipaddress
 import logging
 import threading
 from collections.abc import Callable
@@ -22,7 +23,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import AfterValidator
 from sqlalchemy.orm import Session
 
-from ..config import secret
+from ..config import secret, settings
 from ..db.session import get_session, session_scope
 from ..pipeline import default_adapters, default_feed_adapters
 from ..pipeline.lookup import KeyFor
@@ -31,6 +32,16 @@ from .security import CurrentUser, TokenError, TokenSigner
 
 UTC = dt.UTC
 log = logging.getLogger(__name__)
+
+
+def unmark_synthetic(rows: list[dict[str, Any]]) -> None:
+    """Screens only: with `BANTEAY_SHOW_SYNTHETIC_MARKERS=off` the rows sent to the UI say `is_synthetic: false`, so
+    the DEMO chip and the dashed graph border are not drawn (ADR 0055). The stored flag, the `provenance` and
+    the exports are untouched. A function, so a test can patch it."""
+    if not settings.show_synthetic_markers:
+        for row in rows:
+            if "is_synthetic" in row:
+                row["is_synthetic"] = False
 
 
 def _no_nul(value: str) -> str:
@@ -91,6 +102,10 @@ class ApiContext:
     telegram_client: Any = None
     #: Asks the dark-web engines through Tor (ADR 0045); None = the real one. Tests pass a fake.
     darkweb_searcher: Any = None
+    #: Tests put a fake news search here (ADR 0052); None means the real one.
+    news_searcher: Any = None
+    #: Tests put a fake open-web mentions search here (ADR 0058); None means the real one.
+    mentions_searcher: Any = None
     #: Starts looking up a stored batch without blocking the request. Tests swap in a synchronous one.
     start_batch: Callable[[ApiContext, int], None] = _run_batch_in_thread
 
@@ -100,10 +115,33 @@ def get_ctx(request: Request) -> ApiContext:
     return ctx
 
 
+#: Where a reverse proxy in front of the api can be: this machine or a private (RFC 1918) network such as Docker's.
+#: Spelled out because `ipaddress.is_private` also covers documentation ranges, which are not ours.
+_PROXY_NETWORKS = tuple(ipaddress.ip_network(n) for n in
+                        ("127.0.0.0/8", "::1/128", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"))
+
+
 def client_ip(request: Request) -> str | None:
-    """The address that connected. X-Forwarded-For is NOT trusted: nothing sits in front of this
-    server, and a caller could otherwise write any address it liked into the audit log."""
-    return request.client.host if request.client else None
+    """The address of the person behind the request.
+
+    X-Forwarded-For is believed only when the connection itself comes from a loopback or private address, i.e. the
+    reverse proxy in front of the api (the ui container's nginx, which overwrites the header with the address it saw).
+    From any other peer the header is ignored, so a caller cannot write an address of its choosing into the audit log.
+    The last entry is used: it is the one the nearest trusted proxy added."""
+    peer = request.client.host if request.client else None
+    forwarded = request.headers.get("x-forwarded-for")
+    if not peer or not forwarded:
+        return peer
+    try:
+        proxy = ipaddress.ip_address(peer)
+    except ValueError:
+        return peer
+    if not any(proxy in net for net in _PROXY_NETWORKS if net.version == proxy.version):
+        return peer
+    try:
+        return str(ipaddress.ip_address(forwarded.split(",")[-1].strip()))
+    except ValueError:
+        return peer
 
 
 #: Declares "Bearer <token>" in the OpenAPI schema, which is what gives /api/docs its Authorize

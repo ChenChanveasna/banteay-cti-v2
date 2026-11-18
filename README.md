@@ -102,7 +102,7 @@ tests/
 ├── fuzz/           property-based tests                  (-m fuzz)
 ├── integrity/      invariants against a real database    (-m db)
 └── fixtures/       recorded payloads (golden/) and sample case files
-docs/               00-BUILD-ORDER, 02-schema, 03-roadmap, and 57 ADRs in adr/
+docs/               00-BUILD-ORDER, 02-schema, 03-roadmap, 04-environment, 05-system-guide, and 59 ADRs in adr/
 RUN.md              running the stack day to day
 ```
 
